@@ -82,7 +82,8 @@ also rejected, with an \code{edge_endpoint} issue in \code{\link[=diagnose_metro
 A route consisting entirely of zero-length steps reports \code{edge_zero_length};
 recompute its geometry rather than increasing the output size.
 Existing output files are replaced
-only after the new figure has rendered successfully.
+only after the new figure has rendered successfully; a read-only file
+stops the export before rendering, as it stops \code{ggplot2::ggsave()}.
 Internally converting a layout for export preserves ggplot2's last plot,
 including when export fails.
 Always inspect dense diagrams at their

@@ -99,7 +99,8 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #' A route consisting entirely of zero-length steps reports `edge_zero_length`;
 #' recompute its geometry rather than increasing the output size.
 #' Existing output files are replaced
-#' only after the new figure has rendered successfully.
+#' only after the new figure has rendered successfully; a read-only file
+#' stops the export before rendering, as it stops `ggplot2::ggsave()`.
 #' Internally converting a layout for export preserves ggplot2's last plot,
 #' including when export fails.
 #' Always inspect dense diagrams at their
@@ -159,6 +160,8 @@ save_metro_dag <- function(filename, plot, width = 180, height = NULL,
   }
   if (!dir.exists(dirname(filename))) stop("The output directory does not exist.", call. = FALSE)
   if (dir.exists(filename)) stop("`filename` must name a file, not a directory.", call. = FALSE)
+  # Before rendering, which can take a while.
+  .metro_check_writable(filename)
   units <- .assert_scalar_choice(units, c("mm", "cm", "in"), "units")
   width <- .metro_width(width, units)
   .assert_number(dpi, "dpi", strict = TRUE)
