@@ -134,3 +134,39 @@ test_that("route, arrowhead and station strokes use their physical widths", {
     expect_true(all(abs(stroke(stations) - max(0.32, width * 0.8)) < 0.003))
   }
 })
+
+test_that("arrows wider than the line width keep pointed heads", {
+  skip_if_not_installed("svglite")
+  # highlight_paths() draws arrows twice the line width, and edge_style can
+  # draw them wider still. Their heads were outlined at the route width, and
+  # their shafts ran to the tip: blunt heads that merged with their
+  # neighbours. Heads are outlined at the line width, at least three times as
+  # long as a wider arrow is wide, and a wider shaft ends at its head's base.
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE,
+    edge_style = list(`A->B` = list(width = 0.9), `B->C` = list(width = 1.5)))
+  save_metro_dag(file, p, width = 180)
+  svg <- readLines(file)
+  mm <- 25.4 / 72
+  stroke <- function(lines) as.numeric(sub(".*stroke-width: ([0-9.]+);.*", "\\1", lines)) * mm
+  points <- function(line) matrix(as.numeric(strsplit(trimws(sub(".* points='([^']+)'.*", "\\1",
+    line)), "[, ]+")[[1L]]), ncol = 2L, byrow = TRUE) * mm
+  # In drawing order: A -> B, B -> C and C -> D.
+  shafts <- svg[grepl("<polyline", svg, fixed = TRUE) & grepl("stroke: #58636D", svg, fixed = TRUE)]
+  heads <- svg[grepl("<polygon", svg, fixed = TRUE)]
+  expect_equal(stroke(shafts), c(0.9, 1.5, 0.45), tolerance = 0.01)
+  expect_equal(stroke(heads), rep(0.45, 3L), tolerance = 0.01)
+  # The wider arrows have heads 2.7 and 4.5 mm long and shafts that end at
+  # their bases. C -> D keeps its 2 mm head (in-degree 1) and a shaft drawn to
+  # the tip, inside the head's outline.
+  for (i in 1:3) {
+    head <- points(heads[i])
+    base <- colMeans(head[-1L, ])
+    extent <- sqrt(sum((head[1L, ] - base)^2)) / cos(25 * pi / 180)
+    shaft <- points(shafts[i])
+    end <- shaft[nrow(shaft), ]
+    expect_equal(extent, c(2.7, 4.5, 2)[i], tolerance = 0.01)
+    expect_lt(sqrt(sum((end - if (i < 3L) base else head[1L, ])^2)), 0.01)
+  }
+})

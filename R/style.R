@@ -53,7 +53,10 @@
 #'   `"ring"` draws a hollow ring with a filled centre, so exposure and outcome
 #'   differ by shape as well as colour. The monochrome preset uses `"ring"`.
 #' @param arrow_length Arrowhead length in millimetres. `NULL` adapts the length
-#'   to each destination's in-degree, between 1.3 and 2 mm.
+#'   to each destination's in-degree, between 1.3 and 2 mm. Heads are outlined
+#'   at most at the figure's `line_width`; an arrow drawn wider, by
+#'   `edge_style` or [highlight_paths()], has a head at least three times as
+#'   long as it is wide.
 #' @param arrow_angle Half-angle of the arrowhead in degrees.
 #' @param casing_width Extra width, in millimetres, of the background-coloured
 #'   casing painted under each route so crossings stay legible. `0` disables it.

@@ -695,7 +695,8 @@
 
 # Pairs of arrowheads drawn at one station whose filled shapes, outlines
 # included, overlap. `heads` holds each drawn head's destination, source,
-# triangle and route width.
+# triangle and outline width: its route's width, or the figure's line width
+# for a wider route (.metro_grob_content).
 .metro_arrowhead_overlaps <- function(heads) {
   pairs <- data.frame(node = character(), from = character(), other_node = character())
   stations <- vapply(heads, function(h) h$to, character(1))
@@ -1394,6 +1395,17 @@ makeContent.metrodag_grob <- function(x)
   e <- e[e$x != e$xend | e$y != e$yend, , drop = FALSE]
   arrow_lengths <- if (is.null(style$arrow_length))
     pmax(1.3, pmin(2, 3 / sqrt(pmax(1, as.numeric(incoming))))) else rep(style$arrow_length, nrow(n))
+  # Heads are outlined at most at the figure's line width: an arrow drawn
+  # wider, as highlight_paths() and wide edge_style arrows are, would end in a
+  # blunt head that merges with its neighbours. Its head is at least three
+  # times as long as the arrow is wide, so that it shows beyond the shaft, and
+  # its shaft ends inside the head (see below). Ports are still spread for the
+  # station's heads with the routes' widths as outlines (.station_ports): for
+  # arrows twice the line width, highlight_paths()'s default, that is within a
+  # few degrees of the arc their drawn heads need, and diagnostics report any
+  # heads that overlap.
+  head_length <- function(to, width)
+    if (width > cfg$line_width) max(arrow_lengths[to], 3 * width) else arrow_lengths[to]
   # Square stations use the distance to the square boundary in the final
   # segment direction; circular stations use their radius.
   clearance <- function(idx, delta) {
@@ -1433,7 +1445,8 @@ makeContent.metrodag_grob <- function(x)
   arrival_shape <- function(id, point) {
     route <- routes[[as.character(id)]]
     if (nrow(route$xy) < 2L) return(c(back = Inf, sharp = Inf, clear = FALSE))
-    target <- c(n$x[route$to], n$y[route$to]); arrow_length <- arrow_lengths[route$to]
+    target <- c(n$x[route$to], n$y[route$to])
+    arrow_length <- head_length(route$to, route$z$width[1L])
     path <- .metro_fan_end(route$xy, point, target, arrow_length, route$bearing, join_window)
     path <- .metro_arrow_route(path, arrow_length, target)
     .metro_arrival_shape(path, stays_clear(path, .metro_arrow_triangle(path, arrow_length,
@@ -1461,8 +1474,9 @@ makeContent.metrodag_grob <- function(x)
     unfanned <- xy
     xy[1L, ] <- ports$start[key, ]
     xy[nrow(xy), ] <- ports$end[key, ]
-    arrow_length <- arrow_lengths[to]
     edge_width <- z$width[1L]
+    arrow_length <- head_length(to, edge_width)
+    head_width <- min(edge_width, cfg$line_width)
     remaining <- sum(sqrt(rowSums((xy[-1L, , drop = FALSE] - xy[-nrow(xy), , drop = FALSE])^2)))
     if (remaining < if (cfg$arrows) arrow_length + 0.2 else 0.2) {
       too_small(if (cfg$arrows) arrow_length else 0); next
@@ -1541,21 +1555,25 @@ makeContent.metrodag_grob <- function(x)
       label_heads[[length(label_heads) + 1L]] <- list(edge_id = id, triangle = triangle,
         bounds = c(range(triangle[, 1L]), range(triangle[, 2L])))
       drawn_heads[[length(drawn_heads) + 1L]] <- list(to = z$to[1L], from = z$from[1L],
-        triangle = triangle, width = edge_width)
+        triangle = triangle, width = head_width)
     }
     # Keep crossing casings interleaved with the shafts, but paint all heads
     # afterwards so a later casing cannot erase an earlier edge's direction.
     if (style$casing_width > 0) add(grid::polylineGrob(mm(xy[, 1L]), mm(xy[, 2L]),
       gp = grid::gpar(col = cfg$background, lwd = .metro_lwd(edge_width + style$casing_width),
         lineend = "round", linejoin = "round")))
-    add(grid::polylineGrob(mm(xy[, 1L]), mm(xy[, 2L]),
+    # A shaft wider than its head's outline ends at the head's base, which
+    # covers its round end: drawn to the tip, that end would blunt the head.
+    shaft <- if (!is.null(triangle) && edge_width > head_width)
+      .trim_polyline(xy, 0, arrow_length * cos(style$arrow_angle * pi / 180)) else xy
+    add(grid::polylineGrob(mm(shaft[, 1L]), mm(shaft[, 2L]),
       gp = grid::gpar(col = z$colour[1L], fill = z$colour[1L],
         lwd = .metro_lwd(edge_width), lty = z$linetype[1L],
         lineend = "round", linejoin = "round")))
     if (!is.null(triangle)) {
       arrowheads[[length(arrowheads) + 1L]] <- grid::polygonGrob(
         mm(triangle[, 1L]), mm(triangle[, 2L]), gp = grid::gpar(
-          col = z$colour[1L], fill = z$colour[1L], lwd = .metro_lwd(edge_width),
+          col = z$colour[1L], fill = z$colour[1L], lwd = .metro_lwd(head_width),
           linejoin = "round"))
     }
     drawn_edges <- drawn_edges + 1L

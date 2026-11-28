@@ -51,7 +51,10 @@ fill in colour presets and \code{node_outline} in monochrome.}
 figure background.}
 
 \item{arrow_length}{Arrowhead length in millimetres. \code{NULL} adapts the length
-to each destination's in-degree, between 1.3 and 2 mm.}
+to each destination's in-degree, between 1.3 and 2 mm. Heads are outlined
+at most at the figure's \code{line_width}; an arrow drawn wider, by
+\code{edge_style} or \code{\link[=highlight_paths]{highlight_paths()}}, has a head at least three times as
+long as it is wide.}
 
 \item{arrow_angle}{Half-angle of the arrowhead in degrees.}
 
