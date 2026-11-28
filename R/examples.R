@@ -23,7 +23,9 @@
 #' @param probability Finite numeric forward-edge probability between 0 and 1
 #'   (inclusive).
 #' @param seed Integer random seed for `random` only, or NULL for a fresh seed.
-#'   Example generation preserves the caller's random-number state.
+#'   A seed gives the same graph whatever random-number generator the session
+#'   uses. Example generation preserves the caller's random-number state,
+#'   generator included.
 #' @return A directed acyclic `igraph` object with named nodes and no other
 #'   node or edge attributes.
 #' @examples
@@ -56,22 +58,39 @@ metrodag_examples <- function(name = "diamond", n = 20L, probability = 0.12, see
   igraph::V(g)$name <- paste0("v", seq_len(n))
   if (n == 1L || probability == 0) return(g)
   if (probability < 1) {
+    # Restore the caller's random-number state on exit. Their .Random.seed
+    # records their generator kinds as well as their stream; a caller without
+    # one keeps their kinds, which set.seed() below changes, and still draws
+    # from a fresh seed next.
     had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
-    if (had_seed) previous_seed <- get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+    if (had_seed) previous_seed <- get(".Random.seed", envir = .GlobalEnv, inherits = FALSE) else
+      previous_kind <- RNGkind()
     on.exit({
-      if (had_seed) assign(".Random.seed", previous_seed, envir = .GlobalEnv)
-      else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
-        rm(".Random.seed", envir = .GlobalEnv)
+      if (had_seed) assign(".Random.seed", previous_seed, envir = .GlobalEnv) else {
+        suppressWarnings(RNGkind(previous_kind[1L], previous_kind[2L], previous_kind[3L]))
+        if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
+          rm(".Random.seed", envir = .GlobalEnv)
+      }
     }, add = TRUE)
-    set.seed(seed)
+    # Fixed kinds: a seed gives the same graph whatever generator the caller
+    # has chosen.
+    set.seed(seed, kind = "Mersenne-Twister", normal.kind = "Inversion",
+      sample.kind = "Rejection")
   }
-  # Visit the upper triangle in its original column order, retaining only
-  # selected edges. Seeded results are unchanged without allocating n^2 cells.
-  edges <- unlist(lapply(seq.int(2L, n), function(to) {
+  edges <- .metro_random_edges(n, probability)
+  if (length(edges)) g <- igraph::add_edges(g, edges)
+  g
+}
+
+# The arrows of a random DAG on nodes 1 to n as a vector of from-to pairs:
+# each forward pair is an arrow with `probability`, drawn from the current
+# random-number stream. Visit the upper triangle in its original column
+# order, retaining only selected edges. Seeded results are unchanged without
+# allocating n^2 cells.
+.metro_random_edges <- function(n, probability) {
+  unlist(lapply(seq.int(2L, n), function(to) {
     from <- if (probability == 1) seq_len(to - 1L) else
       which(stats::runif(to - 1L) < probability)
     as.vector(rbind(from, rep.int(to, length(from))))
   }), use.names = FALSE)
-  if (length(edges)) g <- igraph::add_edges(g, edges)
-  g
 }

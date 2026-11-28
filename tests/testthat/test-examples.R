@@ -29,6 +29,44 @@ test_that("random examples preserve the caller's RNG, including an absent seed",
   expect_false(exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
 })
 
+test_that("a seed gives the same random example whatever generator the caller uses", {
+  # set.seed(seed) used the caller's generator, so seed = 2 drew another graph
+  # after RNGkind("L'Ecuyer-CMRG") or RNGkind("Knuth-TAOCP-2002").
+  had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+  if (had_seed) previous <- get(".Random.seed", envir = .GlobalEnv)
+  kinds <- RNGkind()
+  on.exit({
+    RNGkind(kinds[1L], kinds[2L], kinds[3L])
+    if (had_seed) assign(".Random.seed", previous, envir = .GlobalEnv)
+    else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
+      rm(".Random.seed", envir = .GlobalEnv)
+  }, add = TRUE)
+  RNGkind("default", "default", "default")
+  expected <- igraph::as_edgelist(metrodag_examples("random", seed = 2))
+  # A call that fails after setting its seed.
+  interrupted <- function() with_mocked_bindings(
+    expect_error(metrodag_examples("random", seed = 2), "interrupted"),
+    .metro_random_edges = function(...) stop("interrupted"), .package = "metrodag")
+  for (kind in c("L'Ecuyer-CMRG", "Knuth-TAOCP-2002")) {
+    RNGkind(kind)
+    set.seed(17)
+    before <- .Random.seed
+    expect_identical(igraph::as_edgelist(metrodag_examples("random", seed = 2)), expected)
+    # The caller keeps their generator and stream, also after an error.
+    expect_identical(.Random.seed, before)
+    interrupted()
+    expect_identical(.Random.seed, before)
+    expect_identical(RNGkind(), c(kind, "Inversion", "Rejection"))
+    # A caller without a seed keeps their generator, and no seed.
+    rm(".Random.seed", envir = .GlobalEnv)
+    expect_identical(igraph::as_edgelist(metrodag_examples("random", seed = 2)), expected)
+    expect_false(exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
+    interrupted()
+    expect_false(exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
+    expect_identical(RNGkind(), c(kind, "Inversion", "Rejection"))
+  }
+})
+
 test_that("random graph arguments are validated before changing RNG state", {
   for (n in list(0, -1, 3.5, NA, Inf, "4", TRUE, numeric(), c(2, 3)))
     expect_error(metrodag_examples("random", n = n), "`n`")
