@@ -219,3 +219,73 @@ test_that("a capped comparison gives one size, at the export width", {
   expect_gt(report$min_size[["height"]], 220)
   expect_lte(report$min_size[["height"]], advised)
 })
+
+test_that("sizes are written in the caller's units, with millimetres alongside", {
+  expect_identical(.metro_size_text(c(width = 60)), "60 mm width")
+  expect_identical(.metro_size_text(c(width = 60), "in", c(width = "wide", height = "tall")),
+    "2.4 in (61 mm) wide")
+  expect_identical(.metro_size_text(c(height = 65), "cm"), "6.5 cm (65 mm) height")
+  expect_identical(.metro_size_text(c(width = 60, height = 90)), "60 x 90 mm (width x height)")
+  expect_identical(.metro_size_text(c(width = 60, height = 90), "in"),
+    "2.4 x 3.6 in (width x height; 61 x 91 mm)")
+  # Lengths are rounded up to a tenth of a centimetre or inch, so that a size
+  # checked in those units is never smaller than the estimate; lengths that
+  # are whole tenths stay as they are.
+  expect_equal(.metro_in_units(c(width = 60, height = 635), "in"), c(width = 2.4, height = 25))
+  expect_equal(.metro_in_units(c(width = 2.4 * 25.4), "in"), c(width = 2.4))
+  expect_equal(.metro_in_units(c(width = 65), "cm"), c(width = 6.5))
+  expect_equal(.metro_in_units(c(width = 65), "mm"), c(width = 65))
+  # Only a millimetre width below 25 is read as a slip from ggsave()'s inches.
+  expect_identical(.metro_units_hint(25, "mm"), "")
+  expect_identical(.metro_units_hint(7, "in"), "")
+  expect_match(.metro_units_hint(7, "mm"), "`width = 7` asks for a figure 7 mm wide", fixed = TRUE)
+})
+
+test_that("size errors and min_size use the units of the export", {
+  skip_on_cran()
+  p <- metro_dag(layout_metro_dag(metrodag_examples("causal")), exposure = "X", outcome = "Y")
+  file <- tempfile(fileext = ".pdf")
+  on.exit(unlink(file), add = TRUE)
+  error <- .test_size_error(save_metro_dag(file, p, width = 1.2, units = "in"))
+  expect_match(error, "Export at least about [0-9.]+ in \\([0-9]+ mm\\) wide")
+  expect_match(error, "Altogether the figure needs about [0-9.]+ in \\([0-9]+ mm\\) width")
+  expect_false(grepl("millimetres", error, fixed = TRUE))
+  report <- diagnose_metro_dag(p, width = 1.2, units = "in")
+  expect_named(report$min_size, "width")
+  expect_identical(attr(report$min_size, "units"), "in")
+  # In inches, rounded up to a tenth, it fits when passed back as it is.
+  width <- report$min_size[["width"]]
+  expect_equal(width, round(width, 1))
+  expect_gt(width, 1.2)
+  expect_lt(width, 5)
+  expect_true(diagnose_metro_dag(p, width = width, units = "in")$ok)
+  expect_output(print(report), sprintf("Needs about %s in (%d mm) width at these node and line sizes.",
+    format(width), round(width * 25.4)), fixed = TRUE)
+  # Millimetres read as before, with the units recorded.
+  report <- diagnose_metro_dag(p, width = 30)
+  expect_identical(attr(report$min_size, "units"), "mm")
+  expect_output(print(report), sprintf("Needs about %d mm width at", report$min_size[["width"]]), fixed = TRUE)
+  error <- .test_size_error(save_metro_dag(file, p, width = 30))
+  expect_match(error, "Export at least about [0-9]+ mm wide or reduce")
+  expect_match(error, "Altogether the figure needs about [0-9]+ mm width at these sizes.")
+  expect_false(file.exists(file))
+})
+
+test_that("a figure under 25 mm wide says that its width is in millimetres", {
+  chain <- layout_metro_dag(metrodag_examples("chain"))
+  file <- tempfile(fileext = ".pdf")
+  on.exit(unlink(file), add = TRUE)
+  hint <- paste("`width` is in millimetres: `width = 7` asks for a figure 7 mm wide.",
+    "Pass `units = \"in\"` or `units = \"cm\"` for inches or centimetres.")
+  p <- metro_dag(chain, labels = FALSE, legend = FALSE)
+  expect_match(.test_size_error(save_metro_dag(file, p, width = 7, height = 5)), hint, fixed = TRUE)
+  # So does a comparison too narrow to draw at all.
+  cmp <- compare_metro_dags(chain, list(list(), list()), labels = FALSE)
+  error <- .test_size_error(save_metro_dag(file, cmp, width = 7))
+  expect_match(error, "too narrow", fixed = TRUE)
+  expect_match(error, hint, fixed = TRUE)
+  # Centimetres and inches are taken as given.
+  expect_false(grepl("millimetres", .test_size_error(save_metro_dag(file, p, width = 0.7, units = "cm")),
+    fixed = TRUE))
+  expect_false(file.exists(file))
+})

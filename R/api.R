@@ -119,7 +119,8 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #'   When automatic height was limited to 220 mm and the figure does not fit,
 #'   but a taller one would, the error says so and gives the height it needs;
 #'   pass that height, or for a comparison use more columns.
-#' @param units `"mm"`, `"cm"`, or `"in"`.
+#' @param units `"mm"`, `"cm"`, or `"in"`. Sizes suggested in errors are
+#'   given in these units, with millimetres alongside.
 #' @param dpi Raster resolution, default 600.
 #' @param path Optional existing directory in which to save `filename`.
 #' @param on_error `"stop"` (the default) refuses to write a figure that cannot
@@ -176,7 +177,8 @@ save_metro_dag <- function(filename, plot, width = 180, height = NULL,
   # A single plot or comparison carries a token for the content prepared at
   # this width (see .metro_prepared()); compositions are drawn by patchwork.
   export_scale <- list(...)$scale
-  export <- list(scale = if (is.null(export_scale)) 1 else export_scale, automatic_height = is.null(height))
+  export <- list(scale = if (is.null(export_scale)) 1 else export_scale, automatic_height = is.null(height),
+    units = units)
   prepared <- NULL
   if (kind != "composition") {
     prepared <- new.env(parent = emptyenv())
@@ -241,7 +243,8 @@ save_metro_dag <- function(filename, plot, width = 180, height = NULL,
     if (!is.null(prepared$error)) stop(prepared$error)
     result
   }
-  .metro_draw_collected(plot, render, function() limited)
+  .metro_draw_collected(plot, render, function() limited, units = units,
+    hint = .metro_units_hint(width, units))
   if (!identical(rendered, temporary) &&
       !suppressWarnings(file.copy(rendered, temporary, overwrite = FALSE)))
     stop("Could not stage the completed figure in the output directory.", call. = FALSE)

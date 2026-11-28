@@ -35,7 +35,8 @@ When automatic height was limited to 220 mm and the figure does not fit,
 but a taller one would, the error says so and gives the height it needs;
 pass that height, or for a comparison use more columns.}
 
-\item{units}{\code{"mm"}, \code{"cm"}, or \code{"in"}.}
+\item{units}{\code{"mm"}, \code{"cm"}, or \code{"in"}. Sizes suggested in errors are
+given in these units, with millimetres alongside.}
 
 \item{dpi}{Raster resolution, default 600.}
 

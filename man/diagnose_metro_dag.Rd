@@ -29,7 +29,8 @@ to \code{units}.}
 mm, as in \code{\link[=save_metro_dag]{save_metro_dag()}}. When automatic height was limited to 220 mm
 and a taller figure would fit, \code{min_size} includes the height it needs.}
 
-\item{units}{\code{"mm"}, \code{"cm"}, or \code{"in"}.}
+\item{units}{\code{"mm"}, \code{"cm"}, or \code{"in"}. Sizes suggested in errors are
+given in these units, with millimetres alongside.}
 
 \item{device}{Output format: "pdf", "svg", "eps", "png", or "tiff".}
 
@@ -48,8 +49,10 @@ shafts as points in millimetres (panel, from, to, point, x, y), after
 attachment fanning and up to each arrow's tip. device is the output
 format the figure was rendered in, as given by \code{device}. For a single
 plot or comparison that does not fit, min_size gives an export width
-and/or height in millimetres (named \code{width}, \code{height}) at which it does,
-keeping node_size and line widths and allowing for automatic height up
+and/or height (named \code{width}, \code{height}) at which it does, in \code{units},
+which its \code{units} attribute records (centimetres and inches rounded up to
+a tenth), so that it can be passed back as \code{width} and \code{height}; it
+keeps node_size and line widths and allows for automatic height up
 to 220 mm. When automatic height was limited to 220 mm and a taller
 figure would fit, min_size includes the height it needs. The estimate is
 checked by rendering at that size and grown until the figure fits; it is

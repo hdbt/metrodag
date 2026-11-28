@@ -120,7 +120,7 @@
 }
 
 # The export size at which the drawing grows by `scale`, as named width and/or
-# height in the units of save_metro_dag()'s millimetre arguments, or NULL.
+# height in the millimetres of save_metro_dag()'s arguments, or NULL.
 # The panel keeps its aspect ratio, so both of its dimensions grow; the
 # figure must grow in each dimension whose available room is too small,
 # except that an automatic export height follows the width up to 220 mm.
@@ -1290,16 +1290,16 @@ makeContent.metrodag_grob <- function(x)
   # Size advice. Geometry scales with the panel while stations, strokes and
   # arrowheads keep their physical size, so a failing distance d that needs
   # `need` mm requires the drawing to grow by about need / d. A single plot
-  # knows its figure size and which dimension limits the panel.
+  # knows its figure size and which dimension limits the panel. An export
+  # states the size in the units of its arguments, with millimetres alongside.
   needed_scale <- 1
+  export_units <- if (is.null(cfg$export$units)) "mm" else cfg$export$units
   size_advice <- function(scale = NA_real_) {
     limiting <- if (is.null(cfg$limiting)) "" else cfg$limiting
     if (is.finite(scale) && scale > 1) needed_scale <<- max(needed_scale, scale)
     target <- .metro_needed_size(cfg, c(width, height), scale)
-    if (length(target) == 2L) return(sprintf("Export at least about %d x %d mm (width x height)",
-      as.integer(target[["width"]]), as.integer(target[["height"]])))
-    if (length(target)) return(sprintf("Export at least about %d mm %s", as.integer(target),
-      if (names(target) == "width") "wide" else "tall"))
+    if (length(target)) return(paste("Export at least about",
+      .metro_size_text(target, export_units, c(width = "wide", height = "tall"))))
     switch(limiting, width = "Increase the export width", height = "Increase the export height",
       "Increase export width/height")
   }

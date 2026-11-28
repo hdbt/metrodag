@@ -279,7 +279,10 @@
 # errors then say what height the figure needs.
 # With `rethrow`, an error that stopped drawing (from an added layer, say) is
 # raised as it was, as an ordinary print() or ggsave() would raise it.
-.metro_draw_collected <- function(plot, draw, limited = NULL, rethrow = FALSE) {
+# save_metro_dag() gives the `units` of its arguments, in which a figure's
+# whole size need is stated, and a `hint` (from .metro_units_hint()) for the
+# end of a size error.
+.metro_draw_collected <- function(plot, draw, limited = NULL, rethrow = FALSE, units = "mm", hint = "") {
   state <- new.env(parent = emptyenv())
   state$issues <- list(); state$strict <- character(); state$count <- 0L
   # Replays of the display list must not report to this state any more.
@@ -297,7 +300,10 @@
   if (is.function(limited)) limited <- limited()
   if (length(state$fatal)) {
     if (rethrow && !is.null(state$fatal_condition)) stop(state$fatal_condition)
-    stop(structure(list(message = state$fatal[1L], call = NULL,
+    # Panels too narrow to draw are a size problem too.
+    message <- state$fatal[1L]
+    if (identical(message, .metro_narrow_comparison)) message <- paste0(message, hint)
+    stop(structure(list(message = message, call = NULL,
       issues = do.call(rbind, state$issues)), class = c("metrodag_render_error", "error", "condition")))
   }
   if (!length(state$issues)) return(invisible(result))
@@ -321,8 +327,9 @@
   # The note on a limited automatic height gives the whole figure's need.
   note <- !is.null(limited) && .metro_height_helps(errors, state)
   if (!note && !is.null(state$min_size) && nrow(errors) > 1L) message <- paste0(message,
-    " Altogether the figure needs about ", .metro_size_text(state$min_size), " at these sizes.")
+    " Altogether the figure needs about ", .metro_size_text(state$min_size, units), " at these sizes.")
   if (note) message <- paste(message, .metro_height_note(limited, state$min_size))
+  message <- paste0(message, hint)
   condition <- structure(list(message = message, call = NULL, issues = errors),
     class = c(if (strict) c("metrodag_render_error", "error") else
       c("metrodag_render_warning", "warning"), "condition"))
@@ -367,11 +374,41 @@
     .metro_size_text(c(width = width, height = needed)), argument(width), argument(needed), more)
 }
 
-# "120 mm width", "90 mm height" or "120 x 90 mm (width x height)".
-.metro_size_text <- function(size) {
-  if (length(size) == 2L) return(sprintf("%d x %d mm (width x height)",
-    as.integer(size[["width"]]), as.integer(size[["height"]])))
-  sprintf("%d mm %s", as.integer(size), names(size))
+# Millimetres per unit of save_metro_dag()'s `units`.
+.metro_unit_mm <- function(units) switch(units, mm = 1, cm = 10, `in` = 25.4)
+
+# Lengths in millimetres in `units`, rounded up to a whole millimetre or a
+# tenth of a centimetre or inch, so that a size checked in those units is
+# never smaller than the one estimated.
+.metro_in_units <- function(mm, units = "mm") {
+  step <- if (units == "mm") 1 else 10
+  ceiling(mm / .metro_unit_mm(units) * step - 1e-6) / step
+}
+
+# An export size (named `width` and/or `height`, in the millimetres of
+# save_metro_dag()'s arguments) in the caller's `units`, with the millimetres
+# alongside: "120 mm width", "4.8 in (122 mm) width", "120 x 90 mm (width x
+# height)" or "4.8 x 3.6 in (width x height; 122 x 91 mm)". `words` names a
+# single dimension, as "width" or "wide".
+.metro_size_text <- function(size, units = "mm", words = c(width = "width", height = "height")) {
+  value <- .metro_in_units(size, units)
+  text <- function(x) vapply(x, format, character(1), scientific = FALSE)
+  mm <- text(round(value * .metro_unit_mm(units)))
+  if (length(size) == 2L) {
+    both <- sprintf("%s x %s %s", text(value[["width"]]), text(value[["height"]]), units)
+    return(if (units == "mm") paste(both, "(width x height)") else
+      sprintf("%s (width x height; %s x %s mm)", both, mm[["width"]], mm[["height"]]))
+  }
+  paste0(text(value), " ", units, if (units != "mm") sprintf(" (%s mm)", mm), " ", words[[names(size)]])
+}
+
+# ggsave() measures in inches unless told otherwise, so `width = 7` given out
+# of that habit asks save_metro_dag() for a figure 7 mm wide. Size errors for
+# a figure that narrow say how its width was read.
+.metro_units_hint <- function(width, units) {
+  if (!identical(units, "mm") || width >= 25) return("")
+  sprintf(paste0(" `width` is in millimetres: `width = %s` asks for a figure %s mm wide. ",
+    "Pass `units = \"in\"` or `units = \"cm\"` for inches or centimetres."), format(width), format(width))
 }
 
 # What save_metro_dag() and diagnose_metro_dag() accept: a MetroDAG plot, a
@@ -501,8 +538,10 @@
 #'   attachment fanning and up to each arrow's tip. device is the output
 #'   format the figure was rendered in, as given by `device`. For a single
 #'   plot or comparison that does not fit, min_size gives an export width
-#'   and/or height in millimetres (named `width`, `height`) at which it does,
-#'   keeping node_size and line widths and allowing for automatic height up
+#'   and/or height (named `width`, `height`) at which it does, in `units`,
+#'   which its `units` attribute records (centimetres and inches rounded up to
+#'   a tenth), so that it can be passed back as `width` and `height`; it
+#'   keeps node_size and line widths and allows for automatic height up
 #'   to 220 mm. When automatic height was limited to 220 mm and a taller
 #'   figure would fit, min_size includes the height it needs. The estimate is
 #'   checked by rendering at that size and grown until the figure fits; it is
@@ -561,12 +600,13 @@ diagnose_metro_dag <- function(plot, width = 180, height = NULL, units = "mm",
       .metro_height_helps(do.call(rbind, state$issues), state))
     min_size <- .metro_larger_size(min_size, c(height =
       ceiling(.metro_limited_height(state$limited, min_size) / state$limited$scale / 5) * 5))
-  factor <- switch(units, mm = 1, cm = 10, `in` = 25.4)
+  # Estimates are in millimetres; each is checked, and reported, in the
+  # caller's units, rounded up.
   for (attempt in seq_len(4L)) {
     if (is.null(min_size)) break
-    trial <- run(if ("width" %in% names(min_size)) min_size[["width"]] else width * factor,
-      if ("height" %in% names(min_size)) min_size[["height"]] else if (is.null(height)) NULL else height * factor,
-      "mm")
+    size <- .metro_in_units(min_size, units)
+    trial <- run(if ("width" %in% names(size)) size[["width"]] else width,
+      if ("height" %in% names(size)) size[["height"]] else height, units)
     if (trial$ok) break
     if (is.null(trial$min_size)) { min_size <- NULL; break }
     grown <- min_size
@@ -584,6 +624,7 @@ diagnose_metro_dag <- function(plot, width = 180, height = NULL, units = "mm",
       point = integer(), x = numeric(), y = numeric())
   rownames(routes) <- NULL
   ok <- !any(issues$severity == "error")
+  if (!is.null(min_size)) min_size <- structure(.metro_in_units(min_size, units), units = units)
   structure(list(ok = ok, issues = issues,
     dimensions = state$dimensions, panels = panels, routes = routes, device = device,
     min_size = if (ok) NULL else min_size),
@@ -595,7 +636,9 @@ print.metrodag_diagnostics <- function(x, ...) {
   cat(sprintf("<metrodag_diagnostics> %s; %.1f x %.1f mm (%s)\n",
     if (!x$ok) "errors" else if (nrow(x$issues)) "warnings" else "clear",
     x$dimensions["width"], x$dimensions["height"], x$device))
-  if (length(x$min_size)) cat("Needs about ", .metro_size_text(x$min_size),
+  units <- attr(x$min_size, "units")
+  if (is.null(units)) units <- "mm"
+  if (length(x$min_size)) cat("Needs about ", .metro_size_text(c(x$min_size) * .metro_unit_mm(units), units),
     " at these node and line sizes.\n", sep = "")
   if (nrow(x$issues)) print(x$issues[, c("panel", "type", "severity", "node", "other_node", "from", "to")],
     row.names = FALSE)
