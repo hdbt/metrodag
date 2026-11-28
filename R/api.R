@@ -60,7 +60,7 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
   accepted <- c(setdiff(names(formals(plot_metro_dag)), c(names(formals(sys.function())), "layout", "...")),
     "fontface", "lineheight", "colour", "color")
   unknown <- setdiff(names(appearance), accepted)
-  if (length(unknown)) .metro_unknown_arguments(unknown, "metro_dag()")
+  if (length(unknown)) .metro_unknown_arguments(unknown, "metro_dag()", c(names(formals(sys.function())), accepted))
   if (inherits(graph, "metrodag_layout")) {
     if (!missing(direction) || !missing(rank) || !missing(layering) ||
         !missing(ordering) || !missing(sweeps) || !missing(align) || !missing(bidirected))

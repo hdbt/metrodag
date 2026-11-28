@@ -53,26 +53,23 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   on.exit(if (!completed) ggplot2::set_last_plot(last), add = TRUE)
   .assert_number(ncol, "ncol", minimum = 1, integer = TRUE)
   .assert_flag(legend, "legend")
-  if (!is.list(views) || !length(views) || !all(vapply(views, is.list, logical(1))))
+  if (!is.list(views) || !length(views))
     stop("`views` must be a non-empty list of analysis argument lists.", call. = FALSE)
   allowed <- c("exposure", "outcome", "adjusted", "unobserved", "selected", "unadjusted", "estimand")
   valid_names <- function(x) !length(x) || (!is.null(names(x)) && !anyNA(names(x)) &&
     all(nzchar(names(x))) && !anyDuplicated(names(x)))
-  if (any(vapply(views, function(x) "legend" %in% names(x), logical(1))))
-    stop("Views cannot set `legend`: the comparison draws one shared legend. Use compare_metro_dags(legend = FALSE) to leave it out.", call. = FALSE)
-  if (!all(vapply(views, function(x) valid_names(x) && all(names(x) %in% allowed), logical(1))))
-    stop("Each view must use named analysis arguments: exposure, outcome, adjusted, unobserved, selected, unadjusted, estimand.", call. = FALSE)
+  accepted <- c(setdiff(.metro_layout_arguments, "direction"), names(formals(plot_metro_dag)),
+    "fontface", "lineheight", "colour", "color")
+  # The arguments that compare_metro_dags() itself takes, for every panel.
+  shared <- setdiff(unique(c(names(formals(sys.function())), accepted)),
+    c("graph", "views", "...", "layout", allowed))
+  for (i in seq_along(views)) .metro_check_view(views, i, allowed, shared)
   .metro_check_arguments(sys.call(), names(formals(sys.function())), "compare_metro_dags()", parent.frame())
   appearance <- list(...)
   if (!valid_names(appearance))
     stop("Use `views` for analysis arguments; `...` is for layout and shared appearance arguments, given by name.", call. = FALSE)
-  accepted <- c(setdiff(.metro_layout_arguments, "direction"), names(formals(plot_metro_dag)),
-    "fontface", "lineheight", "colour", "color")
   unknown <- setdiff(names(appearance), c(accepted, allowed, "layout"))
-  if (length(unknown)) stop(sprintf(
-    "Unknown argument%s to compare_metro_dags(): %s. `...` takes layout arguments (%s) and arguments of plot_metro_dag().",
-    if (length(unknown) == 1L) "" else "s", paste0("`", unknown, "`", collapse = ", "),
-    paste(setdiff(.metro_layout_arguments, "direction"), collapse = ", ")), call. = FALSE)
+  if (length(unknown)) .metro_unknown_arguments(unknown, "compare_metro_dags()", shared, views = allowed)
   if (!valid_names(appearance) || any(names(appearance) %in% c(allowed, "layout")))
     stop("Use `views` for analysis arguments; `...` is for layout and shared appearance arguments.", call. = FALSE)
   layout_args <- appearance[intersect(names(appearance), setdiff(.metro_layout_arguments, "direction"))]
@@ -86,8 +83,16 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   fixed <- .annotate_node_groups(fixed, node_groups, node_group_colours)
   # The shared layout keeps the display labels, as each panel's layout does.
   fixed <- .metro_store_labels(fixed, labels)
+  draw <- function(view) do.call(plot_metro_dag, c(list(layout = fixed, labels = labels, legend = FALSE),
+    view, appearance))
   plots <- lapply(seq_along(views), function(i) {
-    p <- do.call(plot_metro_dag, c(list(layout = fixed, labels = labels, legend = FALSE), views[[i]], appearance))
+    p <- tryCatch(draw(views[[i]]), error = function(e) {
+      # Name the view when its own arguments are at fault: when the shared
+      # arguments alone do not fail in the same way.
+      common <- tryCatch({ suppressWarnings(draw(list())); "" }, error = conditionMessage)
+      if (identical(common, conditionMessage(e))) stop(e)
+      stop(sprintf("%s: %s", .metro_view_label(views, i), conditionMessage(e)), call. = FALSE)
+    })
     if (!"estimand" %in% names(views[[i]]) && is.null(p$labels$title) && !is.null(names(views)) &&
         !is.na(names(views)[i]) && nzchar(names(views)[i])) p <- p + ggplot2::labs(title = names(views)[i])
     p
@@ -113,6 +118,43 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   ggplot2::set_last_plot(result)
   completed <- TRUE
   result
+}
+
+# A view as messages name it: by its name in `views`, or by its position if
+# it has no name or shares it with another view.
+.metro_view_label <- function(views, i) {
+  name <- names(views)[i]
+  if (is.null(name) || is.na(name) || !nzchar(name) || sum(names(views) == name, na.rm = TRUE) > 1L)
+    return(sprintf("View %d", i))
+  sprintf("View \"%s\"", name)
+}
+
+# Check view `i` of `views` before any panel is drawn, naming it in errors.
+# `allowed` are the analysis arguments a view takes; `shared` are the
+# arguments that compare_metro_dags() takes for every panel.
+.metro_check_view <- function(views, i, allowed, shared) {
+  view <- views[[i]]
+  label <- .metro_view_label(views, i)
+  takes <- sprintf("Each view takes named analysis arguments: %s.", paste(allowed, collapse = ", "))
+  if (!is.list(view)) stop(sprintf("%s: not a list of analysis arguments. %s", label, takes), call. = FALSE)
+  given <- names(view)
+  if ("legend" %in% given) stop(sprintf(paste("%s: views cannot set `legend`, as the comparison draws",
+    "one shared legend. Use compare_metro_dags(legend = FALSE) to leave it out."), label), call. = FALSE)
+  if (length(view) && (is.null(given) || anyNA(given) || any(!nzchar(given)) || anyDuplicated(given)))
+    stop(sprintf("%s: give each analysis argument once, by name. %s", label, takes), call. = FALSE)
+  unknown <- setdiff(given, allowed)
+  if (!length(unknown)) return(invisible(TRUE))
+  style <- setdiff(names(formals(metro_style)), c("...", shared))
+  hints <- vapply(unknown, function(name) {
+    if (name %in% shared)
+      return(sprintf("`%s` applies to every panel: give it to compare_metro_dags() itself.", name))
+    if (name %in% style) return(sprintf(
+      "`%s` is a metro_style() setting: give style = metro_style(%s = ...) to compare_metro_dags().", name, name))
+    .metro_argument_hint(name, allowed, alone = length(unknown) == 1L)
+  }, character(1), USE.NAMES = FALSE)
+  stop(sprintf("%s: unknown argument%s %s.%s %s", label, if (length(unknown) == 1L) "" else "s",
+    paste0("`", unknown, "`", collapse = ", "), paste(c("", hints[nzchar(hints)]), collapse = " "), takes),
+    call. = FALSE)
 }
 
 # Build the comparison at `width` mm. The result's height is the automatic

@@ -12,7 +12,8 @@ highlight_paths(
   colour = "#C0392B",
   width = NULL,
   linetype = NULL,
-  limit = 10000
+  limit = 10000,
+  ...
 )
 }
 \arguments{
@@ -38,6 +39,10 @@ limit, a warning says so. For \code{"open"} and \code{"causal"}, whether any suc
 path exists is still decided exactly, and for \code{"biasing"} a conditioning
 set that meets DAGitty's adjustment criterion is known to leave none
 open, so a truncated search is reported only when it may have missed one.}
+
+\item{...}{Not used. An argument that \code{highlight_paths()} does not take is
+an error that suggests the one it most likely stands for, such as
+\code{colour} for \code{color}.}
 }
 \value{
 The plot with highlighted arrows. The attribute

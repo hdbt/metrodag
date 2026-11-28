@@ -58,6 +58,9 @@
 #'   path exists is still decided exactly, and for `"biasing"` a conditioning
 #'   set that meets DAGitty's adjustment criterion is known to leave none
 #'   open, so a truncated search is reported only when it may have missed one.
+#' @param ... Not used. An argument that `highlight_paths()` does not take is
+#'   an error that suggests the one it most likely stands for, such as
+#'   `colour` for `color`.
 #' @return The plot with highlighted arrows. The attribute
 #'   `metrodag_paths` holds a data frame of the paths found, whether each is
 #'   open, whether it is causal (directed from `from` to `to`) and whether it
@@ -74,7 +77,8 @@
 #' }
 #' @export
 highlight_paths <- function(plot, from = NULL, to = NULL, paths = "open",
-  colour = "#C0392B", width = NULL, linetype = NULL, limit = 10000) {
+  colour = "#C0392B", width = NULL, linetype = NULL, limit = 10000, ...) {
+  .metro_check_dots(list(...), "highlight_paths()", names(formals(sys.function())))
   .require_dagitty()
   if (!inherits(plot, "metrodag_plot") || inherits(plot, "patchwork"))
     stop("`plot` must be a MetroDAG plot from metro_dag() or plot_metro_dag().", call. = FALSE)

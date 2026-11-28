@@ -225,7 +225,8 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   unknown <- setdiff(names(text_options), c("fontface", "lineheight", "colour", "color"))
   if (length(text_options) && (is.null(names(text_options)) || any(!nzchar(names(text_options)))))
     stop("Text options in `...` must be named: fontface, lineheight and colour. Use `labels` for display text.", call. = FALSE)
-  if (length(unknown)) .metro_unknown_arguments(unknown, "plot_metro_dag()")
+  if (length(unknown)) .metro_unknown_arguments(unknown, "plot_metro_dag()",
+    c(names(formals(sys.function())), "fontface", "lineheight", "colour"))
   if (!is.null(text_options$color)) text_options$colour <- text_options$color
   text_options$color <- NULL
   text_options <- utils::modifyList(list(fontface = "plain", lineheight = 1.05, colour = style$text_colour), text_options)
@@ -332,18 +333,84 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
 # and any other unrecognised argument, instead of a generic message.
 .metro_layout_arguments <- c("direction", "rank", "layering", "ordering", "sweeps", "align", "bidirected")
 
-.metro_unknown_arguments <- function(unknown, where) {
-  layout <- intersect(unknown, .metro_layout_arguments)
+# Names written for an argument, by the arguments they stand for, in order of
+# preference. A name is suggested only where its argument is taken.
+.metro_argument_synonyms <- list(latent = "unobserved", unmeasured = "unobserved",
+  exposures = "exposure", treatment = "exposure", outcomes = "outcome", response = "outcome",
+  adjustment = "adjusted", adjustment_set = "adjusted", covariates = "adjusted",
+  selection = "selected", linewidth = c("line_width", "width"), lwd = c("line_width", "width"),
+  lty = "linetype", fontsize = "label_size", font_size = "label_size", fontfamily = "family",
+  font_family = "family", groups = "node_groups", layout = "graph")
+
+# Stop for the argument names `unknown`, which `where` does not take, saying
+# what each most likely stands for (.metro_argument_hint()). `known` are the
+# names that `where` takes and `views` those that compare_metro_dags() takes
+# in its views. Where a name has no such hint, say what `...` takes.
+.metro_unknown_arguments <- function(unknown, where, known = character(), views = character()) {
+  layout <- if (identical(where, "plot_metro_dag()")) intersect(unknown, .metro_layout_arguments)
   if (length(layout)) stop(sprintf(paste0("%s draws a computed layout, so it cannot take %s. ",
     "Pass %s to metro_dag() with a graph, or compute the layout with layout_metro_dag()."),
     where, paste0("`", layout, "`", collapse = ", "), if (length(layout) == 1L) "it" else "them"),
     call. = FALSE)
-  stop(sprintf("Unknown argument%s to %s: %s.%s%s",
+  hints <- vapply(unknown, .metro_argument_hint, character(1), known = known, views = views,
+    alone = length(unknown) == 1L, USE.NAMES = FALSE)
+  plain <- !nzchar(hints) & !unknown %in% c("title", "subtitle", "caption")
+  dots <- if (!any(plain)) "" else switch(where,
+    "metro_dag()" = , "plot_metro_dag()" = " Text options in `...` are fontface, lineheight and colour.",
+    "compare_metro_dags()" = sprintf(" `...` takes layout arguments (%s) and arguments of plot_metro_dag().",
+      paste(setdiff(.metro_layout_arguments, "direction"), collapse = ", ")),
+    "")
+  stop(sprintf("Unknown argument%s to %s: %s.%s%s%s",
     if (length(unknown) == 1L) "" else "s", where, paste0("`", unknown, "`", collapse = ", "),
-    if (where %in% c("plot_metro_dag()", "metro_dag()"))
-      " Text options in `...` are fontface, lineheight and colour." else "",
-    .metro_labs_hint(unknown, where)),
+    paste(c("", hints[nzchar(hints)]), collapse = " "), dots, .metro_labs_hint(unknown, where)),
     call. = FALSE)
+}
+
+# What `name`, an argument name not among `known`, most likely stands for: an
+# argument it is a synonym of, the name spelt with "colour", a metro_style()
+# setting (where `known` includes `style`), the one name it abbreviates, or a
+# name within a few typing errors; "" if nothing is close. Names in `views`
+# belong in the views of compare_metro_dags(). Unless `alone`, other names
+# are reported with this one, and the hint names it.
+.metro_argument_hint <- function(name, known, views = character(), alone = TRUE) {
+  if (name %in% c("title", "subtitle", "caption")) return("")
+  # The text option `color` is accepted, but never suggested.
+  known <- setdiff(known, c("...", "color"))
+  taken <- unique(c(known, views))
+  style <- if ("style" %in% known) setdiff(names(formals(metro_style)), c(taken, "...")) else character()
+  ask <- if (alone) "Did you mean" else sprintf("For `%s`, did you mean", name)
+  suggest <- function(target, note = "") {
+    if (target %in% style) return(sprintf("%s the metro_style() setting `%s`?%s Use style = metro_style(%s = ...).",
+      ask, target, note, target))
+    sprintf("%s `%s`?%s%s", ask, target, note,
+      if (target %in% setdiff(views, known)) " It belongs in `views`." else "")
+  }
+  synonym <- intersect(.metro_argument_synonyms[[name]], taken)
+  if (length(synonym)) return(suggest(synonym[1L]))
+  british <- gsub("color", "colour", name, fixed = TRUE)
+  if (british != name && british %in% c(taken, style))
+    return(suggest(british, " Argument names spell \"colour\" with a u."))
+  if (name %in% style)
+    return(sprintf("`%s` is a metro_style() setting: use style = metro_style(%s = ...).", name, name))
+  candidates <- c(taken, style)
+  started <- if (nchar(name) > 1L) candidates[startsWith(candidates, name)] else character()
+  if (length(started) == 1L) return(suggest(started))
+  if (length(started)) return(sprintf("`%s` abbreviates more than one argument (%s); give the name in full.",
+    name, .metro_quote_list(started)))
+  if (!length(candidates)) return("")
+  distance <- drop(utils::adist(name, candidates))
+  best <- which.min(distance)
+  if (distance[best] <= max(1, nchar(name) %/% 4L)) suggest(candidates[best]) else ""
+}
+
+# For functions that take `...` only to report what it catches: an unknown
+# argument is named with a suggestion, instead of R's "unused argument".
+.metro_check_dots <- function(dots, where, known) {
+  if (!length(dots)) return(invisible(TRUE))
+  given <- names(dots)
+  if (is.null(given) || anyNA(given) || any(!nzchar(given)))
+    stop(sprintf("Too many unnamed arguments to %s; give arguments by name.", where), call. = FALSE)
+  .metro_unknown_arguments(given, where, known)
 }
 
 # Titles are set with `estimand` or ggplot2::labs(), not as plot arguments.
@@ -378,7 +445,7 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   partial <- typed[!typed %in% formal_names]
   partial <- partial[vapply(partial, function(name) any(startsWith(formal_names, name)), logical(1))]
   if (titles) partial <- union(partial, setdiff(intersect(typed, c("title", "subtitle", "caption")), formal_names))
-  if (length(partial)) .metro_unknown_arguments(partial, where)
+  if (length(partial)) .metro_unknown_arguments(partial, where, formal_names)
   invisible(TRUE)
 }
 

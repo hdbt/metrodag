@@ -25,7 +25,8 @@ metro_style(
   legend_labels = NULL,
   legend_position = NULL,
   legend_columns = NULL,
-  palette = NULL
+  palette = NULL,
+  ...
 )
 }
 \arguments{
@@ -81,6 +82,10 @@ tips remain distinct: \code{"capped"} (at most 1.5 times \code{node_size}),
 \item{legend_columns}{Maximum number of legend keys per row.}
 
 \item{palette}{Colours for path-cover lines in the metro preset.}
+
+\item{...}{Not used. An argument that \code{metro_style()} does not take is an
+error that suggests the setting it most likely stands for, such as
+\code{exposure_colour} for \code{exposure_color}.}
 }
 \value{
 A \code{metrodag_style} list with one element for \code{preset} and one for

@@ -69,6 +69,9 @@
 #' @param legend_position `"bottom"`, `"top"`, `"left"`, or `"right"`.
 #' @param legend_columns Maximum number of legend keys per row.
 #' @param palette Colours for path-cover lines in the metro preset.
+#' @param ... Not used. An argument that `metro_style()` does not take is an
+#'   error that suggests the setting it most likely stands for, such as
+#'   `exposure_colour` for `exposure_color`.
 #' @return A `metrodag_style` list with one element for `preset` and one for
 #'   each setting above, holding the preset's value where an argument is
 #'   `NULL`. Pass it as `style` to [metro_dag()] or [plot_metro_dag()];
@@ -88,7 +91,8 @@ metro_style <- function(preset = "publication", edge_colour = NULL,
   arrow_angle = NULL, casing_width = NULL, outline_width = NULL,
   selected_fill = NULL, outcome_marker = NULL,
   station_scaling = NULL, legend_labels = NULL, legend_position = NULL,
-  legend_columns = NULL, palette = NULL) {
+  legend_columns = NULL, palette = NULL, ...) {
+  .metro_check_dots(list(...), "metro_style()", names(formals(sys.function())))
   preset <- .assert_scalar_choice(preset, c("publication", "metro", "monochrome"), "preset")
   style <- .metro_style_presets(preset)
   colour <- function(value, name, allow_null = FALSE) {

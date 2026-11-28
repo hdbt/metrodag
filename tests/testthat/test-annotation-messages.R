@@ -247,8 +247,8 @@ test_that("metro_dag() reports unknown arguments as its own", {
   expect_error(metro_dag(g, layout = fixed), "Unknown argument to metro_dag(): `layout`.",
     fixed = TRUE)
   hint <- "Set the title with `estimand`, or add ggplot2::labs(title = ...) to the plot."
-  expect_error(metro_dag(g, title = "My DAG"), paste("Unknown argument to metro_dag(): `title`.",
-    "Text options in `...` are fontface, lineheight and colour.", hint), fixed = TRUE)
+  expect_error(metro_dag(g, title = "My DAG"), paste("Unknown argument to metro_dag(): `title`.", hint),
+    fixed = TRUE)
   expect_error(plot_metro_dag(fixed, title = "My DAG"), hint, fixed = TRUE)
   expect_error(plot(fixed, subtitle = "x"), "ggplot2::labs(subtitle = ...)", fixed = TRUE)
   expect_error(metro_dag(g, caption = "x"), "ggplot2::labs(caption = ...)", fixed = TRUE)
@@ -274,6 +274,100 @@ test_that("metro_dag() reports unknown arguments as its own", {
   expect_identical(config$node_size, 4)
   expect_identical(config$text_options$fontface, "bold")
   expect_identical(config$text_options$colour, "grey20")
+})
+
+test_that("unknown arguments suggest the argument they stand for", {
+  g <- metrodag_examples("causal")
+  fixed <- .causal_plain()
+  unknown <- function(expr, where, name, hint)
+    expect_error(expr, sprintf("Unknown argument to %s: `%s`. %s", where, name, hint), fixed = TRUE)
+  # Synonyms, each of a real argument.
+  unknown(metro_dag(g, latent = "U"), "metro_dag()", "latent", "Did you mean `unobserved`?")
+  unknown(metro_dag(g, exposures = "X"), "metro_dag()", "exposures", "Did you mean `exposure`?")
+  unknown(metro_dag(g, outcomes = "Y"), "metro_dag()", "outcomes", "Did you mean `outcome`?")
+  unknown(plot_metro_dag(fixed, linewidth = 1), "plot_metro_dag()", "linewidth", "Did you mean `line_width`?")
+  targets <- unlist(.metro_argument_synonyms, use.names = FALSE)
+  expect_true(all(targets %in% c(names(formals(metro_dag)), names(formals(plot_metro_dag)),
+    names(formals(highlight_paths)))))
+  # "color" is hinted at, not accepted, except as the text option.
+  colour <- "Argument names spell \"colour\" with a u."
+  unknown(metro_dag(g, node_group_colors = c(A = "red")), "metro_dag()", "node_group_colors",
+    paste("Did you mean `node_group_colours`?", colour))
+  unknown(metro_style(exposure_color = "red"), "metro_style()", "exposure_color",
+    paste("Did you mean `exposure_colour`?", colour))
+  unknown(highlight_paths(metro_dag(fixed, exposure = "X", outcome = "Y"), color = "red"),
+    "highlight_paths()", "color", paste("Did you mean `colour`?", colour))
+  unknown(metro_dag(g, edge_color = "red"), "metro_dag()", "edge_color", paste(
+    "Did you mean the metro_style() setting `edge_colour`?", colour, "Use style = metro_style(edge_colour = ...)."))
+  expect_identical(metro_style(exposure_colour = "red")$exposure_colour, "red")
+  # Settings of metro_style() given to the plot.
+  unknown(metro_dag(g, exposure_fill = "red"), "metro_dag()", "exposure_fill",
+    "`exposure_fill` is a metro_style() setting: use style = metro_style(exposure_fill = ...).")
+  unknown(compare_metro_dags(g, list(A = list()), legend_position = "top"), "compare_metro_dags()",
+    "legend_position", "`legend_position` is a metro_style() setting: use style = metro_style(legend_position = ...).")
+  # Typing errors and abbreviations, only when the name is close.
+  unknown(plot_metro_dag(fixed, nodesize = 4), "plot_metro_dag()", "nodesize", "Did you mean `node_size`?")
+  unknown(plot_metro_dag(fixed, lable_size = 4), "plot_metro_dag()", "lable_size", "Did you mean `label_size`?")
+  unknown(metro_dag(g, label = c(X = "x")), "metro_dag()", "label", "Did you mean `labels`?")
+  unknown(metro_dag(g, label_ = 1), "metro_dag()", "label_",
+    "`label_` abbreviates more than one argument (`label_size`, `label_wrap` and `label_nudge`)")
+  expect_error(metro_dag(g, seed = 1),
+    "Unknown argument to metro_dag(): `seed`. Text options in `...` are fontface, lineheight and colour.",
+    fixed = TRUE)
+  expect_error(metro_dag(g, seed = 1, nodesize = 2, latent = "U"), paste(
+    "Unknown arguments to metro_dag(): `seed`, `nodesize`, `latent`.",
+    "For `nodesize`, did you mean `node_size`? For `latent`, did you mean `unobserved`?",
+    "Text options in `...` are fontface, lineheight and colour."), fixed = TRUE)
+  # In a comparison, analysis arguments belong in the views.
+  unknown(compare_metro_dags(g, list(A = list()), latent = "U"), "compare_metro_dags()", "latent",
+    "Did you mean `unobserved`? It belongs in `views`.")
+  unknown(compare_metro_dags(g, list(A = list()), linewidth = 1), "compare_metro_dags()", "linewidth",
+    "Did you mean `line_width`?")
+  expect_error(do.call(metro_style, c(list("publication"), rep(list(NULL), 21L))),
+    "Too many unnamed arguments to metro_style(); give arguments by name.", fixed = TRUE)
+})
+
+test_that("comparison errors name the view at fault", {
+  fixed <- .causal_plain()
+  takes <- paste("Each view takes named analysis arguments: exposure, outcome, adjusted, unobserved,",
+    "selected, unadjusted, estimand.")
+  good <- list(exposure = "X", outcome = "Y")
+  expect_error(compare_metro_dags(fixed, list(Crude = good, Adjusted = list(exposure = "Q"))),
+    "View \"Adjusted\": `exposure` names a node not in the graph: `Q`.", fixed = TRUE)
+  expect_error(compare_metro_dags(fixed, list(good, list(exposure = "X", adjusted = "X"))),
+    "View 2: Node `X` cannot be both exposure and adjusted", fixed = TRUE)
+  expect_error(compare_metro_dags(fixed, list(A = good, A = list(estimand = 3))),
+    "View 2: `estimand` must be NULL or a single non-empty label.", fixed = TRUE)
+  expect_error(compare_metro_dags(fixed, list(Crude = good, Adjusted = list(latent = "U"))),
+    paste("View \"Adjusted\": unknown argument `latent`. Did you mean `unobserved`?", takes), fixed = TRUE)
+  expect_error(compare_metro_dags(fixed, list(A = list(node_size = 4))), paste("View \"A\": unknown argument",
+    "`node_size`. `node_size` applies to every panel: give it to compare_metro_dags() itself."), fixed = TRUE)
+  expect_error(compare_metro_dags(fixed, list(A = list(exposure_fill = "red"))),
+    "give style = metro_style(exposure_fill = ...) to compare_metro_dags().", fixed = TRUE)
+  expect_error(compare_metro_dags(fixed, list(A = good, B = "Y")),
+    paste("View \"B\": not a list of analysis arguments.", takes), fixed = TRUE)
+  expect_error(compare_metro_dags(fixed, list(A = list("X", "Y"))),
+    paste("View \"A\": give each analysis argument once, by name.", takes), fixed = TRUE)
+  # Shared arguments that fail alone are not blamed on a view.
+  expect_error(compare_metro_dags(fixed, list(A = good), node_size = -1),
+    "^`node_size` must be a positive number\\.$")
+})
+
+test_that("number arguments say which numbers they take", {
+  g <- metrodag_examples("causal")
+  fixed <- .causal_plain()
+  expect_error(metro_dag(fixed, label_wrap = 0), "`label_wrap` must be a positive integer.", fixed = TRUE)
+  expect_error(metro_dag(fixed, label_wrap = 2.5), "`label_wrap` must be a positive integer.", fixed = TRUE)
+  expect_error(metrodag_examples("random", n = 0), "`n` must be a positive integer.", fixed = TRUE)
+  expect_error(compare_metro_dags(g, list(list()), ncol = 0), "`ncol` must be a positive integer.", fixed = TRUE)
+  expect_error(metro_style(legend_columns = 0), "`legend_columns` must be a positive integer.", fixed = TRUE)
+  expect_error(layout_metro_dag(g, sweeps = -1), "`sweeps` must be a non-negative integer.", fixed = TRUE)
+  expect_error(metro_style(casing_width = -0.1), "`casing_width` must be a non-negative number.", fixed = TRUE)
+  expect_error(metro_dag(fixed, node_size = 0), "`node_size` must be a positive number.", fixed = TRUE)
+  expect_error(.assert_number(1, "x", minimum = 2, integer = TRUE), "`x` must be an integer of at least 2.",
+    fixed = TRUE)
+  expect_error(.assert_number(0.5, "x", minimum = 1, strict = TRUE), "`x` must be a number greater than 1.",
+    fixed = TRUE)
 })
 
 test_that("an edge_style key with \"->\" in a node name reports an absent or reversed arrow", {
