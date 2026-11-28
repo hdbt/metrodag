@@ -36,4 +36,8 @@ for (case in names(.geometry_cases())) test_that(paste("layout geometry snapshot
   skip_on_cran()
   layout <- .geometry_cases()[[case]](case)
   expect_snapshot_value(.geometry_record(layout), style = "json2")
+  # The shared-track measures must equal the pairwise loop on these layouts
+  # too; laying them out again in test-shared-track-length.R would double
+  # their cost.
+  .expect_shared_tracks_as_loop(layout)
 })
