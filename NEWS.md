@@ -33,6 +33,14 @@ These fixes change some figures that earlier versions drew.
   'Incomplete: 2 arrows not drawn (on_error = "warn")', so that a missing
   arrow cannot pass for "no direct effect". In a small preview the mark can
   cover part of the figure.
+- Arrowheads are outlined at most at the figure's `line_width`. Arrows drawn
+  wider, by `highlight_paths()` (twice the line width by default) or a wide
+  `edge_style` width, had heads outlined at their own width, so their tips
+  were blunt and neighbouring heads merged. Such an arrow now has a pointed
+  head at least three times as long as it is wide, with its shaft ending at
+  the head's base. Highlighted figures report fewer overlapping heads, but a
+  longer head can move a label. Arrows no wider than `line_width` are drawn
+  as before.
 
 ## Bug fixes
 
@@ -65,6 +73,40 @@ These fixes change some figures that earlier versions drew.
   draw stops the export with an error that names it, instead of failing with
   "invalid font type" or drawing in another font. SVG export without svglite
   now warns that `grDevices::svg()` draws text as outlines.
+- Size errors and `diagnose_metro_dag()` use the units of the export: with
+  `units = "in"`, an error suggests, for example, "Export at least about
+  1.8 in (46 mm) wide". `min_size` is now in those units, rounded up to a
+  tenth, with a `units` attribute that `print()` shows, so it can be passed
+  back as `width` and `height`; it used to be in millimetres whatever the
+  units. A size error for a figure less than 25 mm wide adds that `width` is
+  in millimetres, for `width = 7` written out of the `ggsave()` habit of
+  inches.
+- `save_metro_dag()` refuses a read-only file before drawing, as `ggsave()`
+  does. It used to replace it with an ordinary writable file and, on Windows,
+  leave a read-only `.metrodag-backup-*` copy beside it. Errors when a file
+  cannot be replaced name it and ask whether it is open in another program.
+- Unknown arguments get a suggestion when one fits: a synonym (`latent` for
+  `unobserved`, `exposures` for `exposure`, `linewidth` for `line_width`), the
+  spelling "colour" (`node_group_colors`, and `color` in `highlight_paths()`
+  and `metro_style()`, which now report unknown arguments themselves instead
+  of R's "unused argument"), a `metro_style()` setting given to the plot, or a
+  close name (`nodesize` for `node_size`). Errors about one view of
+  `compare_metro_dags()` start with the view's name, and number checks say
+  what they accept, for example "`ncol` must be a positive integer".
+- `metrodag_examples("random", seed = )` gives the same graph whatever
+  random-number generator the session uses; after
+  `RNGkind("L'Ecuyer-CMRG")` it drew a different graph. Graphs drawn under
+  R's default generator are unchanged, and the caller's random-number state
+  is restored as before.
+
+## Performance
+
+- `layout_metrics()` is much faster on large layouts, with identical results:
+  it compared every pair of straight runs one data-frame row at a time. The
+  layout of `metrodag_examples("random", n = 50, probability = 0.12)` is
+  measured in 1.1 s instead of 89 s. Integer route coordinates tens of
+  thousands of units apart no longer make it stop with "missing value where
+  TRUE/FALSE needed".
 
 # metrodag 0.3.0
 
