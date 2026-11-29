@@ -41,9 +41,12 @@ These fixes change some figures that earlier versions drew.
   is room, the head is drawn longer, up to three times as long as the arrow
   is wide (more for a narrow `arrow_angle`, so that it covers the shaft): as
   far as the arrow's last straight stretch allows and the longer head meets
-  no station, label or other head that the regular one does not. Routes,
-  labels and size checks keep the regular head, so the longer head moves no
-  arrow and does not change whether a figure fits. Highlighted figures report
+  no station, label, route or other head that the regular one does not. Its
+  length does not depend on the order in which the arrows are drawn. Where
+  even the head as drawn cannot cover the round end of the shaft, the shaft
+  and its casing end flat at the head's base. Routes, labels and every check
+  keep the regular head, so the longer head moves no arrow and does not
+  change whether a figure fits or what it reports. Highlighted figures report
   fewer overlapping heads. Arrows no wider than `line_width` are drawn as
   before.
 

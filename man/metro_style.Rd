@@ -54,9 +54,12 @@ figure background.}
 to each destination's in-degree, between 1.3 and 2 mm. Heads are outlined
 at most at the figure's \code{line_width}. An arrow drawn wider, by
 \code{edge_style} or \code{\link[=highlight_paths]{highlight_paths()}}, has its shaft end at its head's
-base, and where there is room its head is drawn longer, up to three times
-as long as the arrow is wide (more for a narrow \code{arrow_angle}); routes and
-size checks still use this length.}
+base, flat where the head cannot cover the shaft's round end. Where there
+is room, its head is drawn longer, up to three times as long as the arrow
+is wide (more for a narrow \code{arrow_angle}), as far as it meets no station,
+label, route or other head that a head of this length does not, whatever
+order the arrows are drawn in; routes and every check still use this
+length.}
 
 \item{arrow_angle}{Half-angle of the arrowhead in degrees.}
 
