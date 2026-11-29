@@ -378,7 +378,7 @@
 .metro_unit_mm <- function(units) switch(units, mm = 1, cm = 10, `in` = 25.4)
 
 # Lengths in millimetres in `units`, rounded up to a whole millimetre or a
-# tenth of a centimetre or inch, so that a size checked in those units is
+# tenth of a centimetre or inch, so that a size stated in those units is
 # never smaller than the one estimated.
 .metro_in_units <- function(mm, units = "mm") {
   step <- if (units == "mm") 1 else 10
@@ -387,13 +387,15 @@
 
 # An export size (named `width` and/or `height`, in the millimetres of
 # save_metro_dag()'s arguments) in the caller's `units`, with the millimetres
-# alongside: "120 mm width", "4.8 in (122 mm) width", "120 x 90 mm (width x
-# height)" or "4.8 x 3.6 in (width x height; 122 x 91 mm)". `words` names a
-# single dimension, as "width" or "wide".
+# alongside: "120 mm width", "4.8 in (120 mm) width", "120 x 90 mm (width x
+# height)" or "4.8 x 3.6 in (width x height; 120 x 90 mm)". `words` names a
+# single dimension, as "width" or "wide". Both are rounded up from the size
+# itself: millimetres converted back from the rounded value could understate
+# it, as 119 mm, from 4.7 in, would for 119.3 mm.
 .metro_size_text <- function(size, units = "mm", words = c(width = "width", height = "height")) {
   value <- .metro_in_units(size, units)
   text <- function(x) vapply(x, format, character(1), scientific = FALSE)
-  mm <- text(round(value * .metro_unit_mm(units)))
+  mm <- text(.metro_in_units(size, "mm"))
   if (length(size) == 2L) {
     both <- sprintf("%s x %s %s", text(value[["width"]]), text(value[["height"]]), units)
     return(if (units == "mm") paste(both, "(width x height)") else
@@ -538,11 +540,12 @@
 #'   attachment fanning and up to each arrow's tip. device is the output
 #'   format the figure was rendered in, as given by `device`. For a single
 #'   plot or comparison that does not fit, min_size gives an export width
-#'   and/or height (named `width`, `height`) at which it does, in `units`,
-#'   which its `units` attribute records (centimetres and inches rounded up to
-#'   a tenth), so that it can be passed back as `width` and `height`; it
-#'   keeps node_size and line widths and allows for automatic height up
-#'   to 220 mm. When automatic height was limited to 220 mm and a taller
+#'   and/or height in millimetres (named `width`, `height`) at which it does,
+#'   whatever the `units` of the call, keeping node_size and line widths and
+#'   allowing for automatic height up to 220 mm: pass it to [save_metro_dag()]
+#'   with its default `units = "mm"`. print() states it in the call's units,
+#'   rounded up to a tenth of a centimetre or inch, with the millimetres
+#'   alongside. When automatic height was limited to 220 mm and a taller
 #'   figure would fit, min_size includes the height it needs. The estimate is
 #'   checked by rendering at that size and grown until the figure fits; it is
 #'   NULL when no size up to that search fits or no estimate is available, as
@@ -600,13 +603,14 @@ diagnose_metro_dag <- function(plot, width = 180, height = NULL, units = "mm",
       .metro_height_helps(do.call(rbind, state$issues), state))
     min_size <- .metro_larger_size(min_size, c(height =
       ceiling(.metro_limited_height(state$limited, min_size) / state$limited$scale / 5) * 5))
-  # Estimates are in millimetres; each is checked, and reported, in the
-  # caller's units, rounded up.
+  # Estimates are in millimetres, whatever the caller's units, and are
+  # checked and grown in millimetres.
+  factor <- .metro_unit_mm(units)
   for (attempt in seq_len(4L)) {
     if (is.null(min_size)) break
-    size <- .metro_in_units(min_size, units)
-    trial <- run(if ("width" %in% names(size)) size[["width"]] else width,
-      if ("height" %in% names(size)) size[["height"]] else height, units)
+    trial <- run(if ("width" %in% names(min_size)) min_size[["width"]] else width * factor,
+      if ("height" %in% names(min_size)) min_size[["height"]] else if (is.null(height)) NULL else height * factor,
+      "mm")
     if (trial$ok) break
     if (is.null(trial$min_size)) { min_size <- NULL; break }
     grown <- min_size
@@ -624,11 +628,12 @@ diagnose_metro_dag <- function(plot, width = 180, height = NULL, units = "mm",
       point = integer(), x = numeric(), y = numeric())
   rownames(routes) <- NULL
   ok <- !any(issues$severity == "error")
-  if (!is.null(min_size)) min_size <- structure(.metro_in_units(min_size, units), units = units)
+  # min_size stays in millimetres. The diagnostics keep the units of the
+  # call, in which print() states it, as the issue messages do.
   structure(list(ok = ok, issues = issues,
     dimensions = state$dimensions, panels = panels, routes = routes, device = device,
     min_size = if (ok) NULL else min_size),
-    class = "metrodag_diagnostics")
+    class = "metrodag_diagnostics", units = units)
 }
 
 #' @export
@@ -636,9 +641,10 @@ print.metrodag_diagnostics <- function(x, ...) {
   cat(sprintf("<metrodag_diagnostics> %s; %.1f x %.1f mm (%s)\n",
     if (!x$ok) "errors" else if (nrow(x$issues)) "warnings" else "clear",
     x$dimensions["width"], x$dimensions["height"], x$device))
-  units <- attr(x$min_size, "units")
+  # min_size is in millimetres, stated in the units of the call that made it.
+  units <- attr(x, "units")
   if (is.null(units)) units <- "mm"
-  if (length(x$min_size)) cat("Needs about ", .metro_size_text(c(x$min_size) * .metro_unit_mm(units), units),
+  if (length(x$min_size)) cat("Needs about ", .metro_size_text(x$min_size, units),
     " at these node and line sizes.\n", sep = "")
   if (nrow(x$issues)) print(x$issues[, c("panel", "type", "severity", "node", "other_node", "from", "to")],
     row.names = FALSE)

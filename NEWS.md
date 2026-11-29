@@ -73,14 +73,14 @@ These fixes change some figures that earlier versions drew.
   draw stops the export with an error that names it, instead of failing with
   "invalid font type" or drawing in another font. SVG export without svglite
   now warns that `grDevices::svg()` draws text as outlines.
-- Size errors and `diagnose_metro_dag()` use the units of the export: with
-  `units = "in"`, an error suggests, for example, "Export at least about
-  1.8 in (46 mm) wide". `min_size` is now in those units, rounded up to a
-  tenth, with a `units` attribute that `print()` shows, so it can be passed
-  back as `width` and `height`; it used to be in millimetres whatever the
-  units. A size error for a figure less than 25 mm wide adds that `width` is
-  in millimetres, for `width = 7` written out of the `ggsave()` habit of
-  inches.
+- Size errors use the units of the export: with `units = "in"`, an error
+  suggests, for example, "Export at least about 1.8 in (45 mm) wide" instead
+  of a size in millimetres alone. `diagnose_metro_dag()$min_size` stays in
+  millimetres whatever the units, to be passed to `save_metro_dag()` with its
+  default `units = "mm"`, and `print()` states it in the units of the call,
+  rounded up to a tenth, with the millimetres alongside. A size error for a
+  figure less than 25 mm wide adds that `width` is in millimetres, for
+  `width = 7` written out of the `ggsave()` habit of inches.
 - `save_metro_dag()` refuses a read-only file before drawing, as `ggsave()`
   does. It used to replace it with an ordinary writable file and, on Windows,
   leave a read-only `.metrodag-backup-*` copy beside it. Errors when a file

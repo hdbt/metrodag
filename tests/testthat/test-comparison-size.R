@@ -223,13 +223,20 @@ test_that("a capped comparison gives one size, at the export width", {
 test_that("sizes are written in the caller's units, with millimetres alongside", {
   expect_identical(.metro_size_text(c(width = 60)), "60 mm width")
   expect_identical(.metro_size_text(c(width = 60), "in", c(width = "wide", height = "tall")),
-    "2.4 in (61 mm) wide")
+    "2.4 in (60 mm) wide")
   expect_identical(.metro_size_text(c(height = 65), "cm"), "6.5 cm (65 mm) height")
   expect_identical(.metro_size_text(c(width = 60, height = 90)), "60 x 90 mm (width x height)")
   expect_identical(.metro_size_text(c(width = 60, height = 90), "in"),
-    "2.4 x 3.6 in (width x height; 61 x 91 mm)")
+    "2.4 x 3.6 in (width x height; 60 x 90 mm)")
+  # The millimetres are the estimate rounded up, not the rounded inches
+  # converted back: 4.7 in is 119.38 mm, which rounds to 119 mm, less than a
+  # need of 119.3 mm.
+  expect_identical(.metro_size_text(c(width = 119.3), "in"), "4.7 in (120 mm) width")
+  expect_identical(.metro_size_text(c(width = 119.3, height = 80.2), "cm"),
+    "12 x 8.1 cm (width x height; 120 x 81 mm)")
+  expect_identical(.metro_size_text(c(width = 119.3)), "120 mm width")
   # Lengths are rounded up to a tenth of a centimetre or inch, so that a size
-  # checked in those units is never smaller than the estimate; lengths that
+  # stated in those units is never smaller than the estimate; lengths that
   # are whole tenths stay as they are.
   expect_equal(.metro_in_units(c(width = 60, height = 635), "in"), c(width = 2.4, height = 25))
   expect_equal(.metro_in_units(c(width = 2.4 * 25.4), "in"), c(width = 2.4))
@@ -241,7 +248,7 @@ test_that("sizes are written in the caller's units, with millimetres alongside",
   expect_match(.metro_units_hint(7, "mm"), "`width = 7` asks for a figure 7 mm wide", fixed = TRUE)
 })
 
-test_that("size errors and min_size use the units of the export", {
+test_that("size advice uses the export's units, and min_size stays in millimetres", {
   skip_on_cran()
   p <- metro_dag(layout_metro_dag(metrodag_examples("causal")), exposure = "X", outcome = "Y")
   file <- tempfile(fileext = ".pdf")
@@ -251,19 +258,26 @@ test_that("size errors and min_size use the units of the export", {
   expect_match(error, "Altogether the figure needs about [0-9.]+ in \\([0-9]+ mm\\) width")
   expect_false(grepl("millimetres", error, fixed = TRUE))
   report <- diagnose_metro_dag(p, width = 1.2, units = "in")
+  # min_size is in millimetres whatever the units, as it was in 0.3.0, and
+  # carries nothing but its names.
   expect_named(report$min_size, "width")
-  expect_identical(attr(report$min_size, "units"), "in")
-  # In inches, rounded up to a tenth, it fits when passed back as it is.
+  expect_identical(names(attributes(report$min_size)), "names")
+  expect_identical(report$min_size, diagnose_metro_dag(p, width = 1.2 * 25.4)$min_size)
+  expect_identical(report$min_size, diagnose_metro_dag(p, width = 3.048, units = "cm")$min_size)
   width <- report$min_size[["width"]]
-  expect_equal(width, round(width, 1))
-  expect_gt(width, 1.2)
-  expect_lt(width, 5)
-  expect_true(diagnose_metro_dag(p, width = width, units = "in")$ok)
+  expect_gt(width, 1.2 * 25.4)
+  expect_lt(width, 130)
+  # It fits when passed back with the default units, millimetres.
+  expect_true(diagnose_metro_dag(p, width = width)$ok)
+  expect_no_error(suppressWarnings(save_metro_dag(file, p, width = report$min_size[["width"]])))
+  unlink(file)
+  # print() states it in the units of the call, rounded up to a tenth, with
+  # the millimetres alongside.
   expect_output(print(report), sprintf("Needs about %s in (%d mm) width at these node and line sizes.",
-    format(width), round(width * 25.4)), fixed = TRUE)
-  # Millimetres read as before, with the units recorded.
+    format(ceiling(width / 25.4 * 10 - 1e-6) / 10), as.integer(width)), fixed = TRUE)
+  # Millimetres read as before.
   report <- diagnose_metro_dag(p, width = 30)
-  expect_identical(attr(report$min_size, "units"), "mm")
+  expect_identical(names(attributes(report$min_size)), "names")
   expect_output(print(report), sprintf("Needs about %d mm width at", report$min_size[["width"]]), fixed = TRUE)
   error <- .test_size_error(save_metro_dag(file, p, width = 30))
   expect_match(error, "Export at least about [0-9]+ mm wide or reduce")
