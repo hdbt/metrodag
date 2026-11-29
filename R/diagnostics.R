@@ -7,6 +7,10 @@
   "label_overlap", "label_route", "label_station", "label_bounds", "label_association",
   "rank_header_overlap", "render_warning")
 
+# The error types that a larger figure can clear, as their suggestions say.
+.metro_size_issue_types <- c("station_overlap", "station_bounds", "edge_short", "edge_station",
+  "edge_endpoint", "edge_bounds", "comparison_narrow")
+
 .empty_metro_issues <- function() data.frame(
   panel = character(), type = character(), severity = character(),
   node = character(), other_node = character(), from = character(), to = character(),
@@ -281,7 +285,7 @@
 # raised as it was, as an ordinary print() or ggsave() would raise it.
 # save_metro_dag() gives the `units` of its arguments, in which a figure's
 # whole size need is stated, and a `hint` (from .metro_units_hint()) for the
-# end of a size error.
+# end of an error that a larger figure can clear (.metro_size_issue_types).
 .metro_draw_collected <- function(plot, draw, limited = NULL, rethrow = FALSE, units = "mm", hint = "") {
   state <- new.env(parent = emptyenv())
   state$issues <- list(); state$strict <- character(); state$count <- 0L
@@ -329,7 +333,7 @@
   if (!note && !is.null(state$min_size) && nrow(errors) > 1L) message <- paste0(message,
     " Altogether the figure needs about ", .metro_size_text(state$min_size, units), " at these sizes.")
   if (note) message <- paste(message, .metro_height_note(limited, state$min_size))
-  message <- paste0(message, hint)
+  if (any(errors$type %in% .metro_size_issue_types)) message <- paste0(message, hint)
   condition <- structure(list(message = message, call = NULL, issues = errors),
     class = c(if (strict) c("metrodag_render_error", "error") else
       c("metrodag_render_warning", "warning"), "condition"))

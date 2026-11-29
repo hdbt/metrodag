@@ -303,3 +303,26 @@ test_that("a figure under 25 mm wide says that its width is in millimetres", {
     fixed = TRUE))
   expect_false(file.exists(file))
 })
+
+test_that("the millimetre hint is given only for problems a larger figure clears", {
+  p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE)
+  hint <- .metro_units_hint(7, "mm")
+  # Draw `p` reporting one problem of `type`, as an export 7 mm wide would.
+  collected <- function(type, on_error = "stop") {
+    plot <- .metro_with_config(p, list(on_error = on_error))
+    draw <- function(plot) {
+      layer <- Find(function(l) inherits(l$geom, "GeomMetroDag"), plot$layers)
+      .metro_render_report(layer$geom_params$config, type, "error", "A drawing problem.")
+    }
+    tryCatch(.metro_draw_collected(plot, draw, hint = hint), error = conditionMessage,
+      warning = conditionMessage)
+  }
+  for (type in .metro_size_issue_types) {
+    expect_identical(collected(type), paste0("A drawing problem.", hint), info = type)
+  }
+  expect_identical(collected("edge_zero_length"), "A drawing problem.")
+  expect_identical(collected("render_error"), "A drawing problem.")
+  expect_match(collected("edge_short", "warn"), hint, fixed = TRUE)
+  expect_false(grepl("millimetres", collected("edge_zero_length", "warn"), fixed = TRUE))
+  expect_true(all(.metro_size_issue_types %in% .metro_issue_types))
+})
