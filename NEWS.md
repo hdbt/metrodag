@@ -44,11 +44,12 @@ These fixes change some figures that earlier versions drew.
   no station, label, route or other head that the regular one does not. Its
   length does not depend on the order in which the arrows are drawn. Where
   even the head as drawn cannot cover the round end of the shaft, the shaft
-  and its casing end flat at the head's base. Routes, labels and every check
-  keep the regular head, so the longer head moves no arrow and does not
-  change whether a figure fits or what it reports. Highlighted figures report
-  fewer overlapping heads. Arrows no wider than `line_width` are drawn as
-  before.
+  and its casing end flat at the head's base, square to the head; in a
+  translucent colour, a darker half disc shows where that flat end joins the
+  rest of the shaft. Routes, labels and every check keep the regular head, so
+  the longer head moves no arrow and does not change whether a figure fits or
+  what it reports. Highlighted figures report fewer overlapping heads. Arrows
+  no wider than `line_width` are drawn as before.
 
 ## Bug fixes
 
