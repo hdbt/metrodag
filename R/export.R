@@ -471,10 +471,24 @@ plot.metrodag_plot <- function(x, ...) print(x, ...)
 # (on Windows by way of a backup), leaving a writable file where a read-only
 # one was, so an existing file must be writable.
 .metro_check_writable <- function(filename) {
-  if (file.exists(filename) && file.access(filename, 2L) != 0L) stop(sprintf(
+  if (file.exists(filename) && !.metro_writable(filename)) stop(sprintf(
     "Cannot replace %s: the file is read-only. Make it writable or choose another `filename`.",
     filename), call. = FALSE)
   invisible(TRUE)
+}
+
+# Whether the existing file `filename` can be written. file.access() only
+# advises: on Windows it sees nothing but the read-only attribute, on network
+# shares it can be wrong, and for root it always succeeds. So a file that it
+# reports as not writable (`advised` FALSE) is opened to append, which
+# neither truncates nor writes it, and is writable if that succeeds.
+.metro_writable <- function(filename, advised = file.access(filename, 2L) == 0L) {
+  if (advised) return(TRUE)
+  suppressWarnings(tryCatch({
+    con <- file(filename, open = "ab")
+    close(con)
+    TRUE
+  }, error = function(e) FALSE))
 }
 
 # A blank preflight page measures annotations with exactly the chosen device,

@@ -97,7 +97,9 @@ test_that("a read-only figure is refused before rendering and left as it was", {
     Sys.chmod(list.files(directory, all.files = TRUE, full.names = TRUE, no.. = TRUE), "0644")
     unlink(directory, recursive = TRUE)
   }, add = TRUE)
-  skip_if(file.access(file, 2L) == 0L, "Sys.chmod() does not make files read-only here")
+  # Root writes read-only files, and some file systems ignore Sys.chmod().
+  skip_if(identical(unname(Sys.info()["effective_user"]), "root"), "root can write read-only files")
+  skip_if(.metro_writable(file), "Sys.chmod() does not make files read-only here")
   p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE)
   testthat::local_mocked_bindings(.metro_draw_collected = function(...) stop("The figure was drawn."),
     .package = "metrodag")
@@ -106,6 +108,32 @@ test_that("a read-only figure is refused before rendering and left as it was", {
   # Neither replaced by a writable file nor moved aside to a backup.
   expect_identical(readBin(file, "raw", n = 100L), original)
   expect_false(file.access(file, 2L) == 0L)
+  expect_identical(list.files(directory, all.files = TRUE, no.. = TRUE), "figure.pdf")
+})
+
+test_that("a file reported as read-only is opened to confirm it, without being written", {
+  # file.access() can report a writable file as read-only, on a network share
+  # for example. Opening it to append shows that it can be written, and
+  # leaves it as it was.
+  directory <- tempfile("writable")
+  dir.create(directory)
+  on.exit(unlink(directory, recursive = TRUE), add = TRUE)
+  file <- file.path(directory, "figure.pdf")
+  original <- charToRaw("existing figure")
+  writeBin(original, file)
+  modified <- file.mtime(file)
+  expect_true(.metro_writable(file, advised = FALSE))
+  expect_identical(readBin(file, "raw", n = 100L), original)
+  expect_identical(file.mtime(file), modified)
+  # A file that cannot be opened is not writable.
+  expect_false(.metro_writable(file.path(directory, "missing", "figure.pdf"), advised = FALSE))
+  # So an export is refused only when the file cannot be opened either.
+  p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE)
+  writable <- .metro_writable
+  testthat::local_mocked_bindings(.metro_writable = function(filename, advised)
+    writable(filename, advised = FALSE), .package = "metrodag")
+  expect_no_error(save_metro_dag(file, p, width = 85))
+  expect_false(identical(readBin(file, "raw", n = 100L), original))
   expect_identical(list.files(directory, all.files = TRUE, no.. = TRUE), "figure.pdf")
 })
 
