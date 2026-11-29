@@ -361,7 +361,10 @@ test_that("a flat shaft end is the stroke of its route cut along the head's base
       c(50.3380, 20.5132)),
     # A zigzag of segments much shorter than the stroke is wide.
     zigzag = rbind(c(-12, 2.5), c(-3.704, 0.321), c(-3.428, 0.380), c(-2.796, 0.157),
-      c(-2.678, 0.048), c(-2.608, 0), c(0, 0)))
+      c(-2.678, 0.048), c(-2.608, 0), c(0, 0)),
+    # A route that starts nearer the base than the stroke's round end would
+    # reach: its outline has the round start.
+    short = rbind(c(-0.9, -0.3), c(0, 0), c(1.341, 0)))
   outlines <- integer()
   for (name in names(routes)) for (width in c(2, 2.8)) {
     xy <- routes[[name]]
@@ -371,19 +374,21 @@ test_that("a flat shaft end is the stroke of its route cut along the head's base
     end <- .metro_flat_end(xy, width, base, axis, 1.4)
     r <- width / 2
     outlines[paste(name, width)] <- length(end$flat)
+    expect_identical(is.null(end$round), name == "short")
     ahead <- function(p) drop((p - rep(base, each = nrow(p))) %*% axis)
-    expect_lt(max(ahead(end$round)) + r, 1e-9)
+    if (!is.null(end$round)) expect_lt(max(ahead(end$round)) + r, 1e-9)
     expect_lt(max(vapply(end$flat, function(polygon) max(ahead(polygon)), numeric(1))), 1e-9)
     grid <- as.matrix(expand.grid(seq(-3, 1, by = 0.02), seq(-3, 3, by = 0.02)))
     grid <- grid %*% rbind(axis, c(-axis[2L], axis[1L])) + rep(base, each = nrow(grid))
     stroke <- distance(grid, xy)
-    ink <- distance(grid, end$round) <= r |
-      Reduce(`|`, lapply(end$flat, function(polygon) inside(grid, polygon)))
+    ink <- Reduce(`|`, lapply(end$flat, function(polygon) inside(grid, polygon)))
+    if (!is.null(end$round)) ink <- ink | distance(grid, end$round) <= r
     # Away from the edges, by more than the steps of round joins can cut off.
     expect_false(any(ink & (ahead(grid) > 0.01 | stroke > r + 0.01)), info = paste(name, width))
     expect_false(any(!ink & ahead(grid) < -0.01 & stroke < r - 0.01), info = paste(name, width))
   }
-  expect_true(all(outlines[c("kink 2", "kink 2.8", "blend 2", "blend 2.8")] == 1L))
+  expect_true(all(outlines[c("kink 2", "kink 2.8", "blend 2", "blend 2.8", "short 2", "short 2.8")] ==
+    1L))
   expect_true(any(outlines[c("zigzag 2", "zigzag 2.8")] > 1L))
 })
 
