@@ -810,183 +810,27 @@
   }, numeric(1))
 }
 
-# The part of `polygon` behind the line across `axis` (a unit vector) through
-# `base`, cutting each edge that crosses the line; NULL where less than a
-# triangle is left. Points within a nanometre of the one before, which only
-# rounding separates, are left out, and a triangle gets a fourth point
-# halfway along an edge, so that arrowheads stay the only triangles a figure
-# draws.
-.metro_cut_behind <- function(polygon, base, axis) {
-  ahead <- drop((polygon - rep(base, each = nrow(polygon))) %*% axis)
-  kept <- list()
-  for (i in seq_len(nrow(polygon))) {
-    j <- if (i == nrow(polygon)) 1L else i + 1L
-    if (ahead[i] <= 0) kept[[length(kept) + 1L]] <- polygon[i, ]
-    if ((ahead[i] <= 0) != (ahead[j] <= 0) && ahead[i] != 0 && ahead[j] != 0)
-      kept[[length(kept) + 1L]] <- polygon[i, ] + (polygon[j, ] - polygon[i, ]) * ahead[i] /
-        (ahead[i] - ahead[j])
-  }
-  if (length(kept) < 3L) return(NULL)
-  kept <- do.call(rbind, kept)
-  kept <- kept[c(TRUE, sqrt(rowSums(diff(kept)^2)) > 1e-6), , drop = FALSE]
-  if (nrow(kept) < 3L) return(NULL)
-  if (nrow(kept) == 3L) kept <- rbind(kept[1L, ], colMeans(kept[1:2, ]), kept[2:3, ])
-  kept
-}
-
-# Whether segment a-b and segment c-d cross, other than at their ends.
-.metro_segments_cross <- function(a, b, c, d) {
-  side <- function(p, q, s) (q[1L] - p[1L]) * (s[2L] - p[2L]) - (q[2L] - p[2L]) * (s[1L] - p[1L])
-  side(c, d, a) * side(c, d, b) < 0 && side(a, b, c) * side(a, b, d) < 0
-}
-
-# The open polyline `p` without its loops: where two of its segments that
-# are not neighbours cross, the points between them are replaced by the
-# crossing, the last one along `p` for each segment.
-.metro_without_loops <- function(p) {
-  side <- function(a, b, c) (b[1L] - a[1L]) * (c[2L] - a[2L]) - (b[2L] - a[2L]) * (c[1L] - a[1L])
-  i <- 1L
-  while (i + 3L <= nrow(p)) {
-    later <- seq.int(i + 2L, nrow(p) - 1L)
-    hit <- later[vapply(later, function(j) .metro_segments_cross(p[i, ], p[i + 1L, ], p[j, ],
-      p[j + 1L, ]), logical(1))]
-    if (length(hit)) {
-      j <- max(hit)
-      d1 <- side(p[j, ], p[j + 1L, ], p[i, ]); d2 <- side(p[j, ], p[j + 1L, ], p[i + 1L, ])
-      p <- rbind(p[seq_len(i), , drop = FALSE], p[i, ] + d1 / (d1 - d2) * (p[i + 1L, ] - p[i, ]),
-        p[seq.int(j + 1L, nrow(p)), , drop = FALSE])
-    }
-    i <- i + 1L
-  }
-  p
-}
-
-# A stroke `width` mm wide along the polyline `xy`, with round joins and a
-# flat end, cut along the line across `axis` (a unit vector) through `base`:
-# the part behind the line, as a list of polygons. It starts round, or flat
-# where `before`, a route drawn with round ends up to the start of `xy`,
-# leads into it. Wherever it can, that part is the stroke's outline as one
-# polygon, which is painted once, with no seams, and needs no fill rule,
-# which not every device follows for overlapping shapes. The outline follows
-# the round join on the outer side of each turn and runs to the corner where
-# the edges of the two segments meet on the inner side; where a bend is
-# tighter than the stroke is wide, as in a blend between short segments,
-# those corners loop back and the loops are left out. Where the outline
-# still does not keep to the edge of the stroke, as on a zigzag between
-# segments much shorter than the stroke is wide, the stroke is drawn in
-# overlapping pieces instead: a rectangle along each segment and a disc at
-# each inner vertex.
-.metro_stroke_behind <- function(xy, width, base, axis, before = NULL) {
-  round_start <- is.null(before)
+# How the shaft or casing of a wide arrow ends flat at its head's base, where
+# the head is too short to cover the stroke's round end. `xy` is the arrow's
+# route to its tip, and the base lies `reach` mm before the tip along it. The
+# stroke keeps its round start and is drawn with round ends up to `cap` mm
+# before the base (`round`; NULL on a shorter route), and a butt-ended piece
+# takes it on along the route to the base (`flat`), so that the rest of the
+# stroke is drawn as the round-ended route would draw it, however the route
+# bends, folds back or passes by. The end of that piece is square to the last
+# segment it draws, and so to the head where that segment is part of the
+# head's straight run. Where the base is less than `turn` mm into that run, as
+# where a head grown as far as the run allows starts at the bend before it,
+# the piece runs `turn` mm into the run, under the head, and the round join at
+# the bend fills the outer side of the turn.
+.metro_flat_end <- function(xy, reach, cap, turn = 0.1) {
   xy <- xy[c(TRUE, rowSums(diff(xy)^2) > 0), , drop = FALSE]
-  m <- nrow(xy)
-  if (m < 2L) return(list())
-  r <- width / 2
-  u <- diff(xy) / sqrt(rowSums(diff(xy)^2))
-  v <- cbind(-u[, 2L], u[, 1L])
-  # The anticlockwise turn at each inner vertex.
-  inner <- seq_len(m)[-c(1L, m)]
-  turn <- vapply(inner, function(i) atan2(u[i - 1L, 1L] * u[i, 2L] - u[i - 1L, 2L] * u[i, 1L],
-    sum(u[i - 1L, ] * u[i, ])), numeric(1))
-  # Round joins and ends, in steps of at most 10 degrees.
-  arc <- function(centre, from, by) {
-    a <- from + by * seq(0, 1, length.out = ceiling(abs(by) / (pi / 18)) + 1L)
-    cbind(centre[1L] + r * cos(a), centre[2L] + r * sin(a))
-  }
-  bearing <- function(w) atan2(w[2L], w[1L])
-  if (all(abs(turn) <= pi / 2) && sum(abs(turn)) <= pi) {
-    # Along the left side to the end and back along the right side. An inner
-    # corner lies r * tan(|turn| / 2) back from its vertex along the segment
-    # before it.
-    corner <- r * tan(abs(turn) / 2)
-    left <- list(xy[1L, ] + r * v[1L, ])
-    right <- list(xy[m, ] - r * v[m - 1L, ])
-    for (k in which(abs(turn) > 1e-9)) {
-      i <- inner[k]
-      left[[length(left) + 1L]] <- if (turn[k] > 0) xy[i, ] + r * v[i - 1L, ] -
-        corner[k] * u[i - 1L, ] else arc(xy[i, ], bearing(v[i - 1L, ]), turn[k])
-    }
-    left[[length(left) + 1L]] <- xy[m, ] + r * v[m - 1L, ]
-    for (k in rev(which(abs(turn) > 1e-9))) {
-      i <- inner[k]
-      right[[length(right) + 1L]] <- if (turn[k] < 0) xy[i, ] - r * v[i - 1L, ] -
-        corner[k] * u[i - 1L, ] else arc(xy[i, ], bearing(-v[i, ]), -turn[k])
-    }
-    right[[length(right) + 1L]] <- xy[1L, ] - r * v[1L, ]
-    outline <- .metro_cut_behind(rbind(.metro_without_loops(do.call(rbind, left)),
-      .metro_without_loops(do.call(rbind, right)),
-      if (round_start) head(arc(xy[1L, ], bearing(-v[1L, ]), -pi), -1L)[-1L, , drop = FALSE]),
-      base, axis)
-    if (!is.null(outline) && .metro_outline_fits(outline, xy, r, base, axis, before))
-      return(list(outline))
-  }
-  pieces <- c(lapply(seq_len(m - 1L), function(i) rbind(xy[i, ] - r * v[i, ],
-      xy[i + 1L, ] - r * v[i, ], xy[i + 1L, ] + r * v[i, ], xy[i, ] + r * v[i, ])),
-    lapply(inner, function(i) head(arc(xy[i, ], 0, 2 * pi), -1L)),
-    if (round_start) list(arc(xy[1L, ], bearing(v[1L, ]), pi)))
-  pieces <- lapply(pieces, .metro_cut_behind, base = base, axis = axis)
-  pieces[!vapply(pieces, is.null, logical(1))]
-}
-
-# Whether `outline`, from .metro_stroke_behind(), keeps to the edge of the
-# stroke r mm on either side of `xy`: it does not cross itself, and its
-# corners and the middles of its edges lie r from the route, within the
-# steps of a round join, but on the line across `axis` through `base` and
-# within r of `before`, the route drawn before `xy`, whose stroke covers
-# them.
-.metro_outline_fits <- function(outline, xy, r, base, axis, before = NULL) {
-  k <- nrow(outline)
-  following <- c(seq.int(2L, k), 1L)
-  for (i in seq_len(k)) for (j in seq_len(k)) if (j > i + 1L && !(i == 1L && j == k) &&
-    .metro_segments_cross(outline[i, ], outline[following[i], ], outline[j, ],
-      outline[following[j], ])) return(FALSE)
-  points <- rbind(outline, (outline + outline[following, , drop = FALSE]) / 2)
-  on_line <- abs(drop((outline - rep(base, each = k)) %*% axis)) <= 1e-5
-  exempt <- c(on_line, on_line & on_line[following])
-  distance <- function(path) {
-    d <- rep(Inf, nrow(points))
-    for (i in seq_len(nrow(path) - 1L)) d <- pmin(d, .point_segment_distance(points[, 1L],
-      points[, 2L], path[i, 1L], path[i, 2L], path[i + 1L, 1L], path[i + 1L, 2L]))
-    d
-  }
-  if (!is.null(before)) exempt <- exempt | distance(before) <= r + 1e-7
-  d <- distance(xy)
-  all(exempt | (d >= r * cos(pi / 36) - 1e-7 & d <= r + 1e-7))
-}
-
-# How the shaft or casing of a wide arrow, `width` mm wide along `xy` to its
-# tip, ends flat at its head's base: the line across the head's `axis` (a
-# unit vector) through the centre of its base, `base`. Up to the first point
-# within `cap` mm of that line, or a little before it where the next turn's
-# inner corner needs room, the stroke keeps its round ends (`round`), so
-# that its round end stays behind the line however the route bends. The
-# rest of it (`flat`, a list of polygons) is drawn by .metro_stroke_behind(),
-# with the round start where the whole route is that close to the line.
-.metro_flat_end <- function(xy, width, base, axis, cap) {
-  xy <- xy[c(TRUE, rowSums(diff(xy)^2) > 0), , drop = FALSE]
-  n <- nrow(xy)
-  ahead <- drop((xy - rep(base, each = n)) %*% axis)
-  first <- which(ahead >= -cap)[1L]
-  if (is.na(first)) return(list(round = xy, flat = list()))
-  step <- diff(xy)
-  len <- sqrt(rowSums(step^2))
-  u <- step / len
-  # How much of segment i the inner corner of the outline at its end takes.
-  corner <- c(vapply(seq_len(n - 2L), function(i) width / 2 * tan(min(pi / 2, abs(atan2(
-    u[i, 1L] * u[i + 1L, 2L] - u[i, 2L] * u[i + 1L, 1L], sum(u[i, ] * u[i + 1L, ])))) / 2),
-    numeric(1)), 0)
-  # The rest starts on segment i, at the fraction `at` of its length.
-  i <- first - 1L
-  if (i >= 1L) at <- min((-cap - ahead[i]) / (ahead[first] - ahead[i]), 1 - corner[i] / len[i])
-  while (i >= 1L && at < 0) {
-    i <- i - 1L
-    if (i >= 1L) at <- 1 - corner[i] / len[i]
-  }
-  if (i < 1L) return(list(round = NULL, flat = .metro_stroke_behind(xy, width, base, axis)))
-  point <- xy[i, ] + at * step[i, ]
-  round <- rbind(xy[seq_len(i), , drop = FALSE], point)
-  rest <- rbind(point, xy[seq.int(i + 1L, n), , drop = FALSE])
-  list(round = round, flat = .metro_stroke_behind(rest, width, base, axis, before = round))
+  total <- sum(sqrt(rowSums(diff(xy)^2)))
+  run <- sqrt(sum((xy[nrow(xy), ] - xy[.metro_final_run(xy), ])^2))
+  # How far before the tip the butt-ended piece ends.
+  end <- if (run - reach < turn && run - reach > -1e-6 && run > turn) run - turn else reach
+  list(round = if (total - reach > cap) .trim_polyline(xy, 0, reach + cap),
+    flat = .trim_polyline(xy, max(0, total - reach - cap), end))
 }
 
 # Distance between two triangles (3 x 2 matrices); 0 when they intersect.
@@ -1925,32 +1769,28 @@ makeContent.metrodag_grob <- function(x)
     arrow <- wide[[k]]
     triangle <- .metro_arrow_triangle(arrow$xy, lengths[k], style$arrow_angle)
     trimmed <- .trim_polyline(arrow$xy, 0, lengths[k] * cos(half))
+    line <- function(gp) grid::polylineGrob(mm(trimmed[, 1L]), mm(trimmed[, 2L]), gp = gp)
     # The round end of the shaft is a disc as wide as the shaft, centred on
     # the head's base. Where the outlined head is too short to cover it, the
-    # disc would show beside the head, so the shaft and its casing end flat
-    # along the line of the head's base (.metro_flat_end()): each keeps its
-    # round start and runs round-ended to (width + casing_width) / 2 from that
-    # line, and the rest of it is filled as its outline, cut along the line.
-    # A route that bends at or just before the base then ends flush with it,
-    # with no corner beyond it.
-    flat <- lengths[k] * cos(half) * sin(half) + drawn_heads[[arrow$drawn]]$width / 2 <
-      arrow$width / 2
-    tip <- arrow$xy[nrow(arrow$xy), ]
-    axis <- tip - arrow$xy[nrow(arrow$xy) - 1L, ]
-    axis <- axis / sqrt(sum(axis^2))
-    line <- function(gp, width) {
-      if (!flat) return(grid::polylineGrob(mm(trimmed[, 1L]), mm(trimmed[, 2L]), gp = gp))
-      end <- .metro_flat_end(arrow$xy, width, tip - axis * lengths[k] * cos(half), axis,
+    # disc would show beside the head, so the shaft and its casing end flat at
+    # the base (.metro_flat_end()): each keeps its round start and runs
+    # round-ended to (width + casing_width) / 2 before the base, where a
+    # butt-ended piece, with the same colour and linetype, takes it to the
+    # base, square to the head.
+    if (lengths[k] * cos(half) * sin(half) + drawn_heads[[arrow$drawn]]$width / 2 <
+      arrow$width / 2) {
+      end <- .metro_flat_end(arrow$xy, lengths[k] * cos(half),
         (arrow$width + style$casing_width) / 2)
-      fill <- grid::gpar(col = NA, fill = gp$col)
-      pieces <- c(if (!is.null(end$round))
-        list(grid::polylineGrob(mm(end$round[, 1L]), mm(end$round[, 2L]), gp = gp)),
-        lapply(end$flat, function(p) grid::polygonGrob(mm(p[, 1L]), mm(p[, 2L]), gp = fill)))
-      if (length(pieces) == 1L) pieces[[1L]] else do.call(grid::grobTree, pieces)
+      line <- function(gp) {
+        butt <- gp
+        butt$lineend <- "butt"
+        flat <- grid::polylineGrob(mm(end$flat[, 1L]), mm(end$flat[, 2L]), gp = butt)
+        if (is.null(end$round)) return(flat)
+        grid::grobTree(grid::polylineGrob(mm(end$round[, 1L]), mm(end$round[, 2L]), gp = gp), flat)
+      }
     }
-    if (style$casing_width > 0)
-      children[[arrow$slot]] <- line(arrow$gp$casing, arrow$width + style$casing_width)
-    children[[arrow$slot + (style$casing_width > 0)]] <- line(arrow$gp$shaft, arrow$width)
+    if (style$casing_width > 0) children[[arrow$slot]] <- line(arrow$gp$casing)
+    children[[arrow$slot + (style$casing_width > 0)]] <- line(arrow$gp$shaft)
     arrowheads[[arrow$head]] <- grid::polygonGrob(mm(triangle[, 1L]), mm(triangle[, 2L]),
       gp = arrow$gp$head)
   }
