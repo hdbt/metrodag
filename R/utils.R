@@ -7,7 +7,8 @@
 
 # A single finite number of at least `minimum` (above it if `strict`), whole
 # if `integer`. The message states that rule: "a positive integer" from 1,
-# "a non-negative number" from 0, and so on.
+# "a non-negative number" from 0, and so on, and an NA, NaN or infinite value
+# is told that the number must be finite ("a finite positive number").
 .assert_number <- function(x, name, minimum = 0, integer = FALSE, strict = FALSE) {
   if (!is.numeric(x) || length(x) != 1L || !is.finite(x) ||
       x < minimum || (strict && x == minimum) || (integer && x != floor(x))) {
@@ -18,6 +19,8 @@
     } else if (minimum == 0) {
       if (strict) "a positive number" else "a non-negative number"
     } else sprintf("a number %s %s", if (strict) "greater than" else "of at least", format(minimum))
+    if (length(x) == 1L && (is.numeric(x) || is.logical(x)) && !is.finite(x))
+      rule <- sub("^an? ", "a finite ", rule)
     stop(sprintf("`%s` must be %s.", name, rule), call. = FALSE)
   }
   invisible(x)

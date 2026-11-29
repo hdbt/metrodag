@@ -353,6 +353,23 @@ test_that("comparison errors name the view at fault", {
     "^`node_size` must be a positive number\\.$")
 })
 
+test_that("an error named after its view keeps its class and fields", {
+  fixed <- .causal_plain()
+  good <- list(exposure = "X", outcome = "Y")
+  # A view whose panel fails with a condition of its own class.
+  draw <- plot_metro_dag
+  testthat::local_mocked_bindings(plot_metro_dag = function(...) {
+    if (identical(list(...)$exposure, "M")) stop(structure(class = c("metrodag_test_error", "error",
+      "condition"), list(message = "The panel failed.", call = NULL, detail = "kept")))
+    draw(...)
+  }, .package = "metrodag")
+  error <- tryCatch(compare_metro_dags(fixed, list(Crude = good, Mediator = list(exposure = "M"))),
+    error = identity)
+  expect_s3_class(error, "metrodag_test_error")
+  expect_identical(conditionMessage(error), "View \"Mediator\": The panel failed.")
+  expect_identical(error$detail, "kept")
+})
+
 test_that("number arguments say which numbers they take", {
   g <- metrodag_examples("causal")
   fixed <- .causal_plain()
@@ -368,6 +385,22 @@ test_that("number arguments say which numbers they take", {
     fixed = TRUE)
   expect_error(.assert_number(0.5, "x", minimum = 1, strict = TRUE), "`x` must be a number greater than 1.",
     fixed = TRUE)
+  # Values that are not finite are told so, in the same words.
+  expect_error(metro_dag(fixed, node_size = Inf), "`node_size` must be a finite positive number.", fixed = TRUE)
+  expect_error(metro_dag(fixed, node_size = NA), "`node_size` must be a finite positive number.", fixed = TRUE)
+  expect_error(compare_metro_dags(g, list(list()), ncol = NA_integer_),
+    "`ncol` must be a finite positive integer.", fixed = TRUE)
+  expect_error(layout_metro_dag(g, sweeps = Inf), "`sweeps` must be a finite non-negative integer.",
+    fixed = TRUE)
+  expect_error(metro_style(casing_width = NaN), "`casing_width` must be a finite non-negative number.",
+    fixed = TRUE)
+  expect_error(.assert_number(-Inf, "x", minimum = 2, integer = TRUE),
+    "`x` must be a finite integer of at least 2.", fixed = TRUE)
+  expect_error(.assert_number(NA_real_, "x", minimum = 1, strict = TRUE),
+    "`x` must be a finite number greater than 1.", fixed = TRUE)
+  # Other values are told the rule alone.
+  expect_error(metro_dag(fixed, node_size = "big"), "`node_size` must be a positive number.", fixed = TRUE)
+  expect_error(metro_dag(fixed, node_size = c(1, 2)), "`node_size` must be a positive number.", fixed = TRUE)
 })
 
 test_that("an edge_style key with \"->\" in a node name reports an absent or reversed arrow", {

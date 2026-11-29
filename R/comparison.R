@@ -88,10 +88,12 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   plots <- lapply(seq_along(views), function(i) {
     p <- tryCatch(draw(views[[i]]), error = function(e) {
       # Name the view when its own arguments are at fault: when the shared
-      # arguments alone do not fail in the same way.
+      # arguments alone do not fail in the same way. The condition keeps its
+      # class and fields, so that handlers for it still apply.
       common <- tryCatch({ suppressWarnings(draw(list())); "" }, error = conditionMessage)
-      if (identical(common, conditionMessage(e))) stop(e)
-      stop(sprintf("%s: %s", .metro_view_label(views, i), conditionMessage(e)), call. = FALSE)
+      if (!identical(common, conditionMessage(e)))
+        e$message <- paste0(.metro_view_label(views, i), ": ", conditionMessage(e))
+      stop(e)
     })
     if (!"estimand" %in% names(views[[i]]) && is.null(p$labels$title) && !is.null(names(views)) &&
         !is.na(names(views)[i]) && nzchar(names(views)[i])) p <- p + ggplot2::labs(title = names(views)[i])
