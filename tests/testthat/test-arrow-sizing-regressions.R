@@ -194,6 +194,43 @@ test_that("a wide arrow's head is drawn no longer than its final straight run", 
   expect_equal(.metro_wide_head_limit(straight, 1.5), 2.8)
 })
 
+# The arrows of an SVG export in painting order, with coordinates in mm: the
+# triangle of each head, painted after every route in the same order, and
+# the pieces of its casing and shaft, polylines and the polygons that fill
+# flat ends, in a casing's white or the shaft's colour.
+.test_arrow_shapes <- function(file) {
+  mm <- 25.4 / 72
+  shapes <- grep("<polyline|<polygon", readLines(file), value = TRUE)
+  xy <- lapply(shapes, function(line) matrix(as.numeric(strsplit(trimws(sub(".* points='([^']+)'.*",
+    "\\1", line)), "[, ]+")[[1L]]), ncol = 2L, byrow = TRUE) * mm)
+  stroke <- as.numeric(sub(".*stroke-width: ([0-9.]+);.*", "\\1", shapes)) * mm
+  polygon <- grepl("<polygon", shapes, fixed = TRUE)
+  heads <- which(polygon & vapply(xy, nrow, integer(1)) == 3L)
+  casing <- grepl("#FFFFFF", shapes, fixed = TRUE)
+  routes <- seq_len(min(heads) - 1L)
+  arrow <- cumsum(casing[routes] & !c(FALSE, casing[routes][-length(routes)]))
+  lapply(seq_along(heads), function(i) list(head = xy[[heads[i]]], head_stroke = stroke[heads[i]],
+    pieces = lapply(routes[arrow == i], function(j) list(xy = xy[[j]], polygon = polygon[j],
+      casing = casing[j], stroke = stroke[j],
+      butt = grepl("stroke-linecap: butt", shapes[j], fixed = TRUE)))))
+}
+
+# How far a piece from .test_arrow_shapes() reaches beyond the line across
+# `along` through `base`: a polygon to its corners, a round-ended polyline
+# half its stroke beyond its points, and a flat-ended one to the corners of
+# its ends.
+.test_reach <- function(piece, base, along) {
+  ahead <- function(xy) drop((xy - rep(base, each = nrow(xy))) %*% along)
+  xy <- piece$xy
+  if (piece$polygon) return(max(ahead(xy)))
+  if (!piece$butt) return(max(ahead(xy)) + piece$stroke / 2)
+  max(vapply(list(c(1L, 2L), c(nrow(xy), nrow(xy) - 1L)), function(end) {
+    d <- xy[end[2L], ] - xy[end[1L], ]
+    side <- c(-d[2L], d[1L]) / sqrt(sum(d^2)) * piece$stroke / 2
+    max(ahead(rbind(xy[end[1L], ] + side, xy[end[1L], ] - side)))
+  }, numeric(1)))
+}
+
 test_that("a wide shaft ends flat where its head cannot cover its round end", {
   skip_if_not_installed("svglite")
   # The round end of a shaft is a disc as wide as the shaft, centred on the
@@ -205,40 +242,149 @@ test_that("a wide shaft ends flat where its head cannot cover its round end", {
     .package = "metrodag")
   file <- tempfile(fileext = ".svg")
   on.exit(unlink(file), add = TRUE)
-  mm <- 25.4 / 72
-  points <- function(line) matrix(as.numeric(strsplit(trimws(sub(".* points='([^']+)'.*", "\\1",
-    line)), "[, ]+")[[1L]]), ncol = 2L, byrow = TRUE) * mm
-  stroke <- function(line) as.numeric(sub(".*stroke-width: ([0-9.]+);.*", "\\1", line)) * mm
   for (case in list(c(width = 2, angle = 25), c(width = 0.9, angle = 10))) {
     p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE,
       style = metro_style(arrow_length = 1.3, arrow_angle = case[["angle"]], casing_width = 0.8),
       edge_style = list(`A->B` = list(width = case[["width"]])))
     save_metro_dag(file, p, width = 180)
-    svg <- readLines(file)
-    head <- points(svg[grepl("<polygon", svg, fixed = TRUE)][1L])
+    arrows <- .test_arrow_shapes(file)
+    expect_length(arrows, 3L)
+    head <- arrows[[1L]]$head
     base <- colMeans(head[-1L, ])
     along <- (head[1L, ] - base) / sqrt(sum((head[1L, ] - base)^2))
     expect_equal(sqrt(sum((head[1L, ] - base)^2)), 1.3 * cos(case[["angle"]] * pi / 180),
       tolerance = 0.01)
-    # A -> B is drawn first: its casing, then its shaft, each as a round-ended
-    # piece and a butt-ended one. B -> C and C -> D are drawn whole.
-    lines <- svg[grepl("<polyline", svg, fixed = TRUE)]
-    expect_length(lines, 8L)
-    piece <- lines[1:4]
-    expect_equal(stroke(piece), case[["width"]] + c(0.8, 0.8, 0, 0), tolerance = 0.01)
-    expect_identical(grepl("stroke-linecap: butt", piece, fixed = TRUE), c(FALSE, TRUE, FALSE, TRUE))
-    expect_false(any(grepl("stroke-linecap: butt", lines[5:8], fixed = TRUE)))
-    for (i in 1:4) {
-      xy <- points(piece[i])
-      ahead <- (xy[, 1L] - base[1L]) * along[1L] + (xy[, 2L] - base[2L]) * along[2L]
-      # Round ends reach half the stroke beyond their last point.
-      cap <- if (i %% 2L) stroke(piece[i]) / 2 else 0
-      expect_lt(max(ahead) + cap, 0.01)
-      if (i %% 2L) {
-        expect_lt(sqrt(sum((xy[nrow(xy), ] - points(piece[i + 1L])[1L, ])^2)), 0.01)
-      } else expect_lt(sqrt(sum((xy[nrow(xy), ] - base)^2)), 0.01)
+    # A -> B: its casing, then its shaft, each as a round-ended polyline and
+    # the outline of its flat end, filled. B -> C and C -> D are drawn whole.
+    pieces <- arrows[[1L]]$pieces
+    expect_identical(vapply(pieces, `[[`, logical(1), "polygon"), c(FALSE, TRUE, FALSE, TRUE))
+    expect_identical(vapply(pieces, `[[`, logical(1), "casing"), c(TRUE, TRUE, FALSE, FALSE))
+    expect_equal(c(pieces[[1L]]$stroke, pieces[[3L]]$stroke), case[["width"]] + c(0.8, 0),
+      tolerance = 0.01)
+    for (arrow in arrows[-1L])
+      expect_identical(vapply(arrow$pieces, `[[`, logical(1), "polygon"), c(FALSE, FALSE))
+    expect_false(any(unlist(lapply(arrows, function(arrow) lapply(arrow$pieces, `[[`, "butt")))))
+    ahead <- function(xy) drop((xy - rep(base, each = nrow(xy))) %*% along)
+    across <- function(xy) drop((xy - rep(base, each = nrow(xy))) %*% c(-along[2L], along[1L]))
+    for (i in c(1L, 3L)) {
+      round <- pieces[[i]]$xy
+      outline <- pieces[[i + 1L]]$xy
+      # The round end stops (width + casing_width) / 2 before the base, and
+      # so stays behind it; the outline takes the stroke on to the base,
+      # flush with it across the stroke's width, and no further.
+      expect_equal(ahead(round)[nrow(round)], -(case[["width"]] + 0.8) / 2, tolerance = 0.01)
+      expect_lt(.test_reach(pieces[[i]], base, along), 0.01)
+      expect_lt(.test_reach(pieces[[i + 1L]], base, along), 0.01)
+      expect_equal(min(ahead(outline)), ahead(round)[nrow(round)], tolerance = 0.01)
+      flush <- abs(ahead(outline)) < 0.01
+      expect_equal(range(across(outline[flush, , drop = FALSE])),
+        c(-1, 1) * pieces[[i]]$stroke / 2, tolerance = 0.02)
     }
   }
+})
+
+test_that("a wide shaft that bends into its head ends flush with the head's base", {
+  skip_if_not_installed("svglite")
+  # In this figure at 85 mm U -> Y, 2 mm wide, bends by 11 degrees where its
+  # head, grown as far as its final straight run allows, starts, after a
+  # blend of segments shorter than its casing is wide. Cut square to its last
+  # segment and drawn round-ended up to a fixed length before the head, its
+  # shaft and casing reached up to 0.35 mm beyond the head's base and left a
+  # notch beside it. Their ends are now cut along the line of the base. (E ->
+  # Y does not fit at this size and is left out.)
+  ex <- .metro_gallery_examples[[5L]]
+  into <- ex$edges[ex$edges[, 2L] == ex$outcome, , drop = FALSE]
+  styles <- stats::setNames(lapply(seq_len(nrow(into)), function(i)
+    list(width = c(1.5, 2)[i %% 2L + 1L])), paste0(into[, 1L], "->", into[, 2L]))
+  p <- metro_dag(ex$edges, labels = ex$labels, exposure = ex$exposure, outcome = ex$outcome,
+    adjusted = ex$adjusted, unobserved = ex$unobserved, edge_style = styles)
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  suppressWarnings(save_metro_dag(file, p, width = 85, on_error = "warn"),
+    classes = "metrodag_render_warning")
+  flat <- 0L
+  bent <- 0L
+  for (arrow in .test_arrow_shapes(file)) {
+    head <- arrow$head
+    base <- colMeans(head[-1L, ])
+    along <- (head[1L, ] - base) / sqrt(sum((head[1L, ] - base)^2))
+    shaft <- Filter(function(piece) !piece$casing && !piece$polygon, arrow$pieces)[[1L]]
+    # A head covers the round end where its sides keep half the shaft's
+    # width from the centre of its base.
+    if (sqrt(sum((head[1L, ] - base)^2)) * sin(25 * pi / 180) + arrow$head_stroke / 2 >=
+      shaft$stroke / 2) next
+    flat <- flat + 1L
+    expect_lt(max(vapply(arrow$pieces, .test_reach, numeric(1), base = base, along = along)), 0.01)
+    expect_true(any(vapply(arrow$pieces, `[[`, logical(1), "polygon")))
+    for (piece in Filter(function(piece) piece$polygon, arrow$pieces)) {
+      ahead <- drop((piece$xy - rep(base, each = nrow(piece$xy))) %*% along)
+      across <- drop((piece$xy - rep(base, each = nrow(piece$xy))) %*% c(-along[2L], along[1L]))
+      width <- if (piece$casing) shaft$stroke + 0.8 else shaft$stroke
+      expect_gt(diff(range(across[abs(ahead) < 0.01])), width - 0.02)
+    }
+    last <- diff(shaft$xy[nrow(shaft$xy) - 1:0, ])
+    if (sum(last * along) / sqrt(sum(last^2)) < cos(5 * pi / 180)) bent <- bent + 1L
+  }
+  expect_gt(flat, 0L)
+  expect_gt(bent, 0L)
+})
+
+test_that("a flat shaft end is the stroke of its route cut along the head's base", {
+  # .metro_flat_end() draws the end of a wide shaft or casing as the outline
+  # of its stroke, cut along the head's base: exactly the ink of the round-
+  # ended stroke behind that line, however the route bends there, as one
+  # polygon wherever it can and as overlapping pieces where an outline would
+  # cross itself or cut into the stroke.
+  inside <- function(p, polygon) {
+    hit <- logical(nrow(p))
+    j <- nrow(polygon)
+    for (i in seq_len(nrow(polygon))) {
+      a <- polygon[i, ]; b <- polygon[j, ]
+      if (a[2L] != b[2L]) hit <- xor(hit, ((a[2L] > p[, 2L]) != (b[2L] > p[, 2L])) &
+        (p[, 1L] < (b[1L] - a[1L]) * (p[, 2L] - a[2L]) / (b[2L] - a[2L]) + a[1L]))
+      j <- i
+    }
+    hit
+  }
+  distance <- function(p, xy) Reduce(pmin, lapply(seq_len(nrow(xy) - 1L), function(i)
+    .point_segment_distance(p[, 1L], p[, 2L], xy[i, 1L], xy[i, 2L], xy[i + 1L, 1L],
+      xy[i + 1L, 2L])))
+  theta <- 17 * pi / 180
+  routes <- list(
+    # A 17 degree bend at the head's base.
+    kink = rbind(c(-8 * cos(theta), -8 * sin(theta)), c(0, 0), c(1.341, 0)),
+    # The end of U -> Y above at 85 mm: turns of up to 22.5 degrees between
+    # segments of 0.36 mm, tighter than a 2.8 mm casing is wide.
+    blend = rbind(c(40.0862, 21.9828), c(45.2586, 21.9828), c(46.5261, 21.9828),
+      c(46.9418, 22.0070), c(47.3874, 22.0632), c(47.8447, 22.1263), c(48.2955, 22.1716),
+      c(48.7215, 22.1742), c(49.1045, 22.1090), c(49.4265, 21.9513), c(49.6690, 21.6762),
+      c(50.3380, 20.5132)),
+    # A zigzag of segments much shorter than the stroke is wide.
+    zigzag = rbind(c(-12, 2.5), c(-3.704, 0.321), c(-3.428, 0.380), c(-2.796, 0.157),
+      c(-2.678, 0.048), c(-2.608, 0), c(0, 0)))
+  outlines <- integer()
+  for (name in names(routes)) for (width in c(2, 2.8)) {
+    xy <- routes[[name]]
+    n <- nrow(xy)
+    axis <- (xy[n, ] - xy[n - 1L, ]) / sqrt(sum((xy[n, ] - xy[n - 1L, ])^2))
+    base <- xy[n, ] - axis * 1.341
+    end <- .metro_flat_end(xy, width, base, axis, 1.4)
+    r <- width / 2
+    outlines[paste(name, width)] <- length(end$flat)
+    ahead <- function(p) drop((p - rep(base, each = nrow(p))) %*% axis)
+    expect_lt(max(ahead(end$round)) + r, 1e-9)
+    expect_lt(max(vapply(end$flat, function(polygon) max(ahead(polygon)), numeric(1))), 1e-9)
+    grid <- as.matrix(expand.grid(seq(-3, 1, by = 0.02), seq(-3, 3, by = 0.02)))
+    grid <- grid %*% rbind(axis, c(-axis[2L], axis[1L])) + rep(base, each = nrow(grid))
+    stroke <- distance(grid, xy)
+    ink <- distance(grid, end$round) <= r |
+      Reduce(`|`, lapply(end$flat, function(polygon) inside(grid, polygon)))
+    # Away from the edges, by more than the steps of round joins can cut off.
+    expect_false(any(ink & (ahead(grid) > 0.01 | stroke > r + 0.01)), info = paste(name, width))
+    expect_false(any(!ink & ahead(grid) < -0.01 & stroke < r - 0.01), info = paste(name, width))
+  }
+  expect_true(all(outlines[c("kink 2", "kink 2.8", "blend 2", "blend 2.8")] == 1L))
+  expect_true(any(outlines[c("zigzag 2", "zigzag 2.8")] > 1L))
 })
 
 test_that("a figure that fits with regular arrows fits with wide ones", {
