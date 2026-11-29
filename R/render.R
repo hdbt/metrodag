@@ -709,6 +709,106 @@
     expanded)) || .points_in_triangle(matrix(box[c(1L, 3L)], ncol = 2L), triangle)
 }
 
+# Distance from the filled `triangle` to each segment (x, y) to (xend,
+# yend); 0 for a segment that crosses it or lies in it.
+.metro_triangle_segments_distance <- function(triangle, x, y, xend, yend) {
+  if (!length(x)) return(numeric())
+  closed <- rbind(triangle, triangle[1L, ])
+  gap <- .segments_distance(closed[1L, 1L], closed[1L, 2L], closed[2L, 1L], closed[2L, 2L],
+    x, y, xend, yend)
+  for (i in 2:3) gap <- pmin(gap, .segments_distance(closed[i, 1L], closed[i, 2L],
+    closed[i + 1L, 1L], closed[i + 1L, 2L], x, y, xend, yend))
+  gap[.points_in_triangle(cbind(x, y), triangle) |
+    .points_in_triangle(cbind(xend, yend), triangle)] <- 0
+  gap
+}
+
+# The lengths that the heads of the wide arrows `wide` (.metro_grob_content)
+# are drawn with, in their order. Each head grows from its regular length
+# towards .metro_wide_head_limit(), and only as far as it adds no problem that
+# the regular head does not have: it stays in the figure (`bounds`), clear of
+# other stations and out of its own (`nodes`, `radius` and the stations'
+# `outline`), meets no label box in `boxes` that the regular head does not
+# meet, and keeps 0.1 mm more than the strokes need from every other head in
+# `heads` (outlined at its `width`), at any station, and from every other
+# route in `paths` (each drawn arrow's route up to its tip, `width` wide)
+# that the regular head keeps clear of. Other heads count with their maximal
+# triangles: the longest head that a wide arrow may be drawn with, and the
+# regular head of any other arrow. So no length depends on another: the
+# lengths are the same in any order, and two longer heads cannot meet.
+.metro_wide_head_lengths <- function(wide, heads, paths, boxes, nodes, radius, outline, bounds,
+  line_width, angle = 25) {
+  if (!length(wide)) return(numeric())
+  limit <- vapply(wide, function(arrow) .metro_wide_head_limit(arrow$xy, arrow$width, angle),
+    numeric(1))
+  maximal <- lapply(heads, function(head) head$triangle)
+  for (k in seq_along(wide)) maximal[[wide[[k]]$drawn]] <- .metro_arrow_triangle(wide[[k]]$xy,
+    max(wide[[k]]$length, limit[k]), angle)
+  extents <- matrix(vapply(maximal, function(triangle) c(range(triangle[, 1L]),
+    range(triangle[, 2L])), numeric(4)), ncol = 4L, byrow = TRUE)
+  widths <- vapply(heads, function(head) head$width, numeric(1))
+  segments <- do.call(rbind, lapply(seq_along(paths), function(j) {
+    xy <- paths[[j]]$xy
+    cbind(path = j, x = xy[-nrow(xy), 1L], y = xy[-nrow(xy), 2L], xend = xy[-1L, 1L],
+      yend = xy[-1L, 2L], width = paths[[j]]$width)
+  }))
+  distance <- function(triangle, s) .metro_triangle_segments_distance(triangle,
+    s[, "x"], s[, "y"], s[, "xend"], s[, "yend"])
+  vapply(seq_along(wide), function(k) {
+    arrow <- wide[[k]]
+    if (limit[k] <= arrow$length) return(arrow$length)
+    regular <- heads[[arrow$drawn]]
+    # Whatever lies farther than `margin` outside the bounding box of the
+    # longest head is that far from every shorter head.
+    reach <- extents[arrow$drawn, ]
+    near <- function(x0, x1, y0, y1, margin) pmax(x0, x1) >= reach[1L] - margin &
+      pmin(x0, x1) <= reach[2L] + margin & pmax(y0, y1) >= reach[3L] - margin &
+      pmin(y0, y1) <= reach[4L] + margin
+    # Heads, at any station, that the regular head does not overlap.
+    need <- (regular$width + widths) / 2
+    others <- which(seq_along(heads) != arrow$drawn &
+      near(extents[, 1L], extents[, 2L], extents[, 3L], extents[, 4L], need + 0.1))
+    others <- others[vapply(others, function(j)
+      .metro_triangle_gap(regular$triangle, heads[[j]]$triangle) >= need[j] - 1e-8, logical(1))]
+    # Routes of other arrows that the regular head keeps clear of.
+    margin <- (segments[, "width"] + regular$width) / 2
+    nearby <- which(segments[, "path"] != arrow$path & near(segments[, "x"], segments[, "xend"],
+      segments[, "y"], segments[, "yend"], margin + 0.1))
+    touching <- segments[nearby, "path"][distance(regular$triangle,
+      segments[nearby, , drop = FALSE]) < margin[nearby] - 1e-8]
+    nearby <- nearby[!segments[nearby, "path"] %in% touching]
+    # Labels that the regular head does not meet.
+    expanded <- reach + c(-1, 1, -1, 1) * line_width / 2
+    labels <- which(boxes[, 1L] <= expanded[2L] & boxes[, 2L] >= expanded[1L] &
+      boxes[, 3L] <= expanded[4L] & boxes[, 4L] >= expanded[3L])
+    labels <- labels[!vapply(labels, function(i) .metro_label_head_hit(boxes[i, ], regular$triangle,
+      line_width), logical(1))]
+    tip <- arrow$xy[nrow(arrow$xy), , drop = FALSE]
+    own <- c(arrow$from, arrow$to)
+    clear <- function(size) {
+      candidate <- .metro_arrow_triangle(arrow$xy, size, angle)
+      !any(.metro_outside_bounds(candidate[, 1L], candidate[, 2L], arrow$width / 2, bounds)) &&
+        !length(.route_station_collisions(tip, nodes, radius, own, arrow$width,
+          triangle = candidate, outline = outline)) &&
+        !length(.route_station_collisions(tip, nodes, radius, setdiff(seq_len(nrow(nodes)), own), 0,
+          triangle = candidate)) &&
+        all(vapply(others, function(j) .metro_triangle_gap(candidate, maximal[[j]]) >=
+          need[j] + 0.1 - 1e-8, logical(1))) &&
+        all(distance(candidate, segments[nearby, , drop = FALSE]) >= margin[nearby] + 0.1 - 1e-8) &&
+        !any(vapply(labels, function(i) .metro_label_head_hit(boxes[i, ], candidate, line_width),
+          logical(1)))
+    }
+    if (clear(limit[k])) return(limit[k])
+    # Heads of one apex and angle are nested, so a shorter one meets less.
+    drawn <- arrow$length; high <- limit[k]
+    for (step in 1:8) {
+      middle <- (drawn + high) / 2
+      if (clear(middle)) drawn <- middle else high <- middle
+    }
+    drawn
+  }, numeric(1))
+}
+
 # Distance between two triangles (3 x 2 matrices); 0 when they intersect.
 .metro_triangle_gap <- function(a, b) {
   if (any(.points_in_triangle(a, b)) || any(.points_in_triangle(b, a))) return(0)
@@ -1476,7 +1576,7 @@ makeContent.metrodag_grob <- function(x)
   }
   ports <- if (cfg$arrows) .station_ports(n, e, radius, stroke / 2 + 0.35, arrow_lengths,
     style$arrow_angle, arrival_shape) else .station_ports(n, e, radius, stroke / 2 + 0.35)
-  drawn_edges <- 0L; drawn_routes <- list(); wide <- list()
+  drawn_edges <- 0L; drawn_routes <- list(); drawn_paths <- list(); wide <- list()
   for (id in edge_ids) {
     key <- as.character(id)
     if (is.null(routes[[key]])) {
@@ -1571,6 +1671,7 @@ makeContent.metrodag_grob <- function(x)
       x = head(points[, 1L], -1L), y = head(points[, 2L], -1L),
       xend = tail(points[, 1L], -1L), yend = tail(points[, 2L], -1L))
     label_routes[[length(label_routes) + 1L]] <- segments(xy)
+    drawn_paths[[length(drawn_paths) + 1L]] <- list(xy = xy, width = edge_width)
     # Heads are outlined at most at the figure's line width.
     head_width <- min(edge_width, cfg$line_width)
     if (!is.null(triangle)) {
@@ -1592,7 +1693,7 @@ makeContent.metrodag_grob <- function(x)
       # room for (see `wide` below), in its place in the painting order.
       wide[[length(wide) + 1L]] <- list(id = id, from = from, to = to, xy = xy,
         length = arrow_length, width = edge_width, slot = length(children) + 1L,
-        head = length(arrowheads) + 1L, drawn = length(drawn_heads),
+        head = length(arrowheads) + 1L, drawn = length(drawn_heads), path = length(drawn_paths),
         gp = list(casing = casing, shaft = shaft, head = arrowhead))
       if (style$casing_width > 0) add(grid::nullGrob())
       add(grid::nullGrob())
@@ -1630,65 +1731,24 @@ makeContent.metrodag_grob <- function(x)
   # shafts and casings end at the head's base, which covers the shaft's round
   # end, so that a casing cannot blank out other arrows around the station.
   # For drawing alone, a head grows towards the length that shows beyond the
-  # shaft, up to .metro_wide_head_limit(), and only as far as it adds no
-  # problem that the regular head does not have: it stays in the figure,
-  # clear of other stations and out of its own, and meets no label, and no
-  # head at its station, that the arrow does not meet already. Ports, routes,
-  # label placement and every check use the regular head.
-  half <- style$arrow_angle * pi / 180
+  # shaft, as far as it adds no problem that the regular head does not have
+  # and whatever the lengths of the other heads (.metro_wide_head_lengths()).
+  # Ports, routes, label placement and every check, including the overlap of
+  # heads below, use the regular heads in drawn_heads and label_heads; the
+  # longer heads are only painted.
   label_boxes <- placement$boxes[!is.na(placement$boxes[, 1L]), , drop = FALSE]
-  head_stations <- vapply(drawn_heads, function(h) h$to, character(1))
-  for (arrow in wide) {
-    route <- arrow$xy
-    tip <- route[nrow(route), , drop = FALSE]
-    regular <- drawn_heads[[arrow$drawn]]
-    # Whether `triangle` comes within `margin` of head `j`, outlines included.
-    meets <- function(triangle, j, margin = 0)
-      .metro_triangle_gap(triangle, drawn_heads[[j]]$triangle) <
-        (regular$width + drawn_heads[[j]]$width) / 2 + margin - 1e-8
-    # The other heads at its station that the regular head does not overlap.
-    # A longer head keeps 0.1 mm from them, as spread ports do (.station_ports).
-    others <- setdiff(which(head_stations == regular$to), arrow$drawn)
-    others <- others[!vapply(others, function(j) meets(regular$triangle, j), logical(1))]
-    longest <- .metro_wide_head_limit(route, arrow$width, style$arrow_angle)
-    # The labels that the longest head could reach and the arrow does not meet.
-    reach <- .metro_arrow_triangle(route, max(longest, arrow$length), style$arrow_angle)
-    reach <- c(range(reach[, 1L]), range(reach[, 2L])) + c(-1, 1, -1, 1) * cfg$line_width / 2
-    near <- which(label_boxes[, 1L] <= reach[2L] & label_boxes[, 2L] >= reach[1L] &
-      label_boxes[, 3L] <= reach[4L] & label_boxes[, 4L] >= reach[3L])
-    own <- label_edges[label_edges$edge_id == arrow$id, , drop = FALSE]
-    near <- near[!vapply(near, function(i) length(.metro_label_edge_hits(own, label_boxes[i, ],
-      cfg$line_width, list(label_heads[[arrow$drawn]]))) > 0L, logical(1))]
-    clear <- function(size) {
-      candidate <- .metro_arrow_triangle(route, size, style$arrow_angle)
-      !any(.metro_outside_bounds(candidate[, 1L], candidate[, 2L], arrow$width / 2, bounds)) &&
-        !length(.route_station_collisions(tip, n, radius, c(arrow$from, arrow$to), arrow$width,
-          triangle = candidate, outline = stroke / 2)) &&
-        !length(.route_station_collisions(tip, n, radius,
-          setdiff(seq_len(nrow(n)), c(arrow$from, arrow$to)), 0, triangle = candidate)) &&
-        !any(vapply(others, function(j) meets(candidate, j, 0.1), logical(1))) &&
-        !any(vapply(near, function(i) .metro_label_head_hit(label_boxes[i, ], candidate,
-          cfg$line_width), logical(1)))
-    }
-    drawn <- arrow$length
-    if (longest > drawn) {
-      if (clear(longest)) drawn <- longest else {
-        # Heads of one apex and angle are nested, so a shorter one meets less.
-        high <- longest
-        for (step in 1:8) {
-          middle <- (drawn + high) / 2
-          if (clear(middle)) drawn <- middle else high <- middle
-        }
-      }
-    }
-    triangle <- .metro_arrow_triangle(route, drawn, style$arrow_angle)
-    trimmed <- .trim_polyline(route, 0, drawn * cos(half))
+  lengths <- .metro_wide_head_lengths(wide, drawn_heads, drawn_paths, label_boxes, n, radius,
+    stroke / 2, bounds, cfg$line_width, style$arrow_angle)
+  half <- style$arrow_angle * pi / 180
+  for (k in seq_along(wide)) {
+    arrow <- wide[[k]]
+    triangle <- .metro_arrow_triangle(arrow$xy, lengths[k], style$arrow_angle)
+    trimmed <- .trim_polyline(arrow$xy, 0, lengths[k] * cos(half))
     line <- function(gp) grid::polylineGrob(mm(trimmed[, 1L]), mm(trimmed[, 2L]), gp = gp)
     if (style$casing_width > 0) children[[arrow$slot]] <- line(arrow$gp$casing)
     children[[arrow$slot + (style$casing_width > 0)]] <- line(arrow$gp$shaft)
     arrowheads[[arrow$head]] <- grid::polygonGrob(mm(triangle[, 1L]), mm(triangle[, 2L]),
       gp = arrow$gp$head)
-    drawn_heads[[arrow$drawn]]$triangle <- triangle
   }
   for (head in arrowheads) add(head)
   # Ports keep converging heads apart unless a station has too many arrivals

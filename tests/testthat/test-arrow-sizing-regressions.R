@@ -232,3 +232,85 @@ test_that("longer heads of wide arrows change neither routes nor reported proble
     expect_identical(drawn$issues, expected$issues)
   }
 })
+
+test_that("longer heads of wide arrows do not depend on the order they are drawn in", {
+  skip_on_cran()
+  skip_if_not_installed("dagitty")
+  # A longer head keeps clear of the longest heads that the other wide arrows
+  # may be drawn with, not of the heads drawn before it. Grown one after
+  # another, the four highlighted arrivals at heart failure in this figure
+  # at 120 mm were drawn with two lengths, in the order of their sources.
+  grow <- .metro_wide_head_lengths
+  calls <- list()
+  testthat::local_mocked_bindings(.metro_wide_head_lengths = function(wide, ...) {
+    calls[[length(calls) + 1L]] <<- list(wide = wide, ...)
+    grow(wide, ...)
+  }, .package = "metrodag")
+  edges <- data.frame(from = c(paste0("P", 1:4), "X"), to = c(rep("X", 4L), "Y"))
+  star <- highlight_paths(metro_dag(edges, exposure = "X", outcome = "Y"), from = paste0("P", 1:4),
+    to = "Y")
+  ex <- .metro_gallery_examples[[5L]]
+  crowded <- highlight_paths(metro_dag(ex$edges, labels = ex$labels, exposure = ex$exposure,
+    outcome = ex$outcome, adjusted = ex$adjusted, unobserved = ex$unobserved))
+  limited <- 0L
+  for (p in list(star, crowded)) {
+    calls <- list()
+    diagnose_metro_dag(p, width = 120)
+    expect_gt(length(calls), 0L)
+    for (call in calls) {
+      lengths <- do.call(grow, call)
+      expect_identical(do.call(grow, c(list(rev(call$wide)), call[-1L])), rev(lengths))
+      # Heads that grew, but not as far as their final runs allow.
+      regular <- vapply(call$wide, function(arrow) arrow$length, numeric(1))
+      limit <- vapply(call$wide, function(arrow) .metro_wide_head_limit(arrow$xy, arrow$width),
+        numeric(1))
+      limited <- limited + sum(lengths > regular + 1e-6 & lengths < limit - 1e-6)
+    }
+  }
+  expect_gt(limited, 0L)
+})
+
+test_that("a longer head keeps clear of a route beside its arrow", {
+  skip_if_not_installed("svglite")
+  # The unrelated route B -> C runs beside the final run of the wide arrow
+  # A -> Y, 1.55 mm from its centreline. The regular 2 mm head keeps 0.7 mm
+  # from it; a head 2.7 mm long came within 0.41 mm, less than the outlines
+  # of head and route need. The longer head stops 0.1 mm beyond them.
+  beside <- function(d, ...) {
+    layout <- layout_metro_dag(rbind(c("A", "Y"), c("B", "C")), direction = "down")
+    at <- match(c("A", "Y", "B", "C"), layout$nodes$node)
+    layout$nodes$x[at] <- layout$nodes$label_x[at] <- c(0, 0, 5, 5)
+    layout$nodes$y[at] <- layout$nodes$label_y[at] <- c(6, 0, 3, -3)
+    route <- function(from, to, id, xy) data.frame(from = from, to = to, edge_id = id,
+      segment = seq_len(nrow(xy) - 1L), x = xy[-nrow(xy), 1L], y = xy[-nrow(xy), 2L],
+      xend = xy[-1L, 1L], yend = xy[-1L, 2L], bend = c(FALSE, rep(TRUE, nrow(xy) - 2L)),
+      path_id = NA_integer_)
+    layout$edges <- rbind(route("A", "Y", 1L, rbind(c(0, 6), c(0, 0))),
+      route("B", "C", 2L, rbind(c(5, 3), c(d, 3), c(d, -3), c(5, -3))))
+    metro_dag(layout, labels = FALSE, legend = FALSE, node_size = 2, ...)
+  }
+  # Millimetres per layout unit, from the bend of B -> C one unit beside A.
+  probe <- diagnose_metro_dag(beside(1), width = 85, height = 85, device = "svg")$routes
+  step <- probe$x[probe$from == "B"][2L] - probe$x[probe$from == "A"][1L]
+  p <- beside(1.55 / step, edge_style = list(`A->Y` = list(width = 0.9)))
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  # The export stops with an error if B -> C does not keep clear of Y.
+  save_metro_dag(file, p, width = 85, height = 85)
+  svg <- readLines(file)
+  points <- function(line) matrix(as.numeric(strsplit(trimws(sub(".* points='([^']+)'.*", "\\1",
+    line)), "[, ]+")[[1L]]), ncol = 2L, byrow = TRUE) * 25.4 / 72
+  # Painting order is A -> Y, then B -> C.
+  head <- points(svg[grepl("<polygon", svg, fixed = TRUE)][1L])
+  shafts <- svg[grepl("<polyline", svg, fixed = TRUE) & grepl("stroke: #58636D", svg, fixed = TRUE)]
+  route <- points(shafts[length(shafts)])
+  extent <- sqrt(sum((head[1L, ] - colMeans(head[-1L, ]))^2)) / cos(25 * pi / 180)
+  expect_gt(extent, 2.2)
+  expect_lt(extent, 2.6)
+  closed <- rbind(head, head[1L, ])
+  gap <- min(vapply(1:3, function(i) min(.segments_distance(closed[i, 1L], closed[i, 2L],
+    closed[i + 1L, 1L], closed[i + 1L, 2L], route[-nrow(route), 1L], route[-nrow(route), 2L],
+    route[-1L, 1L], route[-1L, 2L])), numeric(1)))
+  expect_false(any(.points_in_triangle(route, head)))
+  expect_gt(gap, (0.45 + 0.45) / 2 + 0.1 - 0.01)
+})
