@@ -735,7 +735,8 @@
 # that the regular head keeps clear of. Other heads count with their maximal
 # triangles: the longest head that a wide arrow may be drawn with, and the
 # regular head of any other arrow. So no length depends on another: the
-# lengths are the same in any order, and two longer heads cannot meet.
+# lengths are the same in any order, and two longer heads cannot meet unless
+# their regular heads already do.
 .metro_wide_head_lengths <- function(wide, heads, paths, boxes, nodes, radius, outline, bounds,
   line_width, angle = 25) {
   if (!length(wide)) return(numeric())
