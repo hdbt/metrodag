@@ -35,12 +35,17 @@ These fixes change some figures that earlier versions drew.
   cover part of the figure.
 - Arrowheads are outlined at most at the figure's `line_width`. Arrows drawn
   wider, by `highlight_paths()` (twice the line width by default) or a wide
-  `edge_style` width, had heads outlined at their own width, so their tips
-  were blunt and neighbouring heads merged. Such an arrow now has a pointed
-  head at least three times as long as it is wide, with its shaft ending at
-  the head's base. Highlighted figures report fewer overlapping heads, but a
-  longer head can move a label. Arrows no wider than `line_width` are drawn
-  as before.
+  `edge_style` width, had heads outlined at their own width and shafts drawn
+  to the tip, so their tips were blunt and neighbouring heads merged. Such an
+  arrow's shaft and casing now end at the base of a pointed head. Where there
+  is room, the head is drawn longer, up to three times as long as the arrow
+  is wide (more for a narrow `arrow_angle`, so that it covers the shaft): as
+  far as the arrow's last straight stretch allows and the longer head meets
+  no station, label or other head that the regular one does not. Routes,
+  labels and size checks keep the regular head, so the longer head moves no
+  arrow and does not change whether a figure fits. Highlighted figures report
+  fewer overlapping heads. Arrows no wider than `line_width` are drawn as
+  before.
 
 ## Bug fixes
 

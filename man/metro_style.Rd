@@ -52,9 +52,11 @@ figure background.}
 
 \item{arrow_length}{Arrowhead length in millimetres. \code{NULL} adapts the length
 to each destination's in-degree, between 1.3 and 2 mm. Heads are outlined
-at most at the figure's \code{line_width}; an arrow drawn wider, by
-\code{edge_style} or \code{\link[=highlight_paths]{highlight_paths()}}, has a head at least three times as
-long as it is wide.}
+at most at the figure's \code{line_width}. An arrow drawn wider, by
+\code{edge_style} or \code{\link[=highlight_paths]{highlight_paths()}}, has its shaft end at its head's
+base, and where there is room its head is drawn longer, up to three times
+as long as the arrow is wide (more for a narrow \code{arrow_angle}); routes and
+size checks still use this length.}
 
 \item{arrow_angle}{Half-angle of the arrowhead in degrees.}
 

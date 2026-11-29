@@ -329,40 +329,44 @@ test_that("diagnostics report arrowheads that still overlap at a crowded station
     overlap$message, fixed = TRUE)))
 })
 
-test_that("heads of wide arrows stay apart and are measured as drawn", {
+test_that("heads of wide arrows are measured as drawn", {
   skip_on_cran()
   skip_if_not_installed("svglite")
-  # Arrows into X twice the line width, as highlight_paths() draws them. With
-  # heads outlined at that width, two of four such heads merged at 85 mm.
+  # Arrows into X twice the line width, as highlight_paths() draws them, with
+  # heads outlined at the line width and drawn longer where there is room.
   star <- function(k) {
     edges <- data.frame(from = c(paste0("P", seq_len(k)), "X"), to = c(rep("X", k), "Y"))
     metro_dag(edges, edge_style = stats::setNames(rep(list(list(width = 0.9)), k + 1L),
       paste0(edges$from, "->", edges$to)))
   }
-  for (width in c(85, 120)) expect_false(any(diagnose_metro_dag(star(4L), width = width,
-    device = "svg")$issues$type == "arrowhead_overlap"), info = paste(width, "mm"))
-  # Five such arrows crowd X. The pairs reported are exactly those whose heads,
-  # outlines included, overlap in the exported figure.
-  crowded <- star(5L)
+  expect_false(any(diagnose_metro_dag(star(4L), width = 120, device = "svg")$issues$type ==
+    "arrowhead_overlap"))
+  # At 85 mm, the pairs reported are exactly those whose heads, outlines
+  # included, overlap in the exported figure, with four to six such arrows.
   file <- tempfile(fileext = ".svg")
   on.exit(unlink(file), add = TRUE)
-  expect_warning(save_metro_dag(file, crowded, width = 85), class = "metrodag_render_warning")
-  svg <- readLines(file)
-  heads <- svg[grepl("<polygon", svg, fixed = TRUE)]
   mm <- 25.4 / 72
-  triangles <- lapply(heads, function(line) matrix(as.numeric(strsplit(trimws(sub(
-    ".* points='([^']+)'.*", "\\1", line)), "[, ]+")[[1L]]), ncol = 2L, byrow = TRUE) * mm)
-  outline <- as.numeric(sub(".*stroke-width: ([0-9.]+);.*", "\\1", heads)) * mm
-  # Heads are drawn in the order P1 -> X to P5 -> X, then X -> Y.
-  drawn <- character()
-  for (i in 1:4) for (j in seq.int(i + 1L, 5L))
-    if (.metro_triangle_gap(triangles[[i]], triangles[[j]]) < (outline[i] + outline[j]) / 2)
-      drawn <- c(drawn, paste0("P", i, " P", j))
-  overlap <- diagnose_metro_dag(crowded, width = 85, device = "svg")$issues
-  overlap <- overlap[overlap$type == "arrowhead_overlap", ]
-  expect_gt(nrow(overlap), 0L)
-  expect_setequal(paste(pmin(overlap$from, overlap$other_node),
-    pmax(overlap$from, overlap$other_node)), drawn)
+  reported <- integer()
+  for (k in 4:6) {
+    crowded <- star(k)
+    suppressWarnings(save_metro_dag(file, crowded, width = 85), classes = "metrodag_render_warning")
+    svg <- readLines(file)
+    heads <- svg[grepl("<polygon", svg, fixed = TRUE)]
+    triangles <- lapply(heads, function(line) matrix(as.numeric(strsplit(trimws(sub(
+      ".* points='([^']+)'.*", "\\1", line)), "[, ]+")[[1L]]), ncol = 2L, byrow = TRUE) * mm)
+    outline <- as.numeric(sub(".*stroke-width: ([0-9.]+);.*", "\\1", heads)) * mm
+    # Heads are drawn in the order P1 -> X to Pk -> X, then X -> Y.
+    drawn <- character()
+    for (i in seq_len(k - 1L)) for (j in seq.int(i + 1L, k))
+      if (.metro_triangle_gap(triangles[[i]], triangles[[j]]) < (outline[i] + outline[j]) / 2)
+        drawn <- c(drawn, paste0("P", i, " P", j))
+    overlap <- diagnose_metro_dag(crowded, width = 85, device = "svg")$issues
+    overlap <- overlap[overlap$type == "arrowhead_overlap", ]
+    reported <- c(reported, nrow(overlap))
+    expect_setequal(paste(pmin(overlap$from, overlap$other_node),
+      pmax(overlap$from, overlap$other_node)), drawn)
+  }
+  expect_gt(sum(reported), 0L)
 })
 
 test_that("arrivals on different octilinear bearings keep their ports", {

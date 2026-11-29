@@ -140,33 +140,95 @@ test_that("arrows wider than the line width keep pointed heads", {
   # highlight_paths() draws arrows twice the line width, and edge_style can
   # draw them wider still. Their heads were outlined at the route width, and
   # their shafts ran to the tip: blunt heads that merged with their
-  # neighbours. Heads are outlined at the line width, at least three times as
-  # long as a wider arrow is wide, and a wider shaft ends at its head's base.
+  # neighbours. Heads are outlined at the line width. Where there is room, a
+  # wider arrow's head is drawn three times as long as the arrow is wide, and
+  # longer at a narrow angle, where such a head would be narrower than the
+  # shaft; the shaft and its casing end at the head's base.
   file <- tempfile(fileext = ".svg")
   on.exit(unlink(file), add = TRUE)
-  p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE,
-    edge_style = list(`A->B` = list(width = 0.9), `B->C` = list(width = 1.5)))
-  save_metro_dag(file, p, width = 180)
-  svg <- readLines(file)
   mm <- 25.4 / 72
   stroke <- function(lines) as.numeric(sub(".*stroke-width: ([0-9.]+);.*", "\\1", lines)) * mm
   points <- function(line) matrix(as.numeric(strsplit(trimws(sub(".* points='([^']+)'.*", "\\1",
     line)), "[, ]+")[[1L]]), ncol = 2L, byrow = TRUE) * mm
-  # In drawing order: A -> B, B -> C and C -> D.
-  shafts <- svg[grepl("<polyline", svg, fixed = TRUE) & grepl("stroke: #58636D", svg, fixed = TRUE)]
-  heads <- svg[grepl("<polygon", svg, fixed = TRUE)]
-  expect_equal(stroke(shafts), c(0.9, 1.5, 0.45), tolerance = 0.01)
-  expect_equal(stroke(heads), rep(0.45, 3L), tolerance = 0.01)
-  # The wider arrows have heads 2.7 and 4.5 mm long and shafts that end at
-  # their bases. C -> D keeps its 2 mm head (in-degree 1) and a shaft drawn to
-  # the tip, inside the head's outline.
-  for (i in 1:3) {
-    head <- points(heads[i])
-    base <- colMeans(head[-1L, ])
-    extent <- sqrt(sum((head[1L, ] - base)^2)) / cos(25 * pi / 180)
-    shaft <- points(shafts[i])
-    end <- shaft[nrow(shaft), ]
-    expect_equal(extent, c(2.7, 4.5, 2)[i], tolerance = 0.01)
-    expect_lt(sqrt(sum((end - if (i < 3L) base else head[1L, ])^2)), 0.01)
+  expect_equal(.metro_visible_head_length(0.9), 2.7)
+  expect_equal(.metro_visible_head_length(0.9, 8), 1 / sin(16 * pi / 180))
+  for (angle in c(25, 8)) {
+    p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE,
+      style = metro_style(arrow_angle = angle),
+      edge_style = list(`A->B` = list(width = 0.9), `B->C` = list(width = 1.5)))
+    save_metro_dag(file, p, width = 180)
+    svg <- readLines(file)
+    # In drawing order: A -> B, B -> C and C -> D.
+    polylines <- svg[grepl("<polyline", svg, fixed = TRUE)]
+    shafts <- polylines[grepl("stroke: #58636D", polylines, fixed = TRUE)]
+    casings <- polylines[grepl("stroke: #FFFFFF", polylines, fixed = TRUE)]
+    heads <- svg[grepl("<polygon", svg, fixed = TRUE)]
+    expect_equal(stroke(shafts), c(0.9, 1.5, 0.45), tolerance = 0.01)
+    expect_equal(stroke(heads), rep(0.45, 3L), tolerance = 0.01)
+    # At 25 degrees, the wider arrows have heads 2.7 and 4.5 mm long. C -> D
+    # keeps its 2 mm head (in-degree 1), with a shaft and casing drawn to the
+    # tip, inside the head's outline.
+    lengths <- c(.metro_visible_head_length(0.9, angle), .metro_visible_head_length(1.5, angle), 2)
+    for (i in 1:3) {
+      head <- points(heads[i])
+      base <- colMeans(head[-1L, ])
+      extent <- sqrt(sum((head[1L, ] - base)^2)) / cos(angle * pi / 180)
+      expect_equal(extent, lengths[i], tolerance = 0.01, info = paste(angle, i))
+      for (line in c(shafts[i], casings[i])) {
+        end <- points(line)[nrow(points(line)), ]
+        expect_lt(sqrt(sum((end - if (i < 3L) base else head[1L, ])^2)), 0.01)
+      }
+      # The base of a wider arrow's head is wider than its shaft.
+      if (i < 3L) expect_gt(sqrt(sum((head[2L, ] - head[3L, ])^2)), stroke(shafts[i]))
+    }
+  }
+})
+
+test_that("a wide arrow's head is drawn no longer than its final straight run", {
+  # The head keeps its base on the arrow's final straight run, so that it
+  # never reaches round a bend, and 0.2 mm of the arrow stays beyond it.
+  expect_equal(.metro_wide_head_limit(rbind(c(0, 0), c(10, 0), c(10, 1)), 0.9), 1 / cos(25 * pi / 180))
+  expect_equal(.metro_wide_head_limit(rbind(c(0, 0), c(10, 0), c(10, 10)), 1.5), 4.5)
+  straight <- rbind(c(0, 0), c(1, 0), c(3, 0))
+  expect_equal(.metro_wide_head_limit(straight, 0.9), 2.7)
+  expect_equal(.metro_wide_head_limit(straight, 1.5), 2.8)
+})
+
+test_that("a figure that fits with regular arrows fits with wide ones", {
+  # Heads drawn longer on wide arrows once lengthened the route each arrow
+  # needs too: from 48 to 51 mm this chain fitted with plain arrows but not
+  # with arrows twice the line width, which failed with edge_short.
+  chain <- function(...) metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE,
+    node_size = 3.5, ...)
+  wide <- chain(edge_style = list(`A->B` = list(width = 0.9), `B->C` = list(width = 0.9),
+    `C->D` = list(width = 0.9)))
+  expect_true(diagnose_metro_dag(chain(), width = 50)$ok)
+  expect_true(diagnose_metro_dag(wide, width = 50)$ok)
+})
+
+test_that("longer heads of wide arrows change neither routes nor reported problems", {
+  skip_on_cran()
+  skip_if_not_installed("dagitty")
+  # Highlighted arrows are twice the line width. Their heads are drawn longer
+  # where there is room, but ports, routes, label placement and every check
+  # use the regular head: the longer head never moves where an arrow ends or
+  # decides whether a figure fits, and meets no head, label or station that
+  # the regular one does not.
+  edges <- data.frame(from = c(paste0("P", 1:4), "X"), to = c(rep("X", 4L), "Y"))
+  star <- highlight_paths(metro_dag(edges, exposure = "X", outcome = "Y"), from = paste0("P", 1:4),
+    to = "Y")
+  ex <- .metro_gallery_examples[[5L]]
+  crowded <- highlight_paths(metro_dag(ex$edges, labels = ex$labels, exposure = ex$exposure,
+    outcome = ex$outcome, adjusted = ex$adjusted, unobserved = ex$unobserved))
+  regular <- function(p, width) {
+    testthat::local_mocked_bindings(.metro_visible_head_length = function(width, angle) 0,
+      .package = "metrodag")
+    diagnose_metro_dag(p, width = width)
+  }
+  for (p in list(star, crowded)) for (width in c(85, 120)) {
+    drawn <- diagnose_metro_dag(p, width = width)
+    expected <- regular(p, width)
+    expect_identical(drawn$routes, expected$routes)
+    expect_identical(drawn$issues, expected$issues)
   }
 })
