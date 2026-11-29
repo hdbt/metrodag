@@ -88,12 +88,13 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   plots <- lapply(seq_along(views), function(i) {
     p <- tryCatch(draw(views[[i]]), error = function(e) {
       # Name the view when its own arguments are at fault: when the shared
-      # arguments alone do not fail in the same way. The condition keeps its
-      # class and fields, so that handlers for it still apply. Only the first
-      # element of its own message is prefixed: the conditionMessage() of an
-      # rlang or cli condition adds its bullets, which would show twice if
-      # written back.
-      common <- tryCatch({ suppressWarnings(draw(list())); "" }, error = conditionMessage)
+      # arguments alone do not fail in the same way (NULL where they do not
+      # fail at all, so that an error with an empty message is named too). The
+      # condition keeps its class and fields, so that handlers for it still
+      # apply. Only the first element of its own message is prefixed: the
+      # conditionMessage() of an rlang or cli condition adds its bullets, which
+      # would show twice if written back.
+      common <- tryCatch({ suppressWarnings(draw(list())); NULL }, error = conditionMessage)
       if (!identical(common, conditionMessage(e)))
         e$message[1L] <- paste0(.metro_view_label(views, i), ": ", e$message[1L])
       stop(e)

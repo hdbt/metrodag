@@ -397,6 +397,21 @@ test_that("an rlang error named after its view shows its bullets once", {
   expect_true(startsWith(message, "View \"Mediator\": Header"))
 })
 
+test_that("an error with an empty message is named after its view", {
+  fixed <- .causal_plain()
+  good <- list(exposure = "X", outcome = "Y")
+  # Compared with "", the message of shared arguments that drew without
+  # error, an empty message looked like theirs and was left unnamed.
+  draw <- plot_metro_dag
+  testthat::local_mocked_bindings(plot_metro_dag = function(...) {
+    if (identical(list(...)$exposure, "M")) stop("")
+    draw(...)
+  }, .package = "metrodag")
+  error <- tryCatch(compare_metro_dags(fixed, list(Crude = good, Mediator = list(exposure = "M"))),
+    error = identity)
+  expect_identical(conditionMessage(error), "View \"Mediator\": ")
+})
+
 test_that("number arguments say which numbers they take", {
   g <- metrodag_examples("causal")
   fixed <- .causal_plain()
