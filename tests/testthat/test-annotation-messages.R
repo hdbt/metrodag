@@ -370,6 +370,33 @@ test_that("an error named after its view keeps its class and fields", {
   expect_identical(error$detail, "kept")
 })
 
+test_that("an rlang error named after its view shows its bullets once", {
+  skip_if_not_installed("rlang")
+  fixed <- .causal_plain()
+  good <- list(exposure = "X", outcome = "Y")
+  # Formatted with cli, as ggplot2's errors are, an rlang error keeps its
+  # bullets apart from its message, and conditionMessage() adds them. The
+  # view's name goes before the message alone: put before conditionMessage()
+  # in its place, it showed the bullets twice.
+  draw <- plot_metro_dag
+  testthat::local_mocked_bindings(plot_metro_dag = function(...) {
+    if (identical(list(...)$exposure, "M")) rlang::abort(c("Header", i = "Bullet"),
+      class = "metrodag_test_error", detail = "kept", use_cli_format = TRUE)
+    draw(...)
+  }, .package = "metrodag")
+  error <- tryCatch(compare_metro_dags(fixed, list(Crude = good, Mediator = list(exposure = "M"))),
+    error = identity)
+  expect_s3_class(error, "metrodag_test_error")
+  expect_s3_class(error, "rlang_error")
+  expect_identical(error$detail, "kept")
+  message <- conditionMessage(error)
+  count <- function(text) lengths(regmatches(message, gregexpr(text, message, fixed = TRUE)))
+  expect_identical(count("View \"Mediator\": "), 1L)
+  expect_identical(count("Header"), 1L)
+  expect_identical(count("Bullet"), 1L)
+  expect_true(startsWith(message, "View \"Mediator\": Header"))
+})
+
 test_that("number arguments say which numbers they take", {
   g <- metrodag_examples("causal")
   fixed <- .causal_plain()
