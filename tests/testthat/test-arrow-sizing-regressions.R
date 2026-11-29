@@ -194,6 +194,53 @@ test_that("a wide arrow's head is drawn no longer than its final straight run", 
   expect_equal(.metro_wide_head_limit(straight, 1.5), 2.8)
 })
 
+test_that("a wide shaft ends flat where its head cannot cover its round end", {
+  skip_if_not_installed("svglite")
+  # The round end of a shaft is a disc as wide as the shaft, centred on the
+  # head's base. A 1.3 mm head cannot cover it on a 2 mm arrow, nor on a
+  # 0.9 mm arrow at a 10 degree angle, when it has no room to grow: that
+  # shaft and its casing end flat at the base, and nothing of them reaches
+  # beyond it.
+  testthat::local_mocked_bindings(.metro_wide_head_limit = function(xy, width, angle) 0,
+    .package = "metrodag")
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  mm <- 25.4 / 72
+  points <- function(line) matrix(as.numeric(strsplit(trimws(sub(".* points='([^']+)'.*", "\\1",
+    line)), "[, ]+")[[1L]]), ncol = 2L, byrow = TRUE) * mm
+  stroke <- function(line) as.numeric(sub(".*stroke-width: ([0-9.]+);.*", "\\1", line)) * mm
+  for (case in list(c(width = 2, angle = 25), c(width = 0.9, angle = 10))) {
+    p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE,
+      style = metro_style(arrow_length = 1.3, arrow_angle = case[["angle"]], casing_width = 0.8),
+      edge_style = list(`A->B` = list(width = case[["width"]])))
+    save_metro_dag(file, p, width = 180)
+    svg <- readLines(file)
+    head <- points(svg[grepl("<polygon", svg, fixed = TRUE)][1L])
+    base <- colMeans(head[-1L, ])
+    along <- (head[1L, ] - base) / sqrt(sum((head[1L, ] - base)^2))
+    expect_equal(sqrt(sum((head[1L, ] - base)^2)), 1.3 * cos(case[["angle"]] * pi / 180),
+      tolerance = 0.01)
+    # A -> B is drawn first: its casing, then its shaft, each as a round-ended
+    # piece and a butt-ended one. B -> C and C -> D are drawn whole.
+    lines <- svg[grepl("<polyline", svg, fixed = TRUE)]
+    expect_length(lines, 8L)
+    piece <- lines[1:4]
+    expect_equal(stroke(piece), case[["width"]] + c(0.8, 0.8, 0, 0), tolerance = 0.01)
+    expect_identical(grepl("stroke-linecap: butt", piece, fixed = TRUE), c(FALSE, TRUE, FALSE, TRUE))
+    expect_false(any(grepl("stroke-linecap: butt", lines[5:8], fixed = TRUE)))
+    for (i in 1:4) {
+      xy <- points(piece[i])
+      ahead <- (xy[, 1L] - base[1L]) * along[1L] + (xy[, 2L] - base[2L]) * along[2L]
+      # Round ends reach half the stroke beyond their last point.
+      cap <- if (i %% 2L) stroke(piece[i]) / 2 else 0
+      expect_lt(max(ahead) + cap, 0.01)
+      if (i %% 2L) {
+        expect_lt(sqrt(sum((xy[nrow(xy), ] - points(piece[i + 1L])[1L, ])^2)), 0.01)
+      } else expect_lt(sqrt(sum((xy[nrow(xy), ] - base)^2)), 0.01)
+    }
+  }
+})
+
 test_that("a figure that fits with regular arrows fits with wide ones", {
   # Heads drawn longer on wide arrows once lengthened the route each arrow
   # needs too: from 48 to 51 mm this chain fitted with plain arrows but not

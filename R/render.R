@@ -1728,8 +1728,9 @@ makeContent.metrodag_grob <- function(x)
   # edge_style arrows draw them. Outlined at their own width, with shafts
   # drawn to the tip, their heads would be blunt and merge with their
   # neighbours; their heads are outlined at the line width instead, and their
-  # shafts and casings end at the head's base, which covers the shaft's round
-  # end, so that a casing cannot blank out other arrows around the station.
+  # shafts and casings end at the head's base, so that a casing cannot blank
+  # out other arrows around the station. The head covers the shaft's round
+  # end, or the shaft ends flat (below).
   # For drawing alone, a head grows towards the length that shows beyond the
   # shaft, as far as it adds no problem that the regular head does not have
   # and whatever the lengths of the other heads (.metro_wide_head_lengths()).
@@ -1744,7 +1745,26 @@ makeContent.metrodag_grob <- function(x)
     arrow <- wide[[k]]
     triangle <- .metro_arrow_triangle(arrow$xy, lengths[k], style$arrow_angle)
     trimmed <- .trim_polyline(arrow$xy, 0, lengths[k] * cos(half))
-    line <- function(gp) grid::polylineGrob(mm(trimmed[, 1L]), mm(trimmed[, 2L]), gp = gp)
+    # The round end of the shaft is a disc as wide as the shaft, centred on
+    # the head's base. Where the outlined head is too short to cover it, the
+    # disc would show beside the head, so the shaft and its casing end flat
+    # at the base: each keeps its round start and runs round-ended to
+    # (width + casing_width) / 2 before the base, where a butt-ended piece
+    # takes it to the base.
+    flat <- lengths[k] * cos(half) * sin(half) + drawn_heads[[arrow$drawn]]$width / 2 <
+      arrow$width / 2
+    line <- function(gp) {
+      if (!flat) return(grid::polylineGrob(mm(trimmed[, 1L]), mm(trimmed[, 2L]), gp = gp))
+      stretch <- (arrow$width + style$casing_width) / 2
+      total <- sum(sqrt(rowSums(diff(trimmed)^2)))
+      butt <- gp
+      butt$lineend <- "butt"
+      last <- .trim_polyline(trimmed, max(0, total - stretch), 0)
+      end <- grid::polylineGrob(mm(last[, 1L]), mm(last[, 2L]), gp = butt)
+      if (total <= stretch) return(end)
+      start <- .trim_polyline(trimmed, 0, stretch)
+      grid::grobTree(grid::polylineGrob(mm(start[, 1L]), mm(start[, 2L]), gp = gp), end)
+    }
     if (style$casing_width > 0) children[[arrow$slot]] <- line(arrow$gp$casing)
     children[[arrow$slot + (style$casing_width > 0)]] <- line(arrow$gp$shaft)
     arrowheads[[arrow$head]] <- grid::polygonGrob(mm(triangle[, 1L]), mm(triangle[, 2L]),
