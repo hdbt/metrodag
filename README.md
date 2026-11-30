@@ -287,7 +287,7 @@ browseVignettes("metrodag")
 - svglite - for SVG export
 - patchwork - for composing figures with other plots
 - knitr, rmarkdown - for building vignettes
-- testthat (>= 3.1.7) - for the test suite
+- testthat (>= 3.1.7), rlang - for the test suite
 
 ## References
 
