@@ -33,6 +33,24 @@ These fixes change some figures that earlier versions drew.
   'Incomplete: 2 arrows not drawn (on_error = "warn")', so that a missing
   arrow cannot pass for "no direct effect". In a small preview the mark can
   cover part of the figure.
+- Arrowheads are outlined at most at the figure's `line_width`. Arrows drawn
+  wider, by `highlight_paths()` (twice the line width by default) or a wide
+  `edge_style` width, had heads outlined at their own width and shafts drawn
+  to the tip, so their tips were blunt and neighbouring heads merged. Such an
+  arrow's shaft and casing now end at the base of a pointed head. Where there
+  is room, the head is drawn longer, up to three times as long as the arrow
+  is wide and at most about two and a half times as wide at its base (longer
+  at a narrow `arrow_angle`, so that it covers the shaft): as far as the
+  arrow's last straight stretch allows and the length it adds meets no
+  station or label and no other arrow's route or head. Its length does not
+  depend on the order in which the arrows are drawn. Where
+  even the head as drawn cannot cover the round end of the shaft, the shaft
+  and its casing end flat at the head's base, square to the head; in a
+  translucent colour, a darker half disc shows where that flat end joins the
+  rest of the shaft. Routes, labels and every check keep the regular head, so
+  the longer head moves no arrow and does not change whether a figure fits or
+  what it reports. Highlighted figures report fewer overlapping heads. Arrows
+  no wider than `line_width` are drawn as before.
 
 ## Bug fixes
 
@@ -65,6 +83,40 @@ These fixes change some figures that earlier versions drew.
   draw stops the export with an error that names it, instead of failing with
   "invalid font type" or drawing in another font. SVG export without svglite
   now warns that `grDevices::svg()` draws text as outlines.
+- Size errors use the units of the export: with `units = "in"`, an error
+  suggests, for example, "Export at least about 1.8 in (45 mm) wide" instead
+  of a size in millimetres alone. `diagnose_metro_dag()$min_size` stays in
+  millimetres whatever the units, to be passed to `save_metro_dag()` with its
+  default `units = "mm"`, and `print()` states it in the units of the call,
+  rounded up to a tenth, with the millimetres alongside. A size error for a
+  figure less than 25 mm wide adds that `width` is in millimetres, for
+  `width = 7` written out of the `ggsave()` habit of inches.
+- `save_metro_dag()` refuses a read-only file before drawing, as `ggsave()`
+  does. It used to replace it with an ordinary writable file and, on Windows,
+  leave a read-only `.metrodag-backup-*` copy beside it. Errors when a file
+  cannot be replaced name it and ask whether it is open in another program.
+- Unknown arguments get a suggestion when one fits: a synonym (`latent` for
+  `unobserved`, `exposures` for `exposure`, `linewidth` for `line_width`), the
+  spelling "colour" (`node_group_colors`, and `color` in `highlight_paths()`
+  and `metro_style()`, which now report unknown arguments themselves instead
+  of R's "unused argument"), a `metro_style()` setting given to the plot, or a
+  close name (`nodesize` for `node_size`). Errors about one view of
+  `compare_metro_dags()` start with the view's name, and number checks say
+  what they accept, for example "`ncol` must be a positive integer".
+- `metrodag_examples("random", seed = )` gives the same graph whatever
+  random-number generator the session uses; after
+  `RNGkind("L'Ecuyer-CMRG")` it drew a different graph. Graphs drawn under
+  R's default generator are unchanged, and the caller's random-number state
+  is restored as before.
+
+## Performance
+
+- `layout_metrics()` is much faster on large layouts, with identical results:
+  it compared every pair of straight runs one data-frame row at a time. The
+  layout of `metrodag_examples("random", n = 50, probability = 0.12)` is
+  measured in 1.1 s instead of 89 s. Integer route coordinates tens of
+  thousands of units apart no longer make it stop with "missing value where
+  TRUE/FALSE needed".
 
 ## Documentation
 

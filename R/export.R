@@ -438,20 +438,57 @@ plot.metrodag_plot <- function(x, ...) print(x, ...)
 # rename replaces atomically; platforms that cannot replace an existing file
 # retain a recoverable backup until the new file has been installed.
 .metro_replace_file <- function(temporary, filename) {
-  rename <- function(from, to) suppressWarnings(file.rename(from, to))
-  if (rename(temporary, filename)) return(invisible(filename))
+  # Checked again: the file may have been made read-only while rendering.
+  .metro_check_writable(filename)
+  if (.metro_rename_file(temporary, filename)) return(invisible(filename))
   if (!file.exists(filename) || dir.exists(filename))
-    stop("Could not move the completed figure to `filename`.", call. = FALSE)
+    stop(sprintf("Could not move the completed figure to %s.", filename), call. = FALSE)
   backup <- tempfile(pattern = ".metrodag-backup-", tmpdir = dirname(filename))
-  if (!rename(filename, backup))
-    stop("Could not replace `filename`; the existing file is unchanged.", call. = FALSE)
-  if (rename(temporary, filename)) {
-    unlink(backup)
+  if (!.metro_rename_file(filename, backup)) stop(sprintf(
+    "Could not replace %s (is it open in another program?); the existing file is unchanged.",
+    filename), call. = FALSE)
+  if (.metro_rename_file(temporary, filename)) {
+    if (!.metro_remove_file(backup)) warning(sprintf(
+      "Saved %s, but could not delete the previous version, kept as %s.", filename, backup), call. = FALSE)
     return(invisible(filename))
   }
-  if (!rename(backup, filename)) stop(sprintf(
-    "Could not replace `filename` or restore it. The original file is preserved at %s.", backup), call. = FALSE)
-  stop("Could not replace `filename`; the existing file has been restored.", call. = FALSE)
+  if (!.metro_rename_file(backup, filename)) stop(sprintf(paste(
+    "Could not replace %s (is it open in another program?) or restore it.",
+    "The original file is preserved at %s."), filename, backup), call. = FALSE)
+  stop(sprintf("Could not replace %s (is it open in another program?); the existing file has been restored.",
+    filename), call. = FALSE)
+}
+
+# The file operations of .metro_replace_file(), kept apart so that tests can
+# make each one fail. Removal clears a read-only attribute (Windows) first.
+.metro_rename_file <- function(from, to) suppressWarnings(file.rename(from, to))
+.metro_remove_file <- function(path) {
+  unlink(path, force = TRUE)
+  !file.exists(path)
+}
+
+# ggsave() cannot open a read-only file. Renaming over one would succeed
+# (on Windows by way of a backup), leaving a writable file where a read-only
+# one was, so an existing file must be writable.
+.metro_check_writable <- function(filename) {
+  if (file.exists(filename) && !.metro_writable(filename)) stop(sprintf(
+    "Cannot replace %s: the file is read-only. Make it writable or choose another `filename`.",
+    filename), call. = FALSE)
+  invisible(TRUE)
+}
+
+# Whether the existing file `filename` can be written. file.access() only
+# advises: on Windows it sees nothing but the read-only attribute, on network
+# shares it can be wrong, and for root it always succeeds. So a file that it
+# reports as not writable (`advised` FALSE) is opened to append, which
+# neither truncates nor writes it, and is writable if that succeeds.
+.metro_writable <- function(filename, advised = file.access(filename, 2L) == 0L) {
+  if (advised) return(TRUE)
+  suppressWarnings(tryCatch({
+    con <- file(filename, open = "ab")
+    close(con)
+    TRUE
+  }, error = function(e) FALSE))
 }
 
 # A blank preflight page measures annotations with exactly the chosen device,

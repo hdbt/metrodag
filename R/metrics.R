@@ -328,15 +328,70 @@ count_crossings <- function(x) {
   as.integer(sum(s[-1L] != s[-length(s)]))
 }
 
-.segment_overlap <- function(a, b) {
-  if (a$edge_id == b$edge_id) return(FALSE)
-  da <- c(a$xend - a$x, a$yend - a$y); db <- c(b$xend - b$x, b$yend - b$y)
-  cross <- da[1L] * db[2L] - da[2L] * db[1L]
-  collinear <- cross == 0 && (b$x - a$x) * da[2L] == (b$y - a$y) * da[1L]
-  if (!collinear) return(FALSE)
-  ax <- sort(c(a$x, a$xend)); bx <- sort(c(b$x, b$xend))
-  ay <- sort(c(a$y, a$yend)); by <- sort(c(b$y, b$yend))
-  min(ax[2L], bx[2L]) > max(ax[1L], bx[1L]) || min(ay[2L], by[2L]) > max(ay[1L], by[1L])
+# Pairs of rows whose intervals [lo, hi] overlap with positive length, each
+# once with the smaller row first. Sorted by lower end, a row of positive
+# extent overlaps exactly the later rows that start before it ends.
+.positive_overlap_pairs <- function(lo, hi) {
+  rows <- which(hi > lo)
+  rows <- rows[order(lo[rows], method = "radix")]
+  last <- findInterval(hi[rows], lo[rows], left.open = TRUE)
+  k <- which(last > seq_along(rows))
+  count <- last[k] - k
+  a <- rows[rep.int(k, count)]
+  b <- rows[sequence(count, from = k + 1L)]
+  list(i = pmin(a, b), j = pmax(a, b))
+}
+
+# Pairs of merged runs of different edges that are collinear and overlap
+# with positive length along x or y, as rows i < j in the order of a loop
+# over each run and the runs after it. Candidates are exactly the pairs that
+# overlap along x or along y. Requiring both ranges to meet would not be
+# exact: collinearity is tested in rounded arithmetic, so it can hold for
+# runs that meet end to start a rounding error apart, with overlapping x and
+# disjoint y ranges.
+.shared_track_pairs <- function(e) {
+  x <- as.double(.subset2(e, "x")); y <- as.double(.subset2(e, "y"))
+  xend <- as.double(.subset2(e, "xend")); yend <- as.double(.subset2(e, "yend"))
+  dx <- xend - x; dy <- yend - y
+  xlo <- pmin(x, xend); xhi <- pmax(x, xend); ylo <- pmin(y, yend); yhi <- pmax(y, yend)
+  along_x <- .positive_overlap_pairs(xlo, xhi)
+  along_y <- .positive_overlap_pairs(ylo, yhi)
+  # A pair that overlaps along both axes is a candidate once.
+  only_y <- !(pmin(xhi[along_y$i], xhi[along_y$j]) > pmax(xlo[along_y$i], xlo[along_y$j]))
+  i <- c(along_x$i, along_y$i[only_y]); j <- c(along_x$j, along_y$j[only_y])
+  id <- .subset2(e, "edge_id")
+  keep <- which(id[i] != id[j] & dx[i] * dy[j] - dy[i] * dx[j] == 0 &
+    (x[j] - x[i]) * dy[i] == (y[j] - y[i]) * dx[i])
+  i <- i[keep]; j <- j[keep]
+  o <- order(i, j, method = "radix")
+  list(i = i[o], j = j[o])
+}
+
+# The number of shared-track pairs and the track length they share: each
+# pair adds its overlap along the main axis of its first run, scaled to that
+# run's length. As in a loop over the pairs, each run's overlaps are added
+# with sum() and the runs one at a time, so the total does not depend on how
+# the pairs are found.
+.shared_tracks <- function(e, lengths) {
+  pairs <- .shared_track_pairs(e)
+  i <- pairs$i; j <- pairs$j
+  if (!length(i)) return(list(count = 0L, length = 0))
+  x <- as.double(.subset2(e, "x")); y <- as.double(.subset2(e, "y"))
+  xend <- as.double(.subset2(e, "xend")); yend <- as.double(.subset2(e, "yend"))
+  n <- length(x)
+  # Bounds along each run's main axis: an offset of n selects the y bounds.
+  offset <- n * (abs(xend - x) < abs(yend - y))
+  lo <- c(pmin(x, xend), pmin(y, yend)); hi <- c(pmax(x, xend), pmax(y, yend))
+  a <- i + offset[i]; b <- j + offset[i]
+  overlap <- pmin(hi[a], hi[b]) - pmax(lo[a], lo[b])
+  rows <- i[!duplicated(i)]; r <- rows + offset[rows]
+  share <- vapply(split(overlap, i), sum, numeric(1), USE.NAMES = FALSE) *
+    lengths[rows] / (hi[r] - lo[r])
+  # One sum() over the runs could accumulate in extended precision and round
+  # the total differently.
+  total <- 0
+  for (value in share) total <- total + value
+  list(count = length(i), length = total)
 }
 
 #' Quantitative metrics for a MetroDAG drawing
@@ -396,21 +451,7 @@ layout_metrics <- function(layout) {
   n <- layout$nodes
   lengths <- if (nrow(e)) sqrt((e$xend - e$x)^2 + (e$yend - e$y)^2) else numeric()
   edge_lengths <- if (nrow(e)) tapply(lengths, match(e$edge_id, unique(e$edge_id)), sum) else numeric()
-  overlaps <- 0L
-  shared_length <- 0
-  if (nrow(e) > 1L) for (i in seq_len(nrow(e) - 1L)) {
-    ids <- seq.int(i + 1L, nrow(e))
-    ids <- ids[vapply(ids, function(j) .segment_overlap(e[i, ], e[j, ]), logical(1))]
-    overlaps <- overlaps + length(ids)
-    if (length(ids)) {
-      axis <- if (abs(e$xend[i] - e$x[i]) >= abs(e$yend[i] - e$y[i])) "x" else "y"
-      end <- paste0(axis, "end")
-      a <- sort(c(e[[axis]][i], e[[end]][i]))
-      overlap <- pmin(a[2L], pmax(e[[axis]][ids], e[[end]][ids])) -
-        pmax(a[1L], pmin(e[[axis]][ids], e[[end]][ids]))
-      shared_length <- shared_length + sum(overlap) * lengths[i] / diff(a)
-    }
-  }
+  shared <- .shared_tracks(e, lengths)
   collisions <- sum(vapply(seq_len(nrow(n)), function(i) {
     z <- e[e$from != n$node[i] & e$to != n$node[i], , drop = FALSE]
     d <- .point_segment_distance(n$x[i], n$y[i], z$x, z$y, z$xend, z$yend)
@@ -426,6 +467,6 @@ layout_metrics <- function(layout) {
     node_spacing_variance = if (length(distances) > 1L) stats::var(distances) else 0,
     directional_consistency = if (nrow(e)) mean(switch(layout$direction,
       down = e$yend <= e$y, up = e$yend >= e$y, right = e$xend >= e$x, left = e$xend <= e$x)) else 1,
-    overlap_segments = overlaps, shared_track_length = shared_length,
+    overlap_segments = shared$count, shared_track_length = shared$length,
     node_edge_collisions = collisions)
 }

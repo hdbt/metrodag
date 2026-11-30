@@ -219,3 +219,110 @@ test_that("a capped comparison gives one size, at the export width", {
   expect_gt(report$min_size[["height"]], 220)
   expect_lte(report$min_size[["height"]], advised)
 })
+
+test_that("sizes are written in the caller's units, with millimetres alongside", {
+  expect_identical(.metro_size_text(c(width = 60)), "60 mm width")
+  expect_identical(.metro_size_text(c(width = 60), "in", c(width = "wide", height = "tall")),
+    "2.4 in (60 mm) wide")
+  expect_identical(.metro_size_text(c(height = 65), "cm"), "6.5 cm (65 mm) height")
+  expect_identical(.metro_size_text(c(width = 60, height = 90)), "60 x 90 mm (width x height)")
+  expect_identical(.metro_size_text(c(width = 60, height = 90), "in"),
+    "2.4 x 3.6 in (width x height; 60 x 90 mm)")
+  # The millimetres are the estimate rounded up, not the rounded inches
+  # converted back: 4.7 in is 119.38 mm, which rounds to 119 mm, less than a
+  # need of 119.3 mm.
+  expect_identical(.metro_size_text(c(width = 119.3), "in"), "4.7 in (120 mm) width")
+  expect_identical(.metro_size_text(c(width = 119.3, height = 80.2), "cm"),
+    "12 x 8.1 cm (width x height; 120 x 81 mm)")
+  expect_identical(.metro_size_text(c(width = 119.3)), "120 mm width")
+  # Lengths are rounded up to a tenth of a centimetre or inch, so that a size
+  # stated in those units is never smaller than the estimate; lengths that
+  # are whole tenths stay as they are.
+  expect_equal(.metro_in_units(c(width = 60, height = 635), "in"), c(width = 2.4, height = 25))
+  expect_equal(.metro_in_units(c(width = 2.4 * 25.4), "in"), c(width = 2.4))
+  expect_equal(.metro_in_units(c(width = 65), "cm"), c(width = 6.5))
+  expect_equal(.metro_in_units(c(width = 65), "mm"), c(width = 65))
+  # Only a millimetre width below 25 is read as a slip from ggsave()'s inches.
+  expect_identical(.metro_units_hint(25, "mm"), "")
+  expect_identical(.metro_units_hint(7, "in"), "")
+  expect_match(.metro_units_hint(7, "mm"), "`width = 7` asks for a figure 7 mm wide", fixed = TRUE)
+})
+
+test_that("size advice uses the export's units, and min_size stays in millimetres", {
+  skip_on_cran()
+  p <- metro_dag(layout_metro_dag(metrodag_examples("causal")), exposure = "X", outcome = "Y")
+  file <- tempfile(fileext = ".pdf")
+  on.exit(unlink(file), add = TRUE)
+  error <- .test_size_error(save_metro_dag(file, p, width = 1.2, units = "in"))
+  expect_match(error, "Export at least about [0-9.]+ in \\([0-9]+ mm\\) wide")
+  expect_match(error, "Altogether the figure needs about [0-9.]+ in \\([0-9]+ mm\\) width")
+  expect_false(grepl("millimetres", error, fixed = TRUE))
+  report <- diagnose_metro_dag(p, width = 1.2, units = "in")
+  # min_size is in millimetres whatever the units, as it was in 0.3.0, and
+  # carries nothing but its names.
+  expect_named(report$min_size, "width")
+  expect_identical(names(attributes(report$min_size)), "names")
+  expect_identical(report$min_size, diagnose_metro_dag(p, width = 1.2 * 25.4)$min_size)
+  expect_identical(report$min_size, diagnose_metro_dag(p, width = 3.048, units = "cm")$min_size)
+  width <- report$min_size[["width"]]
+  expect_gt(width, 1.2 * 25.4)
+  expect_lt(width, 130)
+  # It fits when passed back with the default units, millimetres.
+  expect_true(diagnose_metro_dag(p, width = width)$ok)
+  expect_no_error(suppressWarnings(save_metro_dag(file, p, width = report$min_size[["width"]])))
+  unlink(file)
+  # print() states it in the units of the call, rounded up to a tenth, with
+  # the millimetres alongside.
+  expect_output(print(report), sprintf("Needs about %s in (%d mm) width at these node and line sizes.",
+    format(ceiling(width / 25.4 * 10 - 1e-6) / 10), as.integer(width)), fixed = TRUE)
+  # Millimetres read as before.
+  report <- diagnose_metro_dag(p, width = 30)
+  expect_identical(names(attributes(report$min_size)), "names")
+  expect_output(print(report), sprintf("Needs about %d mm width at", report$min_size[["width"]]), fixed = TRUE)
+  error <- .test_size_error(save_metro_dag(file, p, width = 30))
+  expect_match(error, "Export at least about [0-9]+ mm wide or reduce")
+  expect_match(error, "Altogether the figure needs about [0-9]+ mm width at these sizes.")
+  expect_false(file.exists(file))
+})
+
+test_that("a figure under 25 mm wide says that its width is in millimetres", {
+  chain <- layout_metro_dag(metrodag_examples("chain"))
+  file <- tempfile(fileext = ".pdf")
+  on.exit(unlink(file), add = TRUE)
+  hint <- paste("`width` is in millimetres: `width = 7` asks for a figure 7 mm wide.",
+    "Pass `units = \"in\"` or `units = \"cm\"` for inches or centimetres.")
+  p <- metro_dag(chain, labels = FALSE, legend = FALSE)
+  expect_match(.test_size_error(save_metro_dag(file, p, width = 7, height = 5)), hint, fixed = TRUE)
+  # So does a comparison too narrow to draw at all.
+  cmp <- compare_metro_dags(chain, list(list(), list()), labels = FALSE)
+  error <- .test_size_error(save_metro_dag(file, cmp, width = 7))
+  expect_match(error, "too narrow", fixed = TRUE)
+  expect_match(error, hint, fixed = TRUE)
+  # Centimetres and inches are taken as given.
+  expect_false(grepl("millimetres", .test_size_error(save_metro_dag(file, p, width = 0.7, units = "cm")),
+    fixed = TRUE))
+  expect_false(file.exists(file))
+})
+
+test_that("the millimetre hint is given only for problems a larger figure clears", {
+  p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE)
+  hint <- .metro_units_hint(7, "mm")
+  # Draw `p` reporting one problem of `type`, as an export 7 mm wide would.
+  collected <- function(type, on_error = "stop") {
+    plot <- .metro_with_config(p, list(on_error = on_error))
+    draw <- function(plot) {
+      layer <- Find(function(l) inherits(l$geom, "GeomMetroDag"), plot$layers)
+      .metro_render_report(layer$geom_params$config, type, "error", "A drawing problem.")
+    }
+    tryCatch(.metro_draw_collected(plot, draw, hint = hint), error = conditionMessage,
+      warning = conditionMessage)
+  }
+  for (type in .metro_size_issue_types) {
+    expect_identical(collected(type), paste0("A drawing problem.", hint), info = type)
+  }
+  expect_identical(collected("edge_zero_length"), "A drawing problem.")
+  expect_identical(collected("render_error"), "A drawing problem.")
+  expect_match(collected("edge_short", "warn"), hint, fixed = TRUE)
+  expect_false(grepl("millimetres", collected("edge_zero_length", "warn"), fixed = TRUE))
+  expect_true(all(.metro_size_issue_types %in% .metro_issue_types))
+})

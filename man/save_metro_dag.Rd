@@ -35,7 +35,8 @@ When automatic height was limited to 220 mm and the figure does not fit,
 but a taller one would, the error says so and gives the height it needs;
 pass that height, or for a comparison use more columns.}
 
-\item{units}{\code{"mm"}, \code{"cm"}, or \code{"in"}.}
+\item{units}{\code{"mm"}, \code{"cm"}, or \code{"in"}. Sizes suggested in errors are
+given in these units, with millimetres alongside.}
 
 \item{dpi}{Raster resolution, default 600.}
 
@@ -81,7 +82,8 @@ also rejected, with an \code{edge_endpoint} issue in \code{\link[=diagnose_metro
 A route consisting entirely of zero-length steps reports \code{edge_zero_length};
 recompute its geometry rather than increasing the output size.
 Existing output files are replaced
-only after the new figure has rendered successfully.
+only after the new figure has rendered successfully; a read-only file
+stops the export before rendering, as it stops \code{ggplot2::ggsave()}.
 Internally converting a layout for export preserves ggplot2's last plot,
 including when export fails.
 Always inspect dense diagrams at their

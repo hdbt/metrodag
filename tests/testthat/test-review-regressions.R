@@ -226,7 +226,8 @@ test_that("compare_metro_dags names unnamed and abbreviated arguments correctly"
   views <- list(A = list(exposure = "X", outcome = "Y"))
   expect_error(compare_metro_dags(g, views, 2, "right", TRUE, NULL, NULL, "red", label_size = 2),
     "given by name")
-  expect_error(compare_metro_dags(g, views, nc = 2), "Unknown argument to compare_metro_dags\\(\\): `nc`\\.$")
+  expect_error(compare_metro_dags(g, views, nc = 2),
+    "Unknown argument to compare_metro_dags\\(\\): `nc`\\. Did you mean `ncol`\\?$")
   # Paths whose `to` node is also a `from` node still show biasing paths.
   skip_if_not_installed("dagitty")
   p <- metro_dag(data.frame(from = c("K", "K", "X1", "X2"), to = c("X1", "X2", "Y", "Y")))

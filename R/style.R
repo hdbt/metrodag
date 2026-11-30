@@ -53,7 +53,15 @@
 #'   `"ring"` draws a hollow ring with a filled centre, so exposure and outcome
 #'   differ by shape as well as colour. The monochrome preset uses `"ring"`.
 #' @param arrow_length Arrowhead length in millimetres. `NULL` adapts the length
-#'   to each destination's in-degree, between 1.3 and 2 mm.
+#'   to each destination's in-degree, between 1.3 and 2 mm. Heads are outlined
+#'   at most at the figure's `line_width`. An arrow drawn wider, by
+#'   `edge_style` or [highlight_paths()], has its shaft end at its head's
+#'   base, flat where the head cannot cover the shaft's round end. Where there
+#'   is room, its head is drawn longer, up to three times as long as the arrow
+#'   is wide and at most about two and a half times as wide at its base
+#'   (longer at a narrow `arrow_angle`), as far as the length it adds meets no
+#'   station or label and no other arrow's route or head, whatever order the
+#'   arrows are drawn in; routes and every check still use this length.
 #' @param arrow_angle Half-angle of the arrowhead in degrees.
 #' @param casing_width Extra width, in millimetres, of the background-coloured
 #'   casing painted under each route so crossings stay legible. `0` disables it.
@@ -69,6 +77,9 @@
 #' @param legend_position `"bottom"`, `"top"`, `"left"`, or `"right"`.
 #' @param legend_columns Maximum number of legend keys per row.
 #' @param palette Colours for path-cover lines in the metro preset.
+#' @param ... Not used. An argument that `metro_style()` does not take is an
+#'   error that suggests the setting it most likely stands for, such as
+#'   `exposure_colour` for `exposure_color`.
 #' @return A `metrodag_style` list with one element for `preset` and one for
 #'   each setting above, holding the preset's value where an argument is
 #'   `NULL`. Pass it as `style` to [metro_dag()] or [plot_metro_dag()];
@@ -88,7 +99,8 @@ metro_style <- function(preset = "publication", edge_colour = NULL,
   arrow_angle = NULL, casing_width = NULL, outline_width = NULL,
   selected_fill = NULL, outcome_marker = NULL,
   station_scaling = NULL, legend_labels = NULL, legend_position = NULL,
-  legend_columns = NULL, palette = NULL) {
+  legend_columns = NULL, palette = NULL, ...) {
+  .metro_check_dots(list(...), "metro_style()", names(formals(sys.function())))
   preset <- .assert_scalar_choice(preset, c("publication", "metro", "monochrome"), "preset")
   style <- .metro_style_presets(preset)
   colour <- function(value, name, allow_null = FALSE) {
