@@ -123,6 +123,35 @@ test_that("the base pdf() device reports text outside Latin-1", {
   expect_no_warning(print(plot_metro_dag(.glyph_chain(), labels = c(A = "\u00c9tude"), legend = FALSE)))
 })
 
+test_that("a knitr chunk is checked for the devices that it names", {
+  skip_if_not_installed("knitr")
+  skip_if_not(capabilities("tiff") && capabilities("jpeg"), "R cannot write TIFF and JPEG files")
+  directory <- tempfile()
+  dir.create(directory)
+  options <- knitr::opts_chunk$get()
+  previous <- ggplot2::last_plot()
+  on.exit({
+    knitr::opts_chunk$set(options)
+    ggplot2::set_last_plot(previous)
+    unlink(directory, recursive = TRUE)
+  }, add = TRUE)
+  knitr::opts_chunk$set(fig.path = paste0(directory, "/plot-"))
+  p <- plot_metro_dag(.glyph_chain(), labels = c(A = "A\u2080"), legend = FALSE)
+  file <- file.path(directory, "saved.pdf")
+  env <- environment()
+  knit <- function(...) paste(knitr::knit(text = c(...), envir = env, quiet = TRUE), collapse = "\n")
+  # knitr draws these chunks on pdf(NULL), and their figures with tiff() and
+  # jpeg(), bitmap devices, which are not checked.
+  expect_false(grepl("(U+2080)", knit("```{r, dev = 'tiff'}", "p", "```"), fixed = TRUE))
+  expect_false(grepl("(U+2080)", knit("```{r, dev = 'jpeg'}", "p", "```"), fixed = TRUE))
+  # The base pdf() device is checked, whether it is the chunk's device or one
+  # that the chunk opens with a file.
+  expect_match(knit("```{r, dev = 'pdf'}", "p", "```"), "(U+2080)", fixed = TRUE)
+  expect_match(knit("```{r, dev = c('png', 'pdf')}", "p", "```"), "(U+2080)", fixed = TRUE)
+  expect_match(knit("```{r, dev = 'tiff'}", "grDevices::pdf(file)", "print(p)", "invisible(grDevices::dev.off())",
+    "```"), "(U+2080)", fixed = TRUE)
+})
+
 test_that("the devices without font fallback are the base ones and Cairo ones without Pango", {
   expect_true(.metro_device_without_fallback("pdf"))
   expect_true(.metro_device_without_fallback("postscript"))

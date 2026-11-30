@@ -24,11 +24,29 @@
 # characters it lacks and no shaping of right-to-left text: the base pdf()
 # and postscript() devices, and the Cairo devices cairo_pdf(), cairo_ps() and
 # svg() of an R whose Cairo does not use Pango. Cairo bitmaps share their
-# names with other bitmap devices, so they are not detected. Tests replace
-# this function to check the warning about such text on any platform.
-.metro_device_without_fallback <- function(device = names(grDevices::dev.cur())) {
-  device %in% c("pdf", "postscript") ||
-    (device %in% c("cairo_pdf", "cairo_ps", "svg") && !.metro_cairo_pango())
+# names with other bitmap devices, so they are not detected. `device` may
+# name several devices, as for a knitr chunk; then any one of them counts.
+# Tests replace this function to check the warning about such text on any
+# platform.
+.metro_device_without_fallback <- function(device = .metro_current_device()) {
+  any(device %in% c("pdf", "postscript")) ||
+    (any(device %in% c("cairo_pdf", "cairo_ps", "svg")) && !.metro_cairo_pango())
+}
+
+# The name of the current device. knitr draws a chunk on the devices that
+# its option `dev` names, except that it draws a chunk for other devices,
+# such as tiff() and jpeg(), on pdf(NULL) and then draws the recorded figure
+# again on those devices. While knitr draws on such a PDF device, which has
+# no file, the chunk's devices are returned instead. A PDF device with a
+# file, such as one opened by ggsave() in a chunk, is returned as itself.
+.metro_current_device <- function() {
+  current <- grDevices::dev.cur()
+  name <- names(current)
+  if (!identical(name, "pdf") || !isTRUE(getOption("knitr.in.progress")) ||
+      !is.null(attr(get(".Devices", envir = baseenv())[[current]], "filepath")) ||
+      !requireNamespace("knitr", quietly = TRUE)) return(name)
+  devices <- knitr::opts_current$get("dev")
+  if (is.character(devices) && length(devices)) devices else name
 }
 
 # The characters that Windows code page 1252 adds to Latin-1: typographic
