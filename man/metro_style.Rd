@@ -97,7 +97,7 @@ closer together; only then do keys move to another row.}
 default leaves out the blue and vermilion of the exposure and outcome
 and their near neighbours.}
 
-\item{legend_title}{Title of the role legend; \code{NULL} draws none.
+\item{legend_title}{Title of the role legend; \code{NULL} or \code{""} draws none.
 \code{ggplot2::labs(shape = )} added to a plot replaces it. The title is
 drawn above the keys; above or below the drawing, it is wrapped to the
 drawing's width.}

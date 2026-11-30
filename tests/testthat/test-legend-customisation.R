@@ -118,6 +118,47 @@ test_that("an untitled legend keeps its size", {
   expect_equal(size(p), size(left))
 })
 
+test_that("an empty legend title draws none", {
+  layout <- .legend_causal()
+  # The legend of `q` drawn `width` mm wide: the width and height of its box
+  # and the height of the figure, and the text of its titles.
+  drawn <- function(q, width) {
+    grDevices::pdf(NULL, width = width / 25.4, height = 4)
+    on.exit(grDevices::dev.off(), add = TRUE)
+    prepared <- metrodag:::.metro_prepare_plot(q, width)
+    box <- metrodag:::.metro_legend_grob(prepared$table)
+    texts <- function(g) c(if (!is.null(g$label)) as.character(g$label),
+      unlist(lapply(g$children, texts)), unlist(lapply(g$grobs, texts)))
+    guides <- Filter(function(g) inherits(g, "gtable"), box$grobs)
+    list(size = c(grid::convertWidth(grid::grobWidth(box), "mm", valueOnly = TRUE),
+      grid::convertHeight(grid::grobHeight(box), "mm", valueOnly = TRUE),
+      metrodag:::.metro_plot_height(prepared$plot, width, prepared$table)),
+      title = unname(unlist(lapply(guides, function(g) lapply(g$grobs[grepl("title", g$layout$name)], texts)))))
+  }
+  for (position in c("bottom", "top", "left", "right")) {
+    six <- function(...) metro_dag(layout, exposure = "X", outcome = "Y", adjusted = "C", unobserved = "U",
+      selected = "S", style = metro_style(legend_position = position, ...))
+    width <- if (position %in% c("left", "right")) 180 else 85
+    untitled <- six()
+    expected <- drawn(untitled, width)$size
+    scaled <- suppressMessages(untitled + ggplot2::scale_shape_discrete(name = ""))
+    # Before, an empty title took a blank line above the keys: beside the
+    # drawing, and from ggplot2 3.5.0 above or below it too, where the figure
+    # was 4.5 mm taller.
+    for (p in list(untitled + ggplot2::labs(shape = ""), six(legend_title = ""), scaled)) {
+      legend <- drawn(p, width)
+      expect_equal(legend$size, expected)
+      expect_length(legend$title, 0L)
+    }
+    # The scale added to the plot keeps its name.
+    expect_identical(scaled$scales$get_scales("shape")$name, "")
+  }
+  # The title of a shape guide added to the plot is left as it is.
+  guided <- metro_dag(layout, exposure = "X", outcome = "Y", style = metro_style(legend_position = "right")) +
+    ggplot2::guides(shape = ggplot2::guide_legend(title = ""))
+  expect_identical(drawn(guided, 180)$title, "")
+})
+
 test_that("a shape scale or guide added to the plot keeps each key's symbol with its role", {
   p <- metro_dag(.legend_causal(), exposure = "X", outcome = "Y", adjusted = "C", unobserved = "U")
   fills <- c("#0072B2", "#D55E00", "#DDE2E6", "white", "white")

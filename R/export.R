@@ -648,6 +648,21 @@
   if (inherits(name, "waiver")) plot$labels$shape else name
 }
 
+# `plot` without the title of its role legend where that title is empty
+# (.metro_legend_title()). ggplot2 draws an empty title as a blank line
+# above the keys: beside the drawing, and from ggplot2 3.5.0, where the
+# theme puts the title above the keys (.metro_role_legend()), above or below
+# it too. A title given to a shape guide added to the plot is left as it is.
+.metro_drop_empty_legend_title <- function(plot) {
+  if (!identical(.metro_legend_title(plot), "")) return(plot)
+  if (inherits(plot$scales$get_scales("shape")$name, "waiver")) return(plot + ggplot2::labs(shape = NULL))
+  # Scale objects are mutable ggproto objects: never rename the caller's copy.
+  plot$scales <- plot$scales$clone()
+  scale <- plot$scales$get_scales("shape")
+  scale$name <- NULL
+  plot
+}
+
 # `plot` with the title of its role legend wrapped to `width` mm where it is
 # set (.metro_legend_title()), unless it fits. Only a word wider than `most`
 # mm is broken.
@@ -690,6 +705,7 @@
 # the shared legend of a comparison is drawn. `titles` holds the plot's
 # title, subtitle and caption as given (.metro_wrap_titles()), and `height`
 # the height of the page, if it is known (.metro_prepare_plot()).
+# An empty legend title is first dropped (.metro_drop_empty_legend_title()).
 # A legend above or below the panel fits when it is no wider than
 # `available`; there, its title goes above the keys and is wrapped to that
 # width, and every label is first wrapped to fit a single column. A legend
@@ -719,6 +735,7 @@
   labels <- attr(plot, "metrodag_legend_labels")
   if (is.null(attr(plot, "metrodag_legend_values")) || is.null(labels))
     return(list(plot = plot, table = NULL))
+  plot <- .metro_drop_empty_legend_title(plot)
   keys <- names(labels)
   n <- length(keys)
   element <- ggplot2::calc_element("legend.text", theme)
