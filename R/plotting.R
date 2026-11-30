@@ -166,7 +166,11 @@
 #'   drawing is marked in one corner, for example "Incomplete: 2 arrows not
 #'   drawn", so that it cannot pass for the complete figure.
 #'   [save_metro_dag()] stops unless it is given `on_error = "warn"` too.
-#' @param ... Text options: `fontface`, `lineheight`, and `colour` (or `color`).
+#' @param ... Text options: `fontface` (`"plain"`, `"bold"`, `"italic"` or
+#'   `"bold.italic"`, or a number from 1 to 4), `lineheight` (a positive
+#'   number, default 1.05) and `colour` (or `color`; default the style's
+#'   `text_colour`). They are checked when the plot is made; `NULL` keeps the
+#'   default.
 #' @return A ggplot object, with geometry in `metrodag_layout` and selected
 #'   analysis annotations in `metrodag_analysis`. Standard ggplot titles and
 #'   themes can be added. Annotations wrap to the drawing device width, and
@@ -229,9 +233,13 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
     stop("Text options in `...` must be named: fontface, lineheight and colour. Use `labels` for display text.", call. = FALSE)
   if (length(unknown)) .metro_unknown_arguments(unknown, "plot_metro_dag()",
     c(names(formals(sys.function())), "fontface", "lineheight", "colour"))
+  colour_name <- if (!is.null(text_options$color)) "color" else "colour"
   if (!is.null(text_options$color)) text_options$colour <- text_options$color
   text_options$color <- NULL
+  # A NULL text option keeps its default.
+  text_options <- Filter(Negate(is.null), text_options)
   text_options <- utils::modifyList(list(fontface = "plain", lineheight = 1.05, colour = style$text_colour), text_options)
+  .metro_check_text_options(text_options, colour_name)
   nodes <- layout$nodes
   node_ids <- .assert_layout_nodes(layout)
   .assert_layout_edges(layout)
@@ -329,6 +337,22 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   class(p) <- c("metrodag_plot", class(p))
   ggplot2::set_last_plot(p)
   p
+}
+
+# The text options of plot_metro_dag(), checked when the plot is made rather
+# than when it is drawn. `colour` is the name the caller gave the colour.
+.metro_check_text_options <- function(options, colour = "colour") {
+  faces <- c("plain", "bold", "italic", "bold.italic")
+  face <- options$fontface
+  if (length(face) != 1L || !(is.character(face) && face %in% faces || is.numeric(face) && face %in% 1:4))
+    stop(sprintf("`fontface` must be one of: %s, or a number from 1 to 4.", paste(faces, collapse = ", ")),
+      call. = FALSE)
+  .assert_number(options$lineheight, "lineheight", strict = TRUE)
+  value <- options$colour
+  if (length(value) != 1L || !(is.character(value) || is.numeric(value)) || is.na(value) ||
+      inherits(tryCatch(grDevices::col2rgb(value), error = function(e) e), "error"))
+    stop(sprintf("`%s` must be one valid colour, such as \"black\" or \"#24292E\".", colour), call. = FALSE)
+  invisible(TRUE)
 }
 
 # Layout settings cannot change when an existing layout is drawn. Name them,

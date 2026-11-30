@@ -196,7 +196,11 @@ drawing is marked in one corner, for example "Incomplete: 2 arrows not
 drawn", so that it cannot pass for the complete figure.
 \code{\link[=save_metro_dag]{save_metro_dag()}} stops unless it is given \code{on_error = "warn"} too.}
 
-\item{...}{Text options: \code{fontface}, \code{lineheight}, and \code{colour} (or \code{color}).}
+\item{...}{Text options: \code{fontface} (\code{"plain"}, \code{"bold"}, \code{"italic"} or
+\code{"bold.italic"}, or a number from 1 to 4), \code{lineheight} (a positive
+number, default 1.05) and \code{colour} (or \code{color}; default the style's
+\code{text_colour}). They are checked when the plot is made; \code{NULL} keeps the
+default.}
 }
 \value{
 A ggplot object, with geometry in \code{metrodag_layout} and selected
