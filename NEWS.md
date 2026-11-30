@@ -83,11 +83,12 @@
   `"oblique"`, `"symbol"` or `5`, are now refused, as is a negative
   `lineheight`, which drew labels upside down. `NULL` keeps an option's
   default, where `colour = NULL` drew labels in black.
-- `save_metro_dag()` and `diagnose_metro_dag()` refuse `device`, `res` and
-  `family` among their device arguments and say to use the file extension,
-  `dpi`, or `family` in `metro_dag()` instead. These failed inside the
-  device, except `family` in PDF and EPS files, which set only the font of
-  other plots in a composition.
+- `save_metro_dag()` refuses `device`, `res` and `family` among its device
+  arguments, and `diagnose_metro_dag()` refuses `res` and `family`; its own
+  `device` argument still chooses the format. The errors say to use the
+  file extension, `dpi`, or `family` in `metro_dag()` instead. These
+  arguments failed inside the device, except `family` in PDF and EPS files,
+  which set only the font of other plots in a composition.
 
 ## Documentation
 
