@@ -75,7 +75,10 @@
 #'   `observed_unadjusted` (used when an adjustment set was specified) and
 #'   `unobserved`.
 #' @param legend_position `"bottom"`, `"top"`, `"left"`, or `"right"`.
-#' @param legend_columns Maximum number of legend keys per row.
+#' @param legend_columns Maximum number of legend keys per row. When the keys
+#'   of a row are too wide for the figure, the longest labels are first broken
+#'   onto two lines and then, with ggplot2 3.5.0 or later, the keys are drawn
+#'   closer together; only then do keys move to another row.
 #' @param legend_title Title of the role legend; `NULL` draws none.
 #'   `ggplot2::labs(shape = )` added to a plot replaces it.
 #' @param palette Colours for path-cover lines in the metro preset.

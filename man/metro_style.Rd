@@ -88,7 +88,10 @@ tips remain distinct: \code{"capped"} (at most 1.5 times \code{node_size}),
 
 \item{legend_position}{\code{"bottom"}, \code{"top"}, \code{"left"}, or \code{"right"}.}
 
-\item{legend_columns}{Maximum number of legend keys per row.}
+\item{legend_columns}{Maximum number of legend keys per row. When the keys
+of a row are too wide for the figure, the longest labels are first broken
+onto two lines and then, with ggplot2 3.5.0 or later, the keys are drawn
+closer together; only then do keys move to another row.}
 
 \item{palette}{Colours for path-cover lines in the metro preset.}
 
