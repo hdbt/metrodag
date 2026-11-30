@@ -113,9 +113,9 @@ These fixes change some figures that earlier versions drew.
   R's default generator are unchanged, and the caller's random-number state
   is restored as before.
 - `layout_metrics()` measures integer coordinates tens of thousands of units
-  apart as it measures doubles. They overflowed in integer products, so it
-  stopped with "missing value where TRUE/FALSE needed", or, once that was
-  avoided, gave an `NA` area and a collision at every station, with warnings.
+  apart, as a hand-built or rescaled layout can have, as it measures doubles.
+  They overflowed in integer products, and it stopped with "missing value
+  where TRUE/FALSE needed".
 
 ## Performance
 
