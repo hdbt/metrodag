@@ -207,16 +207,21 @@ chains (or the straight arrow with greatest causal span when none exists),
 but can exchange a bend between two side arrows. Try at most 24 placements,
 further limited to
 \verb{floor(60000 / (route steps * edges))}, and accept one best move. Alignment
-groups, disabled ordering and zero sweeps skip this pass. Compare
-the final half-grid routes: crossings, shared-track length, line length,
-either extent and every arrow's transverse reversals cannot increase.
+groups, disabled ordering and zero sweeps skip this pass. Placements are
+compared by their routes after a half-grid refinement of the component:
+the search of the final routing pass described below, with a smaller work
+budget. It runs only where \verb{2 * route steps * arrows <= 12000}; larger
+components are compared by their unit-grid routes. Crossings, shared-track
+length, line length, either extent and every arrow's transverse reversals
+cannot increase.
 Require smaller area; one extra bend needs at least 15\% less area and two
 need at least 25\%, with a lower combined area/length/bend score. Preserve
 four-unit station spacing and 0.8-unit unrelated-station clearance. Automatic
 ranks and within-rank orders may change; no identity, label, role or causal
 edge is changed.
-The same bounds apply before half-grid refinement, which can be skipped
-when a packed drawing exceeds its work budget.
+The same bounds apply to the unit-grid routes, which are drawn when the
+final routing pass is skipped, as when a packed drawing exceeds its work
+budget.
 Automatic ranks then also start from up to two other automatic layerings: the
 minimum-span layering, which moves each node to the end of its legal rank
 interval on the side with more arrows until the total rank span of all

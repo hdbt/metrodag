@@ -326,16 +326,19 @@ they do not validate the assumed graph, positivity or the statistical estimator.
     when no through-chain exists. An isolated side arrow may gain a bend while
     its neighbour straightens. Try at most 24 placements, further limited to
     floor(60,000 / (route steps × arrows)), and accept one best move. Alignment
-    groups, disabled ordering and zero sweeps skip this pass. Evaluate
-    final half-grid routes, requiring smaller area without more crossings,
-    shared length, line length, either extent or any arrow's transverse reversals.
+    groups, disabled ordering and zero sweeps skip this pass. Evaluate each
+    placement on its routes after a step 19 refinement of the component, made
+    only up to 2 × route steps × arrows = 12,000; larger components are
+    evaluated on their unit-grid routes. Require smaller area without more
+    crossings, shared length, line length, either extent or any arrow's
+    transverse reversals.
     One extra bend requires at least 15% less area, two at least 25%, and a lower
     score: area ratio + 0.5 × length ratio + 0.1 × extra bends. Crossings then
     shared length take priority within those guards. Preserve four-unit station
     spacing and 0.8-unit unrelated-station clearance. Automatic ranks and
     within-rank orders reflect the new geometry; labels and roles stay unchanged.
-    Apply the same bounds to unit-grid routes, since the half-grid pass may skip
-    a packed drawing under its work limit.
+    Apply the same bounds to unit-grid routes, since step 19 may skip a packed
+    drawing that exceeds its work limit.
 18. For automatic ranks, start again from other automatic layerings: the
     minimum-span layering, which moves each node to the end of its legal rank
     interval on the side with more arrows until the total rank span stops

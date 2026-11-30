@@ -63,7 +63,11 @@ test_that("layouts record which refinement stages ran or were skipped by budget"
   # A budgeted stage that no component has work for is not applicable, as is
   # every budgeted stage on a graph without arrows.
   lone <- layout_metro_dag(igraph::make_empty_graph(1) |> igraph::set_vertex_attr("name", value = "A"))
-  budgeted <- names(.metro_control_defaults()$budgets)
+  # intermediate_half_grid budgets a search inside intermediate relaxation,
+  # not a stage of its own.
+  budgeted <- intersect(names(.metro_control_defaults()$budgets), .metro_layout_stages)
+  expect_identical(setdiff(names(.metro_control_defaults()$budgets), budgeted),
+    "intermediate_half_grid")
   expect_true(all(lone$parameters$stages[budgeted] == "not applicable"))
   straight <- layout_metro_dag(metrodag_examples("chain"))
   expect_identical(unname(straight$parameters$stages["half_grid"]), "not applicable")

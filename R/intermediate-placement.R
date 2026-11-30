@@ -19,12 +19,20 @@
   protected
 }
 
-# Evaluate the geometry that the final half-grid pass would actually return.
-# Expand it onto a doubled integer grid for the occupancy-based quality helper;
-# neither mixed step sizes nor fractional coordinates enter its grid keys.
+# Judge a placement by its routes after a half-grid refinement of this
+# component. It is the search of the final half-grid pass with the much
+# smaller `intermediate_half_grid` work budget, so larger components are
+# judged on their unit-grid routes, as are all components when the half_grid
+# stage is disabled. The final pass runs later on the whole drawing, with the
+# `half_grid` budget, and can return other routes. Expand the routes onto a
+# doubled integer grid for the occupancy-based quality helper; neither mixed
+# step sizes nor fractional coordinates enter its grid keys.
 .intermediate_geometry_quality <- function(nodes, routes, refine = TRUE) {
   edges <- do.call(rbind, routes)
-  if (refine) edges <- .metro_unrecorded(.refine_route_resolution(nodes, edges))
+  # Neither the stage gate nor the refinement enters the stage record.
+  if (refine && .metro_unrecorded(.metro_stage("half_grid")))
+    edges <- .metro_unrecorded(.refine_route_resolution(nodes, edges,
+      max_work = .metro_budget("intermediate_half_grid")))
   fine <- lapply(unname(split(edges, edges$edge_id)), function(e) {
     out <- .route_from_moves(2 * e$x[1L], 2 * e$y[1L],
       rep(sign(e$xend - e$x), times = as.integer(2 * (e$y - e$yend))))
@@ -167,9 +175,9 @@
         q <- .routed_geometry_quality(trial)
         if (any(q[c("crossings", "shared", "length")] > coarse$quality[c("crossings", "shared", "length")] + 1e-8) ||
             q[["bends"]] > coarse$quality[["bends"]] + 2L) next
-        # Component packing can exceed the public half-grid work budget. The
-        # original unit-grid result must satisfy the same bounds if that final
-        # pass is skipped, including per-arrow reversal and extent guards.
+        # The final half-grid pass can be skipped, as when the packed drawing
+        # exceeds its work budget, so the unit-grid routes must meet the same
+        # bounds, including the per-arrow reversal and extent guards.
         raw <- .intermediate_geometry_quality(candidate, trial, refine = FALSE)
         if (!.intermediate_placement_improves(raw, coarse, coarse)) next
         quality <- .intermediate_geometry_quality(candidate, trial)
