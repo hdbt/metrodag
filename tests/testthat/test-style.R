@@ -123,6 +123,30 @@ test_that("edge_style rejects unknown arrows and malformed specifications", {
   expect_error(metro_dag(layout, edge_style = data.frame(linetype = "dotted")), "from")
   expect_identical(metro_dag(layout, edge_style = list())$layers[[2L]]$geom_params$edges,
     metro_dag(layout)$layers[[2L]]$geom_params$edges)
+  # Each setting takes one value. Vectors stopped with "replacement has 2
+  # rows, data has 1".
+  expect_error(metro_dag(layout, edge_style = list("M->Y" = list(linetype = c("dotted", "dashed")))),
+    "`edge_style` for \"M->Y\" must give one value for `linetype`, not 2.", fixed = TRUE)
+  expect_error(metro_dag(layout, edge_style = list("M->Y" = list(width = numeric()))),
+    "`edge_style` for \"M->Y\" must give one value for `width`, not 0.", fixed = TRUE)
+  # A misspelt column was ignored, leaving its arrows unstyled.
+  expect_error(metro_dag(layout, edge_style = data.frame(from = "U", to = "X", linetyp = "dotted")),
+    paste("An `edge_style` data frame has only the columns from, to, linetype, colour (or color) and",
+      "width, not `linetyp`."), fixed = TRUE)
+  edges <- function(style) metro_dag(layout, edge_style = style)$layers[[2L]]$geom_params$edges
+  # NULL leaves a setting unset, as NA does, wherever it comes in the list.
+  # It stopped with "numbers of columns of arguments do not match".
+  dotted <- list(linetype = "dotted")
+  expect_identical(edges(list("U->X" = list(linetype = NULL), "M->Y" = dotted)),
+    edges(list("U->X" = list(linetype = NA), "M->Y" = dotted)))
+  expect_identical(edges(list("M->Y" = dotted, "U->X" = list(linetype = NULL, width = 0.8))),
+    edges(list("M->Y" = dotted, "U->X" = list(width = 0.8))))
+  # A data frame without rows styles no arrows; it was reported as naming
+  # the arrow `NA -> NA`.
+  empty <- data.frame(from = character(), to = character(), linetype = character())
+  expect_null(.metro_edge_style_table(empty))
+  expect_identical(edges(empty), edges(NULL))
+  expect_identical(.metro_arrow_key(character(), character()), character())
 })
 
 test_that("export width presets and EPS output work", {

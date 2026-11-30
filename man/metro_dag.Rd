@@ -136,10 +136,12 @@ for example \code{list(C = c(0, 2))}. Applied after automatic label placement;
 positive offsets move right/up. Nodes and routes are unchanged. Resulting
 label collisions are still reported at draw time.}
     \item{\code{edge_style}}{Optional per-arrow appearance: a named list keyed
-\code{"from->to"} whose elements are lists with any of \code{linetype}, \code{colour} (or
-\code{color}) and \code{width} (millimetres), for example
+\code{"from->to"} whose elements are lists with one value for any of
+\code{linetype}, \code{colour} (or \code{color}) and \code{width} (millimetres), for example
 \code{list("U->X" = list(linetype = "dotted"), "X->Y" = list(width = 0.8))};
-or a data frame with \code{from} and \code{to} columns plus any of those columns.
+or a data frame with \code{from} and \code{to} columns plus any of those columns,
+and no others. \code{NA}, or \code{NULL} in a list, keeps an arrow's own setting,
+and a data frame without rows styles no arrows.
 Spaces around the arrow in a key are ignored, so \code{"U -> X"} names the
 same arrow, unless the key names an arrow exactly as written, as for node
 names that begin or end with a space. A data frame names nodes exactly.

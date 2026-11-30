@@ -132,10 +132,12 @@
 #' @param legend Show analysis-role and numbered-category legend entries. Adjustment
 #'   views also show the selected set, or an explicit unadjusted subtitle.
 #' @param edge_style Optional per-arrow appearance: a named list keyed
-#'   `"from->to"` whose elements are lists with any of `linetype`, `colour` (or
-#'   `color`) and `width` (millimetres), for example
+#'   `"from->to"` whose elements are lists with one value for any of
+#'   `linetype`, `colour` (or `color`) and `width` (millimetres), for example
 #'   `list("U->X" = list(linetype = "dotted"), "X->Y" = list(width = 0.8))`;
-#'   or a data frame with `from` and `to` columns plus any of those columns.
+#'   or a data frame with `from` and `to` columns plus any of those columns,
+#'   and no others. `NA`, or `NULL` in a list, keeps an arrow's own setting,
+#'   and a data frame without rows styles no arrows.
 #'   Spaces around the arrow in a key are ignored, so `"U -> X"` names the
 #'   same arrow, unless the key names an arrow exactly as written, as for node
 #'   names that begin or end with a space. A data frame names nodes exactly.
