@@ -12,7 +12,8 @@
 # The role legend of `p` drawn `width` mm wide on a PDF device: the number of
 # rows and columns of its keys, its labels in drawing order, its width and the
 # width available to it, the widths left and right of the panel, the figure
-# height, and the stations and routes drawn.
+# height, the plot's title and subtitle as drawn, and the stations and routes
+# drawn.
 .reflow_arrangement <- function(p, width) {
   grDevices::pdf(NULL, width = width / 25.4, height = 4)
   on.exit(grDevices::dev.off(), add = TRUE)
@@ -36,6 +37,7 @@
     panel = width - grid::convertWidth(sum(prepared$table$widths), "mm", valueOnly = TRUE),
     sides = c(sum(widths[seq_len(panel$l - 1L)]), sum(widths[-seq_len(panel$r)])),
     height = metrodag:::.metro_plot_height(prepared$plot, width, prepared$table),
+    titles = c(prepared$plot$labels$title, prepared$plot$labels$subtitle),
     geometry = layer$geom_params[c("nodes", "edges")])
 }
 
@@ -196,6 +198,24 @@ test_that("a legend moved beside the drawing by a theme takes one column unless 
     wide <- .reflow_arrangement(themed, 240)
     expect_identical(c(wide$rows, wide$columns), c(2L, 3L))
     expect_identical(wide$labels, .reflow_keys)
+  }
+})
+
+test_that("titles beside a legend that a theme moved are wrapped to the panel the legend leaves", {
+  estimand <- "Total effect of X on Y"
+  for (side in c("left", "right")) {
+    themed <- .reflow_six(estimand = estimand) + ggplot2::theme(legend.position = side)
+    styled <- .reflow_six(estimand = estimand, style = metro_style(legend_position = side))
+    for (width in c(100, 120)) {
+      drawn <- .reflow_arrangement(themed, width)
+      expected <- .reflow_arrangement(styled, width)
+      # Before, the title and subtitle were wrapped to the narrow drawing that
+      # the legend left as first drawn, with three keys per row: a few letters
+      # per line, in a figure up to three times as tall.
+      expect_identical(drawn$titles, c(estimand, "Adjusted for: C"))
+      expect_identical(drawn$titles, expected$titles)
+      expect_lt(abs(drawn$height - expected$height), 1)
+    }
   }
 })
 

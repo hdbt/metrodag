@@ -259,6 +259,22 @@
   invisible(heights)
 }
 
+# `plot` with its title, subtitle and caption wrapped to `width` mm, from
+# `titles`, their text as the caller gave it (NULL where there is none). A
+# title that the theme leaves blank is left as it is.
+.metro_wrap_titles <- function(plot, theme, width, titles) {
+  for (key in names(titles)) {
+    element <- ggplot2::calc_element(paste0("plot.", key), theme)
+    if (inherits(element, "element_blank")) next
+    gp <- grid::gpar(fontsize = element$size, fontfamily = element$family,
+      fontface = element$face, lineheight = element$lineheight)
+    value <- .metro_wrap_text(titles[[key]], width, gp)
+    if (!identical(value, plot$labels[[key]]))
+      plot <- plot + do.call(ggplot2::labs, stats::setNames(list(value), key))
+  }
+  plot
+}
+
 # The plot with its annotations wrapped for `width` mm, as
 # .metro_wrap_annotations() returns it, and its gtable. Fitting the legend
 # builds that gtable already, which is then kept rather than built again.
@@ -272,14 +288,12 @@
   table <- ggplot2::ggplotGrob(plot)
   fixed <- grid::convertWidth(sum(table$widths), "mm", valueOnly = TRUE)
   available <- max(1, width - fixed - 1)
-  for (key in c("title", "subtitle", "caption")) {
-    element <- ggplot2::calc_element(paste0("plot.", key), theme)
-    if (inherits(element, "element_blank")) next
-    gp <- grid::gpar(fontsize = element$size, fontfamily = element$family,
-      fontface = element$face, lineheight = element$lineheight)
-    value <- .metro_wrap_text(plot$labels[[key]], available, gp)
-    plot <- plot + do.call(ggplot2::labs, stats::setNames(list(value), key))
-  }
+  # The titles span the panel. A legend beside it may still be narrowed,
+  # which widens the panel; the titles are then wrapped again
+  # (.metro_fit_legend()).
+  titles <- lapply(c(title = "title", subtitle = "subtitle", caption = "caption"),
+    function(key) plot$labels[[key]])
+  plot <- .metro_wrap_titles(plot, theme, available, titles)
   plot <- .metro_restore_headers(plot)
   plot <- .metro_annotation_room(plot, theme, table)
   room <- available
@@ -293,7 +307,7 @@
       grid::convertWidth(sum(ggplot2::ggplotGrob(plot + ggplot2::theme(legend.position = "none"))$widths),
         "mm", valueOnly = TRUE))
   }
-  fitted <- .metro_fit_legend(plot, theme, width, room, page, below)
+  fitted <- .metro_fit_legend(plot, theme, width, room, page, below, titles)
   plot <- fitted$plot
   table <- fitted$table
   if (keep_table && is.null(table)) table <- ggplot2::ggplotGrob(plot)
@@ -397,30 +411,32 @@
 # first drawn, is `available` mm wide, and on which a legend above or below
 # the panel can be `page` mm wide (.metro_legend_page()). With `below`, the
 # legend is fitted as one below the panel wherever the plot places it, as
-# the shared legend of a comparison is drawn.
+# the shared legend of a comparison is drawn. `titles` holds the plot's
+# title, subtitle and caption as given (.metro_wrap_titles()).
 # A legend above or below the panel fits when it is no wider than
 # `available`; there, its title goes above the keys and is wrapped to that
 # width, and every label is first wrapped to fit a single column. A legend
 # beside the panel takes its width from the drawing, and fits when it is no
-# wider than the panel left beside it. One that fits as the plot arranges it
-# is kept; otherwise it takes one column, and every label is first wrapped
-# to the width of the panel left beside it, as 0.3.1 wrapped the names of
-# node groups there, unless that makes the legend taller than the figure.
-# Nor does any other line break make it so. A legend still too wide keeps
-# as many keys per row as it can: first its longest labels are broken onto
-# two balanced lines, widest first and only as many as needed; then, from
-# ggplot2 3.5.0, its columns are moved closer together; and only then do
-# keys move to another row. Labels break only at spaces, unless a word is
-# wider than the room the page gives a label beside its key. A shape scale
-# added to the plot with labels of its own keeps them, but its keys may
-# still move. Each number of rows is drawn once as it is.
+# wider than the panel left beside it; each of its arrangements is drawn
+# with the plot's titles wrapped to that panel. One that fits as the plot
+# arranges it is kept; otherwise it takes one column, and every label is
+# first wrapped to the width of the panel left beside it, as 0.3.1 wrapped
+# the names of node groups there, unless that makes the legend taller than
+# the figure. Nor does any other line break make it so. A legend still too
+# wide keeps as many keys per row as it can: first its longest labels are
+# broken onto two balanced lines, widest first and only as many as needed;
+# then, from ggplot2 3.5.0, its columns are moved closer together; and only
+# then do keys move to another row. Labels break only at spaces, unless a
+# word is wider than the room the page gives a label beside its key. A shape
+# scale added to the plot with labels of its own keeps them, but its keys
+# may still move. Each number of rows is drawn once as it is.
 # Since each column is as wide as its widest label, the width with some
 # labels on two lines or the columns closer is predicted from the widths of
 # the labels; the first arrangement predicted to fit is drawn, and kept if it
 # fits. When nothing fits, the plain arrangement with the most rows is kept,
 # and a figure too narrow for it fails its size checks. Returns the plot and
 # its gtable, or a NULL gtable when the plot has no role legend.
-.metro_fit_legend <- function(plot, theme, width, available, page, below = FALSE) {
+.metro_fit_legend <- function(plot, theme, width, available, page, below = FALSE, titles = list()) {
   labels <- attr(plot, "metrodag_legend_labels")
   if (is.null(attr(plot, "metrodag_legend_values")) || is.null(labels))
     return(list(plot = plot, table = NULL))
@@ -440,15 +456,25 @@
   }
   position <- ggplot2::calc_element("legend.position", theme)
   beside <- !below && is.character(position) && any(position %in% c("left", "right"))
-  # `room` is the width a legend drawn in `table` may take.
+  # `room` is the width a legend drawn in `table` may take. Beside the panel,
+  # that is the panel's width. The titles span the panel, so they are
+  # wrapped to it again, and `table` then has the rows they will take.
   draw <- function(p) {
     table <- ggplot2::ggplotGrob(p)
+    room <- available
+    if (beside) {
+      room <- width - grid::convertWidth(sum(table$widths), "mm", valueOnly = TRUE) - 1
+      wrapped <- .metro_wrap_titles(p, theme, max(1, room), titles)
+      if (!identical(wrapped$labels, p$labels)) {
+        p <- wrapped
+        table <- ggplot2::ggplotGrob(p)
+      }
+    }
     box <- .metro_legend_grob(table)
     list(plot = p, table = table,
       width = if (is.null(box)) 0 else grid::convertWidth(grid::grobWidth(box), "mm", valueOnly = TRUE),
       height = if (is.null(box)) 0 else grid::convertHeight(grid::grobHeight(box), "mm", valueOnly = TRUE),
-      room = if (beside) width - grid::convertWidth(sum(table$widths), "mm", valueOnly = TRUE) - 1 else
-        available)
+      room = room)
   }
   # Whether a legend `w` mm wide fits, judged from the arrangement `drawn`: a
   # legend beside the panel that is narrower than that one leaves the panel
