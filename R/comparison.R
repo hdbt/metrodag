@@ -85,7 +85,9 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   fixed <- .metro_store_labels(fixed, labels)
   draw <- function(view) do.call(plot_metro_dag, c(list(layout = fixed, labels = labels, legend = FALSE),
     view, appearance))
-  plots <- lapply(seq_along(views), function(i) {
+  # Every panel checks the shared font family; warn about it once.
+  warned <- FALSE
+  plots <- withCallingHandlers(lapply(seq_along(views), function(i) {
     p <- tryCatch(draw(views[[i]]), error = function(e) {
       # Name the view when its own arguments are at fault: when the shared
       # arguments alone do not fail in the same way (their message in a list,
@@ -103,6 +105,9 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
     if (!"estimand" %in% names(views[[i]]) && is.null(p$labels$title) && !is.null(names(views)) &&
         !is.na(names(views)[i]) && nzchar(names(views)[i])) p <- p + ggplot2::labs(title = names(views)[i])
     p
+  }), metrodag_font_warning = function(w) {
+    if (warned) invokeRestart("muffleWarning")
+    warned <<- TRUE
   })
   names(plots) <- names(views)
   # The shared legend explains the roles drawn in any view, and keeps the

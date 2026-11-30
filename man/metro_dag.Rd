@@ -130,7 +130,11 @@ pairs also helps keep each label close to its own station.
 Automatic breaks keep a solitary number with its preceding word when
 the pair fits; intentional newlines still take priority.
 NULL disables wrapping.}
-    \item{\code{family}}{Font family, default \code{"sans"}.}
+    \item{\code{family}}{Font family, default \code{"sans"}. Each device maps the generic
+families \code{"sans"}, \code{"serif"} and \code{"mono"} to a font of its own, so they
+can look different in PDF, SVG and PNG files. Any other family must be
+installed: when the optional systemfonts package is installed and cannot
+find it, a warning says so, since devices would draw another font.}
     \item{\code{label_nudge}}{Optional named list of \code{c(dx, dy)} offsets in millimetres,
 for example \code{list(C = c(0, 2))}. Applied after automatic label placement;
 positive offsets move right/up. Nodes and routes are unchanged. Resulting

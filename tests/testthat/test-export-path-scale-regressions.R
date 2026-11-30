@@ -221,7 +221,9 @@ test_that("base fallbacks stop on font families they cannot draw, naming them", 
   graph <- metrodag_examples("chain")
   # pdf() would fail while drawing a family outside its font database, and
   # postscript() would draw it in its default font, measured differently.
-  unknown <- metro_dag(graph, family = "No Such Font")
+  # With systemfonts, making the plot warns that the family is not installed.
+  unknown <- withCallingHandlers(metro_dag(graph, family = "No Such Font"),
+    metrodag_font_warning = function(w) invokeRestart("muffleWarning"))
   for (device in c("pdf", "postscript")) {
     file <- file.path(directory, paste0("unknown.", if (device == "pdf") "pdf" else "eps"))
     expect_no_warning(error <- expect_error(save_metro_dag(file, unknown, width = 85),

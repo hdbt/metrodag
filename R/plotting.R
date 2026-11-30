@@ -83,7 +83,11 @@
 #'   Automatic breaks keep a solitary number with its preceding word when
 #'   the pair fits; intentional newlines still take priority.
 #'   NULL disables wrapping.
-#' @param family Font family, default `"sans"`.
+#' @param family Font family, default `"sans"`. Each device maps the generic
+#'   families `"sans"`, `"serif"` and `"mono"` to a font of its own, so they
+#'   can look different in PDF, SVG and PNG files. Any other family must be
+#'   installed: when the optional systemfonts package is installed and cannot
+#'   find it, a warning says so, since devices would draw another font.
 #' @param label_nudge Optional named list of `c(dx, dy)` offsets in millimetres,
 #'   for example `list(C = c(0, 2))`. Applied after automatic label placement;
 #'   positive offsets move right/up. Nodes and routes are unchanged. Resulting
@@ -226,6 +230,7 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
     stop("`palette` and `background` must contain valid colours.", call. = FALSE))
   if (!is.character(family) || length(family) != 1L || is.na(family))
     stop("`family` must be a single font family.", call. = FALSE)
+  .metro_check_family(family)
   if (!is.null(label_wrap)) .assert_number(label_wrap, "label_wrap", minimum = 1, integer = TRUE)
   text_options <- list(...)
   unknown <- setdiff(names(text_options), c("fontface", "lineheight", "colour", "color"))
@@ -337,6 +342,32 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   class(p) <- c("metrodag_plot", class(p))
   ggplot2::set_last_plot(p)
   p
+}
+
+# Generic font families, which each device maps to a font of its own.
+.metro_generic_families <- c("", "sans", "serif", "mono", "symbol")
+
+# Warn when `family` names a font that the optional 'systemfonts' package
+# cannot find: devices would draw the text in another font without saying so.
+# A font counts as found by its family, by its family and style as Windows
+# names it ("Arial Black"), among fonts registered with systemfonts, or when
+# systemfonts resolves the name to a font of that family. Generic families
+# are not checked, and nothing is checked without systemfonts. The warning
+# has its own class, so that compare_metro_dags() gives it once.
+.metro_check_family <- function(family) {
+  if (family %in% .metro_generic_families || !requireNamespace("systemfonts", quietly = TRUE))
+    return(invisible(TRUE))
+  known <- tryCatch({
+    fonts <- systemfonts::system_fonts()
+    c(fonts$family, paste(fonts$family, fonts$style), systemfonts::registry_fonts()$family,
+      systemfonts::font_info(family = family)$family)
+  }, error = function(e) NULL)
+  if (is.null(known) || tolower(family) %in% tolower(known)) return(invisible(TRUE))
+  warning(structure(class = c("metrodag_font_warning", "warning", "condition"), list(message = sprintf(
+    paste0("`family` \"%s\" is not a font that the 'systemfonts' package can find, so devices may ",
+      "draw the text in another font. Check the name, or use \"sans\", \"serif\" or \"mono\"."), family),
+    call = NULL)))
+  invisible(FALSE)
 }
 
 # The text options of plot_metro_dag(), checked when the plot is made rather

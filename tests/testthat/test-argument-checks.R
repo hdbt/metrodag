@@ -39,3 +39,36 @@ test_that("text options are checked when the plot is made", {
   # A palette number names a colour, as it does in grid.
   expect_identical(.text_options(metro_dag(layout, colour = 1))$colour, 1)
 })
+
+test_that("a font family that systemfonts cannot find gives a warning", {
+  skip_if_not_installed("systemfonts")
+  layout <- .checks_layout()
+  missing <- "No Such Family 7e3"
+  message <- sprintf(paste0("`family` \"%s\" is not a font that the 'systemfonts' package can find, so ",
+    "devices may draw the text in another font. Check the name, or use \"sans\", \"serif\" or \"mono\"."),
+    missing)
+  expect_warning(p <- plot_metro_dag(layout, family = missing), message, fixed = TRUE,
+    class = "metrodag_font_warning")
+  # The plot is still made with that family.
+  expect_identical(Find(function(l) inherits(l$geom, "GeomMetroDag"), p$layers)$geom_params$config$family,
+    missing)
+  expect_warning(metro_dag(metrodag_examples("chain"), family = missing), class = "metrodag_font_warning")
+  # Generic families are not checked.
+  for (family in c("sans", "serif", "mono")) expect_no_warning(plot_metro_dag(layout, family = family))
+  # An installed family is found by its name in any case, and by its name
+  # with its style, as Windows names fonts such as "Arial Black".
+  fonts <- systemfonts::system_fonts()
+  fonts <- fonts[!is.na(fonts$family) & nzchar(fonts$family) & !is.na(fonts$style), ]
+  skip_if(!nrow(fonts), "systemfonts lists no installed fonts")
+  expect_no_warning(plot_metro_dag(layout, family = fonts$family[1L]))
+  expect_no_warning(plot_metro_dag(layout, family = toupper(fonts$family[1L])))
+  expect_no_warning(plot_metro_dag(layout, family = paste(fonts$family[1L], fonts$style[1L])))
+  # A comparison warns once, not once for each panel.
+  warnings <- 0L
+  withCallingHandlers(compare_metro_dags(layout, list(A = list(), B = list(), C = list()), family = missing),
+    metrodag_font_warning = function(w) {
+      warnings <<- warnings + 1L
+      invokeRestart("muffleWarning")
+    })
+  expect_identical(warnings, 1L)
+})
