@@ -9,6 +9,9 @@
 library(metrodag)
 
 source(file.path("tests", "testthat", "helper-gallery.R"))
+# Arrowheads are the triangles among the SVG polygons (.svg_arrowheads()):
+# dashed station outlines are polygons too.
+source(file.path("tests", "testthat", "helper-svg.R"))
 examples <- .metro_gallery_examples
 
 output_dir <- file.path("inst", "benchmarks", "figures")
@@ -79,7 +82,7 @@ check_gallery_rendering <- function(plots, diagnostics) {
         temporary_files <- c(temporary_files, file)
         save_metro_dag(file, plot, width = width, dpi = 300)
       }
-      heads <- sum(grepl("<polygon", readLines(file), fixed = TRUE))
+      heads <- .svg_arrowheads(file)
       stopifnot(heads == expected)
       if (width != 240) unlink(file)
     }

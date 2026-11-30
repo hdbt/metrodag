@@ -2,6 +2,9 @@
 # Run from the package root after R CMD INSTALL .
 # Roles illustrate an analysis view; the unmeasured common cause is retained.
 library(metrodag)
+# Arrowheads are the triangles among the SVG polygons (.svg_arrowheads()):
+# dashed station outlines are polygons too.
+source(file.path("tests", "testthat", "helper-svg.R"))
 if (!requireNamespace("ggdag", quietly = TRUE) || !requireNamespace("tidygraph", quietly = TRUE))
   stop("Install the optional ggdag and tidygraph packages to run all comparisons.")
 
@@ -43,7 +46,7 @@ for (name in names(plots)) for (device in c("png", "svg")) {
   drawing <- if (device == "png") readBin(file, "raw", n = file.info(file)$size) else svg_signature(file)
   if (name == "tables") reference[[device]] <- drawing
   stopifnot(identical(drawing, reference[[device]]))
-  heads <- if (device == "svg") sum(grepl("<polygon", readLines(file), fixed = TRUE)) else NA_integer_
+  heads <- if (device == "svg") .svg_arrowheads(file) else NA_integer_
   if (device == "svg") stopifnot(heads == nrow(edges))
   layout <- attr(p, "metrodag_layout")
   stopifnot(setequal(igraph::V(layout$graph)$name, nodes$name), igraph::degree(layout$graph, "I") == 0)
