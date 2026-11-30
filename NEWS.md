@@ -49,22 +49,25 @@
   Arabic script, gives a `text_glyph` warning that names the characters when
   the device has no font fallback. Such a device draws a character its font
   lacks as an empty box and may reverse right-to-left text. These are the
-  base `pdf()` and `postscript()` devices and, in R for Windows, the Cairo
-  devices that `save_metro_dag()` uses for PDF and EPS files, and for SVG
-  files without svglite. The warning covers labels, rank headers, titles and
-  legend entries, and `diagnose_metro_dag()` lists it. In a patchwork
-  composition only labels and rank headers are checked, unless a plot is
-  placed with `patchwork::wrap_elements(full = as_metro_grob(p))`. Dashes,
-  curly quotes and the euro sign, which Windows fonts have, are not
-  reported. Choose a `family` whose font has the characters, or save as SVG
-  with svglite or as PNG.
+  base `pdf()` and `postscript()` devices and, where R's Cairo draws text
+  without Pango, as in R for Windows and macOS, the Cairo devices that
+  `save_metro_dag()` uses for PDF and EPS files, and for SVG files without
+  svglite. The warning covers labels, rank headers, titles and legend
+  entries, and `diagnose_metro_dag()` lists it. In a patchwork composition
+  only labels and rank headers are checked, unless a plot is placed with
+  `patchwork::wrap_elements(full = as_metro_grob(p))`. Dashes, curly quotes
+  and the euro sign, which common text fonts have, are not reported. Choose
+  a `family` whose font has the characters, or save as SVG with svglite or
+  as PNG.
 - A `family` that the optional systemfonts package cannot find gives a
-  warning: devices would draw the text in another font without saying so.
-  A family counts as found when systemfonts resolves its name to a font of
-  that family, so on Windows the names of styles, such as `"Arial Black"` or
-  `"Segoe UI Semibold"`, warn too, since devices there draw them in Arial.
-  The generic families `"sans"`, `"serif"` and `"mono"` are not checked.
-  systemfonts is a new suggested package.
+  warning that names the font systemfonts finds instead: devices would draw
+  the text in another font without saying so. A family counts as found when
+  systemfonts resolves its name to a font of that family, so on Windows the
+  names of styles, such as `"Arial Black"` or `"Segoe UI Semibold"`, warn
+  too, since devices there draw them in Arial, and so do PostScript names
+  such as `"Times"`, which systemfonts resolves to Arial there. The generic
+  families `"sans"`, `"serif"` and `"mono"` are not checked. systemfonts is
+  a new suggested package.
 - `edge_style` checks each setting. In a list, `linetype`, `colour` and
   `width` each take one value, and `NULL` or `NA` leaves a setting unset. A
   data frame may have only the columns `from`, `to`, `linetype`, `colour`
