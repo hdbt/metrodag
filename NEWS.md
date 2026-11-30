@@ -1,5 +1,100 @@
 # metrodag (development version)
 
+## Changes to figures
+
+- A role legend too wide for its figure keeps more keys in a row. Above or
+  below the drawing, it first breaks its longest labels onto two lines, then,
+  with ggplot2 3.5.0 or later, draws its keys closer together, and only then
+  moves keys to another row. At 85 mm a legend of six roles now takes two
+  rows of three keys instead of six rows of one, so the figure is about
+  20 mm shorter, and `metro_style(legend_columns = 2)` now gives two columns
+  there.
+- A legend on the left or right that is wider than the drawing beside it
+  puts its longest labels on two lines when that makes it no wider than the
+  drawing, which leaves the drawing more room. Some figures now export at
+  widths that used to fail: the causal example with a five-key legend on the
+  right exports at 85 mm, although at 90 and 95 mm, where the legend fits on
+  one line, it still asks for 100 mm.
+- Legend labels break only between words. A node-group name too wide for its
+  figure could be split inside a word, and beside a narrow drawing letter by
+  letter, into a legend taller than the figure that exported without a
+  warning; such a figure now fails its size checks.
+- The `"metro"` style no longer draws routes in the exposure's blue or the
+  outcome's vermilion. Its palette is now bluish green, reddish purple, wine,
+  black and dark green, without the role colours or their neighbours sky blue
+  and orange. Adjusted and selected stations keep the outlines of their
+  legend keys, as exposure and outcome stations do. Figures drawn with
+  `style = "metro"` change colour; layouts do not.
+
+## New features
+
+- `metro_style()` has a new argument `legend_title` that titles the role
+  legend; `ggplot2::labs(shape = )` added to a plot does the same. By
+  default the legend has no title, as before.
+
+## Bug fixes
+
+- The role legend keeps each key's symbol beside its label when a shape
+  guide, or a shape scale without labels of its own, is added to the plot.
+  `+ scale_shape_discrete()` sorted the keys, so the exposure's symbol could
+  be labelled "adjusted", and `+ guides(shape = ...)` drew every key hollow.
+  An added shape scale shows the legend's labels unless it is given labels of
+  its own, which node-group figures used to replace. Shape scales that
+  reorder or drop the roles, and a shape scale added together with a shape
+  guide, are not supported.
+
+## Clearer inputs, messages and diagnostics
+
+- Text outside Latin-1, such as subscript digits or Chinese, Hebrew or
+  Arabic script, gives a `text_glyph` warning that names the characters when
+  the device has no font fallback. Such a device draws a character its font
+  lacks as an empty box and may reverse right-to-left text. These are the
+  base `pdf()` and `postscript()` devices and, in R for Windows, the Cairo
+  devices that `save_metro_dag()` uses for PDF and EPS files, and for SVG
+  files without svglite. The warning covers labels, rank headers, titles and
+  legend entries, and `diagnose_metro_dag()` lists it. In a patchwork
+  composition only labels and rank headers are checked, unless a plot is
+  placed with `patchwork::wrap_elements(full = as_metro_grob(p))`. Dashes,
+  curly quotes and the euro sign, which Windows fonts have, are not
+  reported. Choose a `family` whose font has the characters, or save as SVG
+  with svglite or as PNG.
+- A `family` that the optional systemfonts package cannot find gives a
+  warning: devices would draw the text in another font without saying so.
+  A family counts as found when systemfonts resolves its name to a font of
+  that family, so on Windows the names of styles, such as `"Arial Black"` or
+  `"Segoe UI Semibold"`, warn too, since devices there draw them in Arial.
+  The generic families `"sans"`, `"serif"` and `"mono"` are not checked.
+  systemfonts is a new suggested package.
+- `edge_style` checks each setting. In a list, `linetype`, `colour` and
+  `width` each take one value, and `NULL` or `NA` leaves a setting unset. A
+  data frame may have only the columns `from`, `to`, `linetype`, `colour`
+  (or `color`) and `width`, and one without rows styles no arrows. Vectors
+  and `NULL` settings stopped with errors about data frames, a `width` of
+  `NA` stopped unless another arrow set a width, a misspelt column was
+  ignored, and an empty table was reported as naming the arrow `NA -> NA`.
+- The text options `fontface`, `lineheight` and `colour` of `metro_dag()`,
+  `plot_metro_dag()` and `compare_metro_dags()` are checked when the plot is
+  made, with an error that says what each takes, rather than when it is
+  drawn. `fontface` takes `"plain"`, `"bold"`, `"italic"`, `"bold.italic"`
+  or a number from 1 to 4, so faces that grid also drew, such as
+  `"oblique"`, `"symbol"` or `5`, are now refused, as is a negative
+  `lineheight`, which drew labels upside down. `NULL` keeps an option's
+  default, where `colour = NULL` drew labels in black.
+- `save_metro_dag()` and `diagnose_metro_dag()` refuse `device`, `res` and
+  `family` among their device arguments and say to use the file extension,
+  `dpi`, or `family` in `metro_dag()` instead. These failed inside the
+  device, except `family` in PDF and EPS files, which set only the font of
+  other plots in a composition.
+
+## Documentation
+
+- `?layout_metro_dag` and the algorithm vignette now say how the
+  intermediate placement pass compares placements: by their routes after a
+  half-grid refinement of the component, made only where
+  `2 * route steps * arrows <= 12000`, and not by the routes of the final
+  half-grid pass. Layouts are unchanged, except with the internal setting
+  that switches the half-grid pass off.
+
 # metrodag 0.3.1
 
 ## Changes to figures
