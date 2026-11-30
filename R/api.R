@@ -129,8 +129,9 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #'   corner (for example "Incomplete: 2 arrows not drawn"), and warns.
 #' @param ... Extra device arguments passed to [ggplot2::ggsave()]. `device`,
 #'   `res` and `family` are refused with an error: the extension of
-#'   `filename` chooses the device, `dpi` sets the resolution, and the font of
-#'   the figure is set with `family` in [plot_metro_dag()]. `scale`
+#'   `filename` chooses the device, `dpi` sets the resolution, and fonts are
+#'   set with `family` in [plot_metro_dag()] and, for other plots in a
+#'   composition, with their theme. `scale`
 #'   multiplies the requested width and any explicit height. Automatic height
 #'   uses the scaled width and retains the 45--220 mm physical height limits.
 #'   TIFF files use LZW compression unless `compression` is supplied or the

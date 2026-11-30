@@ -96,15 +96,16 @@ test_that("exports refuse device arguments that would fail or do nothing", {
   file <- tempfile(fileext = ".pdf")
   on.exit(unlink(file), add = TRUE)
   # These failed in the device ("formal argument matched by multiple actual
-  # arguments", "unused argument"), or, for `family` in a PDF, did nothing.
+  # arguments", "unused argument"), or, for `family` in a PDF, set the font
+  # of other plots in a composition only.
   expect_error(save_metro_dag(file, p, res = 300),
     "save_metro_dag() does not take `res`. Set the resolution of PNG and TIFF files with `dpi`.",
     fixed = TRUE)
   expect_error(save_metro_dag(file, p, device = "png"), paste("save_metro_dag() does not take `device`.",
     "The extension of `filename` chooses the format: .pdf, .svg, .eps, .ps, .png or .tiff."), fixed = TRUE)
   expect_error(save_metro_dag(file, p, family = "serif"), paste("save_metro_dag() does not take `family`.",
-    "Set the font of the figure with `family` in metro_dag() or plot_metro_dag();",
-    "the device's default font is not used."), fixed = TRUE)
+    "Set the font with `family` in metro_dag() or plot_metro_dag(), and the font of other plots",
+    "in a composition with their theme."), fixed = TRUE)
   expect_error(save_metro_dag(file, p, family = "serif", res = 300),
     "does not take `family`. .* save_metro_dag\\(\\) does not take `res`.")
   expect_false(file.exists(file))

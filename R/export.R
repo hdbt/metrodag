@@ -733,16 +733,17 @@ makeContent.metrodag_measure_grob <- function(x) {
 }
 
 # Device arguments in the `...` of save_metro_dag() or diagnose_metro_dag()
-# (`where`) that would fail in the device or do nothing: the file extension
-# chooses the device, `dpi` sets the resolution, and MetroDAG text has a font
-# family of its own, so the device's default font is not used. Stop with what
-# to use instead.
+# (`where`) that would fail in the device or are not the way to set what they
+# set: the file extension chooses the device and `dpi` sets the resolution.
+# MetroDAG text has a font family of its own, so a device's default font
+# reaches only other plots in a composition, whose themes can set it. Stop
+# with what to use instead.
 .metro_check_device_dots <- function(dots, where) {
   instead <- c(
     device = "The extension of `filename` chooses the format: .pdf, .svg, .eps, .ps, .png or .tiff",
     res = "Set the resolution of PNG and TIFF files with `dpi`",
-    family = paste("Set the font of the figure with `family` in metro_dag() or plot_metro_dag();",
-      "the device's default font is not used"))
+    family = paste("Set the font with `family` in metro_dag() or plot_metro_dag(), and the font",
+      "of other plots in a composition with their theme"))
   given <- intersect(names(dots), names(instead))
   if (!length(given)) return(invisible(TRUE))
   stop(paste(sprintf("%s does not take `%s`. %s.", where, given, instead[given]), collapse = " "),
