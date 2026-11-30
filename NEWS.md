@@ -10,15 +10,28 @@
   20 mm shorter, and `metro_style(legend_columns = 2)` now gives two columns
   there.
 - A legend on the left or right that is wider than the drawing beside it
-  puts its longest labels on two lines when that makes it no wider than the
-  drawing, which leaves the drawing more room. Some figures now export at
-  widths that used to fail: the causal example with a five-key legend on the
-  right exports at 85 mm, although at 90 and 95 mm, where the legend fits on
-  one line, it still asks for 100 mm.
-- Legend labels break only between words. A node-group name too wide for its
-  figure could be split inside a word, and beside a narrow drawing letter by
-  letter, into a legend taller than the figure that exported without a
-  warning; such a figure now fails its size checks.
+  wraps its labels at spaces to the width of that drawing, onto as many
+  lines as they need, which leaves the drawing more room. Labels take more
+  lines only while the legend stays on the page, at the height at which the
+  figure is drawn or exported; ggplot2 centres the legend on the drawing, so
+  a title or subtitle above the drawing leaves it less room. Some figures
+  now export at widths that used to fail: the causal example with a
+  five-key legend on the right exports at 85 mm. A legend that fits on one
+  line is not wrapped, so at 90 to 95 mm that figure may still ask for
+  100 mm.
+- Legend labels break only between words, unless a single word is wider
+  than the room the page gives a label beside its key; such a word is
+  broken so that the legend stays on the page. A node-group name too wide
+  for its figure could be split inside a word, and beside a narrow drawing
+  letter by letter, into a legend taller than the figure that exported
+  without a warning. Where labels beside the drawing cannot take more lines
+  without leaving the page, the legend stays wide, and a figure whose
+  drawing it leaves too narrow fails its size checks.
+- With `legend_position` `"left"` or `"right"`, a long group name in the
+  shared legend of `compare_metro_dags()`, which is drawn below the panels,
+  is wrapped at spaces to the width of the figure. At 85 to 100 mm, 0.3.1
+  split it letter by letter into a narrow column, which made the figure
+  several times taller.
 - The `"metro"` style no longer draws routes in the exposure's blue or the
   outcome's vermilion. Its palette is now bluish green, reddish purple, wine,
   black and dark green, without the role colours or their neighbours sky blue
@@ -29,8 +42,13 @@
 ## New features
 
 - `metro_style()` has a new argument `legend_title` that titles the role
-  legend; `ggplot2::labs(shape = )` added to a plot does the same. By
-  default the legend has no title, as before.
+  legend; `ggplot2::labs(shape = )` added to a plot does the same. The title
+  is drawn above the keys with every supported version of ggplot2, and
+  above or below the drawing it is wrapped to the drawing's width. From
+  ggplot2 3.5.0 the plot's theme places it, with
+  `legend.title.position = "top"`, so the titles of legends added to the
+  plot go above their keys too. By default the legend has no title, as
+  before.
 
 ## Bug fixes
 
@@ -39,26 +57,46 @@
   `+ scale_shape_discrete()` sorted the keys, so the exposure's symbol could
   be labelled "adjusted", and `+ guides(shape = ...)` drew every key hollow.
   An added shape scale shows the legend's labels unless it is given labels of
-  its own, which node-group figures used to replace. Shape scales that
-  reorder or drop the roles, and a shape scale added together with a shape
-  guide, are not supported.
+  its own, which node-group figures used to replace. In a patchwork
+  composition it still shows the keys' internal names, as in 0.3.1: place
+  such a plot with `patchwork::wrap_elements(full = as_metro_grob(p))`, or
+  give the scale labels of its own. Shape scales that reorder or drop the
+  roles, and a shape scale added together with a shape guide, are not
+  supported.
+- The title, subtitle and caption of a plot with its legend beside the
+  drawing are wrapped to the drawing that the fitted legend leaves. They
+  were wrapped to the narrower drawing beside the legend as first drawn, so
+  a legend moved there by `ggplot2::theme(legend.position = )`, or a long
+  group name, could leave them a few letters per line: at 100 mm, the
+  six-key causal example with an estimand, its legend moved to the right by
+  a theme, was 153 mm tall instead of 45 mm.
 
 ## Clearer inputs, messages and diagnostics
 
 - Text outside Latin-1, such as subscript digits or Chinese, Hebrew or
-  Arabic script, gives a `text_glyph` warning that names the characters when
-  the device has no font fallback. Such a device draws a character its font
-  lacks as an empty box and may reverse right-to-left text. These are the
-  base `pdf()` and `postscript()` devices and, where R's Cairo draws text
-  without Pango, as in R for Windows and macOS, the Cairo devices that
-  `save_metro_dag()` uses for PDF and EPS files, and for SVG files without
-  svglite. The warning covers labels, rank headers, titles and legend
-  entries, and `diagnose_metro_dag()` lists it. In a patchwork composition
-  only labels and rank headers are checked, unless a plot is placed with
+  Arabic script, gives a `text_glyph` warning when the device may draw it
+  wrongly. The warning names the characters and says what the device does
+  with them and what draws them correctly there, and `diagnose_metro_dag()`
+  lists it. The base `pdf()` and `postscript()` devices, which
+  `ggplot2::ggsave()` and R Markdown's PDF documents use, draw characters
+  outside their single-byte encoding as dots or similar characters: on
+  Windows, "X" followed by a subscript one becomes "X1", and R does not
+  warn. Where R's Cairo draws text without Pango, as in R for Windows and
+  macOS, the Cairo devices that `save_metro_dag()` uses for PDF and EPS
+  files, and for SVG files without svglite, draw characters that the font
+  lacks as empty boxes, draw right-to-left text reversed, and do not join or
+  reorder letters as scripts such as Devanagari need. SVG files from
+  svglite and PNG files from ragg avoid all of these. On Windows, with
+  systemfonts, the font of each text is checked, so Chinese labels with
+  `family = "Microsoft YaHei"` export without the warning; on other systems,
+  and for fonts that Windows may draw in another font, such as variable
+  fonts, every such character is named. A knitr chunk is checked for the
+  devices that its `dev` option names, not for the PDF device on which
+  knitr records chunks for devices such as `"tiff"`. The warning covers
+  labels, rank headers, titles and legend entries; in a patchwork
+  composition, only labels and rank headers, unless a plot is placed with
   `patchwork::wrap_elements(full = as_metro_grob(p))`. Dashes, curly quotes
-  and the euro sign, which common text fonts have, are not reported. Choose
-  a `family` whose font has the characters, or save as SVG with svglite or
-  as PNG.
+  and the euro sign, which common text fonts have, are not reported.
 - A `family` that the optional systemfonts package cannot find gives a
   warning that names the font systemfonts finds instead: devices would draw
   the text in another font without saying so. A family counts as found when
