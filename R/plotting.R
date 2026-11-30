@@ -90,9 +90,9 @@
 #'   families `"sans"`, `"serif"` and `"mono"` to a font of its own, so they
 #'   can look different in PDF, SVG and PNG files. Any other family must be
 #'   installed: when the optional systemfonts package is installed and cannot
-#'   find it, a warning says so, since devices would draw another font. Name a
-#'   family rather than one of its styles: on Windows, devices draw
-#'   `"Arial Black"` in Arial.
+#'   find it, a warning says so and names the font it finds instead, since
+#'   devices would draw another font. Name a family rather than one of its
+#'   styles: on Windows, devices draw `"Arial Black"` in Arial.
 #' @param label_nudge Optional named list of `c(dx, dy)` offsets in millimetres,
 #'   for example `list(C = c(0, 2))`. Applied after automatic label placement;
 #'   positive offsets move right/up. Nodes and routes are unchanged. Resulting
@@ -375,21 +375,28 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
 # the Black style of Arial), or when it is registered with systemfonts. Being
 # listed by systemfonts::system_fonts() is not enough. On Windows, Cairo,
 # ragg and svglite all draw "Arial Black", "Segoe UI Semibold" and "Courier",
-# a bitmap font, in Arial, as systemfonts resolves them there. Generic
-# families are not checked, and nothing is checked without systemfonts. The
-# warning has its own class, so that compare_metro_dags() gives it once.
+# a bitmap font, in Arial, as systemfonts resolves them there. PostScript
+# names such as "Helvetica" and "Times" are checked too: on Windows,
+# systemfonts resolves them to Arial, and on Linux to a substitute such as
+# Nimbus Sans. The warning names the font that systemfonts finds instead, so
+# the reader can judge the substitute. Generic families are not checked, and
+# nothing is checked without systemfonts. The warning has its own class, so
+# that compare_metro_dags() gives it once.
 .metro_check_family <- function(family) {
   if (family %in% .metro_generic_families || !requireNamespace("systemfonts", quietly = TRUE))
     return(invisible(TRUE))
+  font <- NULL
   known <- tryCatch({
     font <- .metro_resolve_font(family)
     c(font$family, paste(font$family, font$style), systemfonts::registry_fonts()$family)
   }, error = function(e) NULL)
   if (is.null(known) || tolower(family) %in% tolower(known)) return(invisible(TRUE))
+  found <- font$family[!is.na(font$family) & nzchar(font$family)]
+  instead <- if (length(found)) sprintf("; it finds \"%s\" instead", found[1L]) else ""
   warning(structure(class = c("metrodag_font_warning", "warning", "condition"), list(message = sprintf(
-    paste0("`family` \"%s\" is not a font that the 'systemfonts' package can find, so devices may ",
-      "draw the text in another font. Check the name, or use \"sans\", \"serif\" or \"mono\"."), family),
-    call = NULL)))
+    paste0("`family` \"%s\" is not a font that the 'systemfonts' package can find%s, so devices may ",
+      "draw the text in another font. Check the name, or use \"sans\", \"serif\" or \"mono\"."),
+    family, instead), call = NULL)))
   invisible(FALSE)
 }
 

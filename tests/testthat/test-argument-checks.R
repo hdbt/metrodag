@@ -44,9 +44,11 @@ test_that("a font family that systemfonts cannot find gives a warning", {
   skip_if_not_installed("systemfonts")
   layout <- .checks_layout()
   missing <- "No Such Family 7e3"
-  message <- sprintf(paste0("`family` \"%s\" is not a font that the 'systemfonts' package can find, so ",
-    "devices may draw the text in another font. Check the name, or use \"sans\", \"serif\" or \"mono\"."),
-    missing)
+  # The warning names the font that systemfonts finds instead.
+  instead <- systemfonts::font_info(family = missing)$family[1L]
+  message <- sprintf(paste0("`family` \"%s\" is not a font that the 'systemfonts' package can find%s, ",
+    "so devices may draw the text in another font. Check the name, or use \"sans\", \"serif\" or \"mono\"."),
+    missing, if (!is.na(instead) && nzchar(instead)) sprintf("; it finds \"%s\" instead", instead) else "")
   expect_warning(p <- plot_metro_dag(layout, family = missing), message, fixed = TRUE,
     class = "metrodag_font_warning")
   # The plot is still made with that family.
@@ -76,13 +78,17 @@ test_that("a font family is found only when systemfonts resolves its name to it"
   # "Arial Black" and "Segoe UI Semibold" as styles of Arial and Segoe UI,
   # and "Courier" as a bitmap font, but resolves the names to Arial, and
   # Cairo, ragg and svglite draw them in Arial. They were taken as found.
+  # PostScript names such as "Times" resolve to Arial there too, and on Linux
+  # to a substitute such as Nimbus Roman, which the warning names.
   resolved <- list("Arial Black" = c("Arial", "Regular"), "Segoe UI Semibold" = c("Arial", "Regular"),
-    Courier = c("Arial", "Regular"), ARIAL = c("Arial", "Regular"), Verdana = c("Verdana", "Regular"))
+    Courier = c("Arial", "Regular"), Times = c("Nimbus Roman", "Regular"), ARIAL = c("Arial", "Regular"),
+    Verdana = c("Verdana", "Regular"))
   testthat::local_mocked_bindings(.metro_resolve_font = function(family)
     data.frame(family = resolved[[family]][1L], style = resolved[[family]][2L]), .package = "metrodag")
-  for (family in c("Arial Black", "Segoe UI Semibold", "Courier"))
-    expect_warning(plot_metro_dag(layout, family = family), sprintf("`family` \"%s\" is not a font", family),
-      fixed = TRUE, class = "metrodag_font_warning")
+  for (family in c("Arial Black", "Segoe UI Semibold", "Courier", "Times"))
+    expect_warning(plot_metro_dag(layout, family = family), sprintf(paste0("`family` \"%s\" is not a font ",
+      "that the 'systemfonts' package can find; it finds \"%s\" instead, so devices may draw the text in ",
+      "another font."), family, resolved[[family]][1L]), fixed = TRUE, class = "metrodag_font_warning")
   # A family is found by its name in any case.
   expect_no_warning(plot_metro_dag(layout, family = "Verdana"))
   expect_no_warning(plot_metro_dag(layout, family = "ARIAL"))
