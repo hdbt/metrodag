@@ -1499,8 +1499,9 @@ makeContent.metrodag_grob <- function(x)
   # wrongly: labels, rank headers and the text that ggplot2 draws around the
   # panel (titles, legend entries), given by .metro_configure_gtable(), each
   # in its own font.
-  runs <- rbind(.metro_text_runs(n$label, gp_text$fontfamily, gp_text$font),
-    if (!isTRUE(text$blank)) .metro_text_runs(x$headers$label, gp_header$fontfamily, gp_header$font),
+  # gpar fields are read with `[[`, as `$` matches names partially.
+  runs <- rbind(.metro_text_runs(n$label, gp_text[["fontfamily"]], gp_text[["font"]]),
+    if (!isTRUE(text$blank)) .metro_text_runs(x$headers$label, gp_header[["fontfamily"]], gp_header[["font"]]),
     cfg$figure_text)
   glyphs <- .metro_missing_glyphs(runs, cfg$diagnostic_state)
   if (!is.null(glyphs)) {

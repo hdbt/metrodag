@@ -130,6 +130,46 @@ test_that("each text is checked in its own font for characters that need no shap
   expect_setequal(calls, c("Full 3", "Full 2"))
 })
 
+test_that("the font of a text grob is read by the full names of its fields", {
+  # gpar() objects have no `$` method, so `$font` matched `fontfamily` or
+  # `fontsize` partially: a family gave the face NA, with a warning about
+  # NAs from coercion, and a size gave a face.
+  read <- function(gp) .metro_grob_text(grid::gTree(children = grid::gList(grid::textGrob("a", gp = gp)),
+    gp = grid::gpar(fontfamily = "Outer", fontface = "italic")))
+  run <- function(family, face) data.frame(text = "a", family = family, face = face, stringsAsFactors = FALSE)
+  expect_no_warning(serif <- read(grid::gpar(fontfamily = "serif")))
+  expect_identical(serif, run("serif", 3L))
+  expect_identical(read(grid::gpar(fontsize = 8)), run("Outer", 3L))
+  expect_identical(read(grid::gpar(fontsize = 8, fontface = "bold")), run("Outer", 2L))
+})
+
+test_that("an annotation with a font family of its own is checked in it, without warnings", {
+  skip_if_not_installed("svglite")
+  layout <- .glyph_chain()
+  note <- function(text, family) ggplot2::annotation_custom(grid::textGrob(text, y = grid::unit(0.15, "npc"),
+    gp = grid::gpar(fontfamily = family)))
+  # Nothing is reported for SVG files from svglite or for PNG files (from
+  # ragg where it is installed), and reading the annotation's font does not
+  # warn.
+  p <- plot_metro_dag(layout, legend = FALSE) + note("Note", "serif")
+  for (ext in c(".svg", ".png")) {
+    file <- tempfile(fileext = ext)
+    expect_no_warning(save_metro_dag(file, p, width = 140, dpi = 72))
+    expect_true(file.exists(file))
+    unlink(file)
+  }
+  expect_identical(diagnose_metro_dag(p, width = 140, device = "svg")$issues$type, character())
+  # On a device without font fallback, a character that the annotation's font
+  # lacks is named, although the font of the labels has it.
+  .without_fallback(glyphs = function(codes, family, face = 1L)
+    switch(family, Full = rep(TRUE, length(codes)), Latin = rep(FALSE, length(codes)), NULL))
+  testthat::local_mocked_bindings(.metro_check_family = function(...) invisible(TRUE), .package = "metrodag")
+  p <- plot_metro_dag(layout, labels = c(A = "X\u2081"), legend = FALSE, family = "Full") + note("T\u2081", "Latin")
+  report <- diagnose_metro_dag(p, width = 140, device = "svg")
+  expect_identical(report$issues$type, "text_glyph")
+  expect_match(report$issues$message, "lacks as empty boxes: \"\u2081\" (U+2081). Choose", fixed = TRUE)
+})
+
 test_that("Latin-1 text and typographic punctuation do not warn", {
   skip_if_not_installed("svglite")
   .without_fallback()
