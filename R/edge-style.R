@@ -64,6 +64,10 @@
       "`edge_style` linetypes must be one of solid, dashed, dotted, dotdash, longdash, twodash or a hex dash pattern such as \"44\" (2, 4, 6 or 8 digits 1-F); not %s.",
       paste0('"', unique(bad), '"', collapse = ", ")), call. = FALSE)
   }
+  # NA leaves a width unset, as it does a linetype or colour, also when no
+  # arrow sets a width and the column is logical.
+  if ("width" %in% names(table) && !is.numeric(table$width) && all(is.na(table$width)))
+    table$width <- as.numeric(table$width)
   if ("width" %in% names(table) && (!is.numeric(table$width) ||
       any(!is.na(table$width) & (!is.finite(table$width) | table$width <= 0))))
     stop("`edge_style` width values must be positive numbers (millimetres).", call. = FALSE)

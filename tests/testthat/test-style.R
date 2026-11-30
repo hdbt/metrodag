@@ -141,6 +141,14 @@ test_that("edge_style rejects unknown arrows and malformed specifications", {
     edges(list("U->X" = list(linetype = NA), "M->Y" = dotted)))
   expect_identical(edges(list("M->Y" = dotted, "U->X" = list(linetype = NULL, width = 0.8))),
     edges(list("M->Y" = dotted, "U->X" = list(width = 0.8))))
+  # A width of NA is unset too. It stopped with "width values must be
+  # positive numbers" unless another arrow set a width.
+  expect_identical(edges(list("U->X" = list(width = NA))), edges(NULL))
+  expect_identical(edges(list("U->X" = list(width = NA), "M->Y" = dotted)), edges(list("M->Y" = dotted)))
+  expect_identical(edges(data.frame(from = "U", to = "X", width = NA)), edges(NULL))
+  expect_identical(.metro_edge_style_table(data.frame(from = "U", to = "X", width = NA))$width, NA_real_)
+  expect_error(metro_dag(layout, edge_style = data.frame(from = "U", to = "X", width = "wide")),
+    "`edge_style` width values must be positive numbers (millimetres).", fixed = TRUE)
   # A data frame without rows styles no arrows; it was reported as naming
   # the arrow `NA -> NA`.
   empty <- data.frame(from = character(), to = character(), linetype = character())
