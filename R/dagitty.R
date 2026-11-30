@@ -1,5 +1,5 @@
 .require_dagitty <- function() {
-  if (!requireNamespace("dagitty", quietly = TRUE))
+  if (!.metro_has_namespace("dagitty"))
     stop("Install the optional 'dagitty' package to import DAGitty graphs or check adjustment sets.", call. = FALSE)
 }
 

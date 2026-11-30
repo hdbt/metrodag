@@ -1,7 +1,7 @@
 # Read through ggdag's public accessors. The embedded DAGitty graph is the
 # causal model; a mutated plotting table must not silently replace that model.
 .from_ggdag <- function(graph, bidirected = "error") {
-  if (!requireNamespace("ggdag", quietly = TRUE))
+  if (!.metro_has_namespace("ggdag"))
     stop("Install the optional 'ggdag' package to import tidy_dagitty objects.", call. = FALSE)
   dag <- ggdag::pull_dag(graph)
   if (!inherits(dag, "dagitty"))

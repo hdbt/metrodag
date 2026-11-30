@@ -8,16 +8,16 @@ if (isTRUE(as.logical(Sys.getenv("NOT_CRAN")))) {
   # tidygraph objects, examples and their seeded random graphs, diagnostics,
   # analysis views, causal safety, components, styles, compositions, export
   # (paths, units, scale and keeping an existing figure when an export
-  # fails) and the half-grid route pass. Their exhaustive loops, and the full
-  # routing and rendering regression suite, run with NOT_CRAN=true in GitHub
-  # CI.
+  # fails), the half-grid route pass and the messages for common mistakes.
+  # Their exhaustive loops, and the full routing and rendering regression
+  # suite, run with NOT_CRAN=true in GitHub CI.
   cran_tests <- c(
     "adjustment-views", "causal-safety", "comparison-nudges", "components",
     "composition", "conventions", "crossing-input-regressions", "dagitty",
     "documentation-coverage",
     "diagnostics", "examples", "export-path-scale-regressions",
     "ggdag-compatibility", "graph-inputs", "layout", "node-groups",
-    "route-resolution", "style", "tidygraph-compatibility",
+    "route-resolution", "style", "tidygraph-compatibility", "user-errors",
     "waypoint-order-regressions", "wrap-generation-regressions"
   )
   # A misspelt name would silently drop its file from the selection.

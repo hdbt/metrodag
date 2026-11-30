@@ -76,3 +76,7 @@
 
 # Arrows as they are written in messages and `edge_style` keys.
 .metro_arrow_text <- function(from, to, symbol = "->") paste(from, symbol, to)
+
+# Whether the optional package `package` can be loaded. Tests replace this
+# function to reach the messages that ask for a missing package.
+.metro_has_namespace <- function(package) requireNamespace(package, quietly = TRUE)
