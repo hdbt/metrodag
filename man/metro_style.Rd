@@ -93,7 +93,9 @@ of a row are too wide for the figure, the longest labels are first broken
 onto two lines and then, with ggplot2 3.5.0 or later, the keys are drawn
 closer together; only then do keys move to another row.}
 
-\item{palette}{Colours for path-cover lines in the metro preset.}
+\item{palette}{Colours for path-cover lines in the metro preset. The
+default leaves out the blue and vermillion of the exposure and outcome
+and their near neighbours.}
 
 \item{legend_title}{Title of the role legend; \code{NULL} draws none.
 \code{ggplot2::labs(shape = )} added to a plot replaces it.}
@@ -118,7 +120,10 @@ plotting functions accepts either a preset name or a \code{metro_style()} object
 The \code{"publication"} preset draws charcoal routes on white with Okabe-Ito
 role colours. \code{"monochrome"} keeps every distinction in shapes, fills and
 dashes. \code{"metro"} colours routes by visual path cover using \code{palette}; the
-colours carry no causal meaning.
+colours carry no causal meaning. They also outline observed and unobserved
+stations, while exposure, outcome, adjusted and selected stations keep the
+colours of their legend keys. The metro preset suits slides and posters
+better than journal figures.
 }
 \examples{
 journal <- metro_style(exposure_fill = "#1B9E77", outcome_fill = "#7570B3",

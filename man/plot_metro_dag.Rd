@@ -76,7 +76,8 @@ grow to accommodate their arrow tips.}
 \item{label_size}{Text size in millimetres (3.2 is approximately 9 pt).}
 
 \item{palette}{Colours for path-cover lines in metro style; \code{NULL} uses the
-style's palette (Okabe-Ito by default).}
+style's palette, which by default leaves out the blue and vermillion of
+the exposure and outcome.}
 
 \item{background}{Figure background colour.}
 
@@ -236,7 +237,9 @@ blocked. Long labels and crowded graphs can still require a larger device.
 Attachments that enter a source or destination station are
 reported at draw time rather than hidden behind it.
 Use \code{style = "metro"} for colourful path-cover lines. Colours describe visual
-paths, not causal effects or adjustment sets.
+paths, not causal effects or adjustment sets. They colour routes and the
+outlines of observed and unobserved stations; exposure, outcome, adjusted
+and selected stations keep the colours of their legend keys.
 Path choices break ties by node name, and path colour indices follow the
 source-node name order, keeping a fixed path cover stable across input order.
 Geometrically tied attachments and route painting order use endpoint names, keeping

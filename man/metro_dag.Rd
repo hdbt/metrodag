@@ -114,7 +114,8 @@ grow to accommodate their arrow tips.}
     \item{\code{line_width}}{Route width in millimetres.}
     \item{\code{label_size}}{Text size in millimetres (3.2 is approximately 9 pt).}
     \item{\code{palette}}{Colours for path-cover lines in metro style; \code{NULL} uses the
-style's palette (Okabe-Ito by default).}
+style's palette, which by default leaves out the blue and vermillion of
+the exposure and outcome.}
     \item{\code{background}}{Figure background colour.}
     \item{\code{style}}{\code{"publication"}, \code{"metro"}, \code{"monochrome"}, or a
 \code{\link[=metro_style]{metro_style()}} object for custom colours, arrowheads, station scaling and

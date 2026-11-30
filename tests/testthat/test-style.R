@@ -77,6 +77,34 @@ test_that("comparisons share a custom style across panels and the legend", {
   expect_true("Treatment" %in% labels)
 })
 
+test_that("the metro preset leaves the exposure and outcome colours to their stations", {
+  style <- metro_style("metro")
+  # Every path colour is far from the exposure and outcome fills in CIELAB,
+  # unlike their Okabe-Ito neighbours sky blue and orange.
+  lab <- function(colour) grDevices::convertColor(t(grDevices::col2rgb(colour)) / 255,
+    from = "sRGB", to = "Lab")
+  distance <- function(a, b) sqrt(rowSums((lab(a) - lab(rep(b, length(a))))^2))
+  for (fill in c(style$exposure_fill, style$outcome_fill))
+    expect_true(all(distance(style$palette, fill) > 40))
+  expect_lt(distance("#56B4E9", style$exposure_fill), 40)
+  expect_lt(distance("#E69F00", style$outcome_fill), 40)
+  p <- metro_dag(.style_causal(), exposure = "X", outcome = "Y", adjusted = "C",
+    selected = "S", unobserved = "U", style = "metro")
+  nodes <- p$layers[[2L]]$geom_params$nodes
+  edges <- p$layers[[2L]]$geom_params$edges
+  colour <- stats::setNames(nodes$colour, nodes$node)
+  # Routes and the observed and unobserved stations take their path's colour.
+  path_colour <- rep_len(style$palette, max(nodes$path))
+  expect_identical(edges$colour, path_colour[nodes$path[match(edges$from, nodes$node)]])
+  expect_identical(unname(colour[c("M", "U")]), path_colour[nodes$path[match(c("M", "U"), nodes$node)]])
+  # The other stations keep the colours of their legend keys.
+  expect_identical(unname(colour[c("X", "Y", "C", "S")]),
+    c(style$exposure_fill, style$outcome_fill, style$node_outline, style$node_outline))
+  values <- attr(p, "metrodag_legend_values")
+  keys <- names(attr(p, "metrodag_legend_labels"))
+  expect_identical(values$colour[match(c("adjusted", "selected"), keys)], rep(style$node_outline, 2L))
+})
+
 test_that("edge_style changes individual arrows only", {
   layout <- .style_causal()
   styled <- list("U->X" = list(linetype = "dotted"), "X->M" = list(colour = "#0072B2", width = 0.9),

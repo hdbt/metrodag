@@ -1,4 +1,10 @@
-.metro_palette <- c("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9")
+# Path colours of the metro preset. They leave out the exposure's blue and the
+# outcome's vermillion, and their Okabe-Ito neighbours sky blue and orange, so
+# that no route or station is drawn in a role's colour: Okabe-Ito bluish green
+# and reddish purple, the wine of Paul Tol's muted scheme, black, and the dark
+# green of his dark scheme. Darker colours keep them apart from the role
+# colours for readers who see red and green alike.
+.metro_palette <- c("#009E73", "#CC79A7", "#882255", "#000000", "#225522")
 
 .metro_legend_label_defaults <- c(exposure = "Exposure", outcome = "Outcome",
   adjusted = "Adjusted", selected = "Selected (conditioned on)", observed = "Observed",
@@ -33,7 +39,10 @@
 #' The `"publication"` preset draws charcoal routes on white with Okabe-Ito
 #' role colours. `"monochrome"` keeps every distinction in shapes, fills and
 #' dashes. `"metro"` colours routes by visual path cover using `palette`; the
-#' colours carry no causal meaning.
+#' colours carry no causal meaning. They also outline observed and unobserved
+#' stations, while exposure, outcome, adjusted and selected stations keep the
+#' colours of their legend keys. The metro preset suits slides and posters
+#' better than journal figures.
 #'
 #' @param preset `"publication"`, `"metro"`, or `"monochrome"`.
 #' @param edge_colour Route colour in the publication and monochrome presets.
@@ -81,7 +90,9 @@
 #'   closer together; only then do keys move to another row.
 #' @param legend_title Title of the role legend; `NULL` draws none.
 #'   `ggplot2::labs(shape = )` added to a plot replaces it.
-#' @param palette Colours for path-cover lines in the metro preset.
+#' @param palette Colours for path-cover lines in the metro preset. The
+#'   default leaves out the blue and vermillion of the exposure and outcome
+#'   and their near neighbours.
 #' @param ... Not used. An argument that `metro_style()` does not take is an
 #'   error that suggests the setting it most likely stands for, such as
 #'   `exposure_colour` for `exposure_color`.
