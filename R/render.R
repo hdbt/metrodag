@@ -1487,10 +1487,22 @@ makeContent.metrodag_grob <- function(x)
   gp_text <- grid::gpar(fontsize = cfg$label_size * 72.27 / 25.4,
     fontfamily = cfg$family, fontface = cfg$text_options$fontface,
     lineheight = cfg$text_options$lineheight, col = cfg$text_options$colour)
+  # Rank headers are drawn by ggplot2 as axis labels outside the panel, with
+  # the text element of the final theme when it is known.
+  text <- cfg$header_text
+  gp_header <- if (is.null(text)) grid::gpar(fontsize = cfg$label_size * 72.27 / 25.4,
+    fontfamily = cfg$family, fontface = "bold", lineheight = cfg$text_options$lineheight) else
+    grid::gpar(fontsize = text$size, fontfamily = if (is.null(text$family)) cfg$family else text$family,
+      fontface = if (is.null(text$face)) "plain" else text$face,
+      lineheight = if (is.null(text$lineheight)) 1 else text$lineheight)
   # A device without font fallback may draw characters outside Latin-1
   # wrongly: labels, rank headers and the text that ggplot2 draws around the
-  # panel (titles, legend entries), given by .metro_configure_gtable().
-  glyphs <- .metro_missing_glyphs(c(n$label, x$headers$label, cfg$figure_text), cfg$diagnostic_state)
+  # panel (titles, legend entries), given by .metro_configure_gtable(), each
+  # in its own font.
+  runs <- rbind(.metro_text_runs(n$label, gp_text$fontfamily, gp_text$font),
+    if (!isTRUE(text$blank)) .metro_text_runs(x$headers$label, gp_header$fontfamily, gp_header$font),
+    cfg$figure_text)
+  glyphs <- .metro_missing_glyphs(runs, cfg$diagnostic_state)
   if (!is.null(glyphs)) {
     glyphs <- .metro_glyph_message(glyphs)
     report("text_glyph", "warning", glyphs$message, suggestion = glyphs$suggestion)
@@ -1504,15 +1516,9 @@ makeContent.metrodag_grob <- function(x)
   vertical <- pmax(0, grid::convertHeight(margin[c(3L, 1L)], "mm", valueOnly = TRUE))
   bounds <- c(-horizontal[1L], width + horizontal[2L], -vertical[1L], height + vertical[2L])
   bounds <- .metro_visible_bounds(bounds, width, height, cfg$clip)
-  # Rank headers are drawn by ggplot2 as axis labels outside the panel. Report
-  # neighbours that overlap along the axis at this size.
-  text <- cfg$header_text
+  # Report rank headers that overlap their neighbours along the axis at this
+  # size.
   if (!is.null(x$headers) && !is.null(cfg$rank_header) && nrow(x$headers) > 1L && !isTRUE(text$blank)) {
-    gp_header <- if (is.null(text)) grid::gpar(fontsize = cfg$label_size * 72.27 / 25.4,
-      fontfamily = cfg$family, fontface = "bold", lineheight = cfg$text_options$lineheight) else
-      grid::gpar(fontsize = text$size, fontfamily = if (is.null(text$family)) cfg$family else text$family,
-        fontface = if (is.null(text$face)) "plain" else text$face,
-        lineheight = if (is.null(text$lineheight)) 1 else text$lineheight)
     along_x <- (cfg$rank_header$side == "top") != isTRUE(cfg$flipped)
     # Rotated headers are measured by their rotated extent along the axis.
     grobs <- lapply(x$headers$label, grid::textGrob, gp = gp_header,

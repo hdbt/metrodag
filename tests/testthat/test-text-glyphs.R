@@ -2,16 +2,18 @@
 # message: the base pdf() and postscript() convert it to a single-byte
 # encoding, and the Cairo devices of an R without Pango (R for Windows and
 # macOS) draw a character that their font lacks as an empty box and do not
-# shape text. Figures drawn on them warn about such text. The device test is
-# replaced here so that the warning can be checked on every platform; svglite
-# draws the files, as it needs no fonts for these characters to be measured
-# without warnings.
+# shape text. Figures drawn on them warn about such text. The device test,
+# and the test of which characters a font has, are replaced here so that the
+# warning can be checked on every platform, whatever its fonts; svglite draws
+# the files, as it needs no fonts for these characters to be measured without
+# warnings.
 
 .glyph_chain <- .test_once(function() layout_metro_dag(metrodag_examples("chain")))
 
-.without_fallback <- function(device = "cairo_pdf", env = parent.frame())
+# By default the fonts are not known, as on systems other than Windows.
+.without_fallback <- function(device = "cairo_pdf", glyphs = function(...) NULL, env = parent.frame())
   testthat::local_mocked_bindings(.metro_device_without_fallback = function(...) device,
-    .package = "metrodag", .env = env)
+    .metro_font_glyphs = glyphs, .package = "metrodag", .env = env)
 
 test_that("text outside Latin-1 warns on a device without font fallback", {
   skip_if_not_installed("svglite")
@@ -37,7 +39,7 @@ test_that("the warning says what the device does and what draws the text", {
   layout <- .glyph_chain()
   glyph_issue <- function(device, labels, cairo = TRUE) {
     testthat::local_mocked_bindings(.metro_device_without_fallback = function(...) device,
-      .metro_cairo_available = function() cairo, .package = "metrodag")
+      .metro_font_glyphs = function(...) NULL, .metro_cairo_available = function() cairo, .package = "metrodag")
     report <- diagnose_metro_dag(plot_metro_dag(layout, labels = labels, legend = FALSE), width = 160,
       device = "svg")
     as.list(report$issues[report$issues$type == "text_glyph", c("message", "suggestion")])
@@ -67,6 +69,53 @@ test_that("the warning says what the device does and what draws the text", {
   rtl <- glyph_issue("svg", c(B = "\u05e9\u05dc\u05d5\u05dd"))
   expect_match(rtl$message, "^The svg\\(\\) device draws right-to-left text")
   expect_identical(rtl$suggestion, "Save as SVG with svglite or as PNG with ragg.")
+})
+
+test_that("each text is checked in its own font for characters that need no shaping", {
+  skip_if_not_installed("svglite")
+  # The font of "Full" has every character, that of "Latin" none outside
+  # Latin-1, and others are not known.
+  calls <- character()
+  .without_fallback(glyphs = function(codes, family, face = 1L) {
+    calls <<- c(calls, paste(family, face))
+    switch(family, Full = rep(TRUE, length(codes)), Latin = rep(FALSE, length(codes)), NULL)
+  })
+  testthat::local_mocked_bindings(.metro_check_family = function(...) invisible(TRUE), .package = "metrodag")
+  layout <- .glyph_chain()
+  glyph_message <- function(plot) {
+    report <- diagnose_metro_dag(plot, width = 160, device = "svg")
+    report$issues$message[report$issues$type == "text_glyph"]
+  }
+  labels <- c(A = "X\u2081", B = "\u672a\u6765", C = "\u05e9\u05dc\u05d5\u05dd", D = "\u0915\u093f")
+  # A font with the characters leaves right-to-left text and scripts that
+  # need shaping, which no font helps.
+  full <- glyph_message(plot_metro_dag(layout, labels = labels, legend = FALSE, family = "Full"))
+  expect_false(grepl("empty boxes", full, fixed = TRUE))
+  expect_match(full, "reversed in any font: \"\u05d5\" (U+05D5)", fixed = TRUE)
+  expect_match(full, "Devanagari need, in any font: \"\u0915\" (U+0915)", fixed = TRUE)
+  expect_identical(glyph_message(plot_metro_dag(layout, labels = labels[1:2], legend = FALSE, family = "Full")),
+    character())
+  # Characters that the font lacks are named as such.
+  expect_identical(glyph_message(plot_metro_dag(layout, labels = labels[1:2], legend = FALSE, family = "Latin")),
+    paste("The cairo_pdf() device draws characters that its font lacks as empty boxes: \"\u2081\" (U+2081),",
+      "\"\u672a\" (U+672A) and \"\u6765\" (U+6765). Choose a `family` whose font has them, or save as SVG with",
+      "svglite or as PNG with ragg."))
+  # A title is checked in the font of its theme element.
+  titled <- function(family) plot_metro_dag(layout, labels = labels[1:2], legend = FALSE, family = "Full") +
+    ggplot2::labs(title = "\u03b1 level") + ggplot2::theme(plot.title = ggplot2::element_text(family = family))
+  expect_identical(glyph_message(titled("Full")), character())
+  expect_match(glyph_message(titled("Latin")), "lacks as empty boxes: \"\u03b1\" (U+03B1). Choose", fixed = TRUE)
+  expect_match(glyph_message(titled("Other")), "cannot check the font for these: \"\u03b1\" (U+03B1).",
+    fixed = TRUE)
+  expect_match(glyph_message(plot_metro_dag(layout, labels = labels[1:2], legend = FALSE, family = "Latin") +
+    ggplot2::labs(title = "\u03b1 level") + ggplot2::theme(plot.title = ggplot2::element_text(family = "Other"))),
+    paste("(U+6765); it may draw these as empty boxes too, as metrodag cannot check their font:",
+      "\"\u03b1\" (U+03B1)."), fixed = TRUE)
+  # Labels are checked in their face, and rank headers in bold.
+  calls <- character()
+  glyph_message(plot_metro_dag(layout, rank_labels = c("Wave \u2160", "W2", "W3", "W4"), labels = labels[1L],
+    legend = FALSE, family = "Full", fontface = "italic"))
+  expect_setequal(calls, c("Full 3", "Full 2"))
 })
 
 test_that("Latin-1 text and typographic punctuation do not warn", {
@@ -219,4 +268,45 @@ test_that("the devices without font fallback are the base ones and Cairo ones wi
   text <- iconv(rawToChar(bytes), "CP1252", "UTF-8")
   skip_if(is.na(text), "iconv cannot convert from CP1252")
   expect_setequal(utf8ToInt(text), .metro_cp1252_extra)
+})
+
+# The tests below use the fonts of Windows. There, without Pango, Cairo draws
+# a family in the font that systemfonts finds for it, as reading the fonts
+# embedded in cairo_pdf() files showed.
+test_that("on Windows, the fonts that Cairo draws are checked with systemfonts", {
+  skip_if_not_installed("systemfonts")
+  if (.Platform$OS.type != "windows") {
+    # Elsewhere Cairo finds fonts with fontconfig, which is not checked.
+    expect_null(.metro_font_glyphs(0x2081L, "sans"))
+    skip("Cairo draws the fonts that systemfonts finds only on Windows")
+  }
+  skip_if_not(all(c("Arial", "Times New Roman", "Microsoft YaHei") %in% systemfonts::system_fonts()$family),
+    "Arial, Times New Roman and Microsoft YaHei are not installed")
+  # Arial, the font of "sans", lacks subscript digits and Chinese, and has
+  # Greek and Hebrew letters, in every face.
+  for (face in 1:4) expect_identical(.metro_font_glyphs(c(0x2081L, 0x672AL, 0x03B1L, 0x05E9L), "sans", face),
+    c(FALSE, FALSE, TRUE, TRUE), info = face)
+  # Times New Roman, the font of "serif", has subscript digits.
+  expect_true(.metro_font_glyphs(0x2081L, "serif"))
+  # Microsoft YaHei has no italic font; Cairo slants its regular one.
+  expect_true(.metro_font_glyphs(0x672AL, "Microsoft YaHei", 3L))
+  # The font of these is chosen by the system, or by the device.
+  for (family in c("mono", "Times", "No such font family", ""))
+    expect_null(.metro_font_glyphs(0x2081L, family), info = family)
+})
+
+test_that("a figure in a font that has its characters exports without the warning", {
+  skip_if_not_installed("systemfonts")
+  skip_if_not(.Platform$OS.type == "windows" && .metro_cairo_available() && !.metro_cairo_pango(),
+    "the fonts that Cairo draws are checked only on Windows")
+  skip_if_not("Microsoft YaHei" %in% systemfonts::system_fonts()$family, "Microsoft YaHei is not installed")
+  layout <- .glyph_chain()
+  file <- tempfile(fileext = ".pdf")
+  on.exit(unlink(file), add = TRUE)
+  chinese <- plot_metro_dag(layout, labels = c(B = "\u672a\u6765"), legend = FALSE, family = "Microsoft YaHei")
+  expect_no_warning(save_metro_dag(file, chinese, width = 140))
+  arial <- plot_metro_dag(layout, labels = c(B = "\u672a\u6765"), legend = FALSE)
+  warning <- expect_warning(save_metro_dag(file, arial, width = 140), class = "metrodag_render_warning")
+  expect_match(conditionMessage(warning), paste("The cairo_pdf() device draws characters that its font lacks as",
+    "empty boxes: \"\u672a\" (U+672A) and \"\u6765\" (U+6765)."), fixed = TRUE)
 })

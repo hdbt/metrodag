@@ -166,12 +166,17 @@ character that the font lacks as an empty box: choose a \code{family} whose
 font has it. Whatever the font, they draw right-to-left text, such as
 Hebrew or Arabic, reversed, and do not join or reorder letters as
 scripts such as Devanagari need: save such figures as SVG with svglite
-or as PNG with ragg. metrodag does not check which characters a font
-has, so the warning remains after a suitable family is chosen. A knitr
-chunk is checked for the devices that its \code{dev} option names. Dashes,
-curly quotes and the euro sign, which common text fonts have, are not
-reported. In a patchwork composition, only labels and rank headers are
-checked, unless a plot is placed with
+or as PNG with ragg. On Windows, with the optional systemfonts package,
+the font of each text is checked, and of the characters that need no
+shaping (Latin, Greek and Cyrillic letters, symbols such as subscripts
+and arrows, and Chinese, Japanese and Korean characters) only those that
+it lacks are named. Elsewhere, without systemfonts, and for \code{"mono"} or
+a family that systemfonts cannot find, the fonts are not checked: every
+such character is named, and the warning remains after a suitable
+family is chosen. A knitr chunk is checked for the devices that its
+\code{dev} option names. Dashes, curly quotes and the euro sign, which common
+text fonts have, are not reported. In a patchwork composition, only
+labels and rank headers are checked, unless a plot is placed with
 \code{patchwork::wrap_elements(full = as_metro_grob(p))}, which checks its
 titles and legend entries too.
 \item \code{render_warning} (warning): the device or ggplot2 warned while drawing;
