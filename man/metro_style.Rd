@@ -26,6 +26,7 @@ metro_style(
   legend_position = NULL,
   legend_columns = NULL,
   palette = NULL,
+  legend_title = NULL,
   ...
 )
 }
@@ -90,6 +91,9 @@ tips remain distinct: \code{"capped"} (at most 1.5 times \code{node_size}),
 \item{legend_columns}{Maximum number of legend keys per row.}
 
 \item{palette}{Colours for path-cover lines in the metro preset.}
+
+\item{legend_title}{Title of the role legend; \code{NULL} draws none.
+\code{ggplot2::labs(shape = )} added to a plot replaces it.}
 
 \item{...}{Not used. An argument that \code{metro_style()} does not take is an
 error that suggests the setting it most likely stands for, such as

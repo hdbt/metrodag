@@ -211,7 +211,10 @@
   plot <- .metro_annotation_room(plot, theme, table)
   values <- attr(plot, "metrodag_legend_values")
   labels <- attr(plot, "metrodag_legend_labels")
-  if (!is.null(labels)) {
+  keys <- names(labels)
+  # A shape scale added to the plot keeps its own labels.
+  ours <- !is.null(values) && identical(plot$scales$get_scales("shape")$breaks, keys)
+  if (ours && !is.null(values$group_mark)) {
     element <- ggplot2::calc_element("legend.text", theme)
     gp <- grid::gpar(fontsize = element$size, fontfamily = element$family,
       fontface = element$face, lineheight = element$lineheight)
@@ -230,8 +233,7 @@
       table <- built
       break
     }
-    plot <- plot + ggplot2::guides(shape = ggplot2::guide_legend(nrow = rows, order = 97L,
-      byrow = TRUE, override.aes = as.list(values)))
+    plot <- plot + ggplot2::guides(shape = .metro_role_guide(rows, keys))
   }
   if (keep_table && is.null(table)) table <- ggplot2::ggplotGrob(plot)
   list(plot = plot, table = if (keep_table) table, relative = .metro_theme_relative(theme))

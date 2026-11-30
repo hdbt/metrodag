@@ -12,7 +12,7 @@
     arrow_length = NULL, arrow_angle = 25,
     casing_width = 0.8, outline_width = NULL, station_scaling = "capped",
     legend_labels = .metro_legend_label_defaults, legend_position = "bottom",
-    legend_columns = 3L, palette = .metro_palette)
+    legend_columns = 3L, legend_title = NULL, palette = .metro_palette)
   if (preset == "monochrome") {
     base$node_outline <- "#24292E"
     base$exposure_fill <- "#24292E"; base$exposure_colour <- "#24292E"
@@ -76,6 +76,8 @@
 #'   `unobserved`.
 #' @param legend_position `"bottom"`, `"top"`, `"left"`, or `"right"`.
 #' @param legend_columns Maximum number of legend keys per row.
+#' @param legend_title Title of the role legend; `NULL` draws none.
+#'   `ggplot2::labs(shape = )` added to a plot replaces it.
 #' @param palette Colours for path-cover lines in the metro preset.
 #' @param ... Not used. An argument that `metro_style()` does not take is an
 #'   error that suggests the setting it most likely stands for, such as
@@ -99,7 +101,7 @@ metro_style <- function(preset = "publication", edge_colour = NULL,
   arrow_angle = NULL, casing_width = NULL, outline_width = NULL,
   selected_fill = NULL, outcome_marker = NULL,
   station_scaling = NULL, legend_labels = NULL, legend_position = NULL,
-  legend_columns = NULL, palette = NULL, ...) {
+  legend_columns = NULL, palette = NULL, legend_title = NULL, ...) {
   .metro_check_dots(list(...), "metro_style()", names(formals(sys.function())))
   preset <- .assert_scalar_choice(preset, c("publication", "metro", "monochrome"), "preset")
   style <- .metro_style_presets(preset)
@@ -154,6 +156,11 @@ metro_style <- function(preset = "publication", edge_colour = NULL,
   if (!is.null(legend_columns)) {
     .assert_number(legend_columns, "legend_columns", minimum = 1, integer = TRUE)
     style$legend_columns <- as.integer(legend_columns)
+  }
+  if (!is.null(legend_title)) {
+    if (!is.character(legend_title) || length(legend_title) != 1L || is.na(legend_title))
+      stop("`legend_title` must be NULL or a single string.", call. = FALSE)
+    style$legend_title <- legend_title
   }
   if (!is.null(palette)) {
     if (!is.character(palette) || !length(palette) || anyNA(palette))
