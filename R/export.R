@@ -19,16 +19,36 @@
 .metro_cairo_pango <- function()
   isTRUE(tryCatch(nzchar(grDevices::grSoftVersion()[["pango"]]), error = function(e) FALSE))
 
-# Whether the device `device` (by default the current one) draws each
-# character from the requested font alone, with no fallback font for the
-# characters it lacks and no shaping of right-to-left text: the base pdf()
-# and postscript() devices, and the Cairo devices cairo_pdf(), cairo_ps() and
-# svg() of an R whose Cairo does not use Pango. Cairo bitmaps share their
-# names with other bitmap devices, so they are not detected. Tests replace
-# this function to check the warning about such text on any platform.
-.metro_device_without_fallback <- function(device = names(grDevices::dev.cur())) {
-  device %in% c("pdf", "postscript") ||
-    (device %in% c("cairo_pdf", "cairo_ps", "svg") && !.metro_cairo_pango())
+# The name of the device `device` (by default the current one) if it has no
+# font fallback, and "" otherwise. These are the base pdf() and postscript()
+# devices, which convert text to a single-byte encoding, and the Cairo
+# devices cairo_pdf(), cairo_ps() and svg() of an R whose Cairo does not use
+# Pango, which draw each character from the requested font alone and do not
+# shape text. Cairo bitmaps share their names with other bitmap devices, so
+# they are not detected. `device` may name several devices, as for a knitr
+# chunk; then a base device is named first. Tests replace this function to
+# check the warning about such text on any platform.
+.metro_device_without_fallback <- function(device = .metro_current_device()) {
+  base <- intersect(device, c("pdf", "postscript"))
+  if (length(base)) return(base[1L])
+  cairo <- intersect(device, c("cairo_pdf", "cairo_ps", "svg"))
+  if (length(cairo) && !.metro_cairo_pango()) cairo[1L] else ""
+}
+
+# The name of the current device. knitr draws a chunk on the devices that
+# its option `dev` names, except that it draws a chunk for other devices,
+# such as tiff() and jpeg(), on pdf(NULL) and then draws the recorded figure
+# again on those devices. While knitr draws on such a PDF device, which has
+# no file, the chunk's devices are returned instead. A PDF device with a
+# file, such as one opened by ggsave() in a chunk, is returned as itself.
+.metro_current_device <- function() {
+  current <- grDevices::dev.cur()
+  name <- names(current)
+  if (!identical(name, "pdf") || !isTRUE(getOption("knitr.in.progress")) ||
+      !is.null(attr(get(".Devices", envir = baseenv())[[current]], "filepath")) ||
+      !requireNamespace("knitr", quietly = TRUE)) return(name)
+  devices <- knitr::opts_current$get("dev")
+  if (is.character(devices) && length(devices)) devices else name
 }
 
 # The characters that Windows code page 1252 adds to Latin-1: typographic
@@ -48,36 +68,245 @@
   sort(unique(as.integer(codes)))
 }
 
-# The code points of `text` outside Latin-1 when the current device has no
-# font fallback, such as subscript digits or Chinese, Hebrew or Arabic
-# letters, which it may draw as empty boxes or in the wrong order. Those
-# already reported to `state`, which collects the drawing problems of a
-# figure, are left out, so that a comparison reports its shared text once.
-.metro_missing_glyphs <- function(text, state = NULL) {
-  if (!.metro_device_without_fallback()) return(integer())
-  codes <- .metro_beyond_latin1(text)
-  if (!is.null(state)) {
-    codes <- setdiff(codes, state$glyphs)
-    state$glyphs <- c(state$glyphs, codes)
+# The Unicode blocks of right-to-left scripts: Hebrew, Arabic, Syriac,
+# Thaana, N'Ko and others, with their presentation forms, as rows of first
+# and last code points.
+.metro_rtl_blocks <- matrix(c(0x0590L, 0x08FFL, 0xFB1DL, 0xFDFFL, 0xFE70L, 0xFEFCL,
+  0x10800L, 0x10FFFL, 0x1E800L, 0x1EFFFL), ncol = 2L, byrow = TRUE)
+
+# The Unicode blocks whose characters need no shaping, so that a device
+# without it draws them correctly, one glyph per character from left to
+# right, when its font has them: Latin, Greek, Cyrillic, Armenian and
+# Georgian letters, spaces and punctuation, subscripts and superscripts,
+# currency, arrows, mathematical and other symbols, and Chinese, Japanese and
+# Korean characters. Other characters, such as combining marks and the
+# letters of Devanagari or Thai, need a device to join, reorder or place them.
+.metro_unshaped_blocks <- matrix(c(0x0100L, 0x02FFL, 0x0370L, 0x0482L, 0x048AL, 0x058FL,
+  0x10A0L, 0x10FFL, 0x1E00L, 0x1FFFL, 0x2000L, 0x200AL, 0x2010L, 0x2027L, 0x202FL, 0x205FL,
+  0x2070L, 0x20CFL, 0x2100L, 0x2BFFL, 0x2E80L, 0x9FFFL, 0xAC00L, 0xD7A3L, 0xF900L, 0xFAFFL,
+  0xFF01L, 0xFFEFL, 0x1D400L, 0x1D7FFL, 0x20000L, 0x3FFFFL), ncol = 2L, byrow = TRUE)
+
+# Whether each code point of `codes` lies in one of the blocks `blocks`.
+.metro_in_blocks <- function(codes, blocks)
+  vapply(codes, function(code) any(code >= blocks[, 1L] & code <= blocks[, 2L]), logical(1))
+
+# The font folders of Windows: the system's and the user's.
+.metro_windows_font_folders <- function()
+  c(file.path(Sys.getenv("WINDIR"), "Fonts"),
+    file.path(Sys.getenv("LOCALAPPDATA"), "Microsoft", "Windows", "Fonts"))
+
+# Whether each font of `font`, rows of systemfonts::system_fonts() or
+# font_info(), is a static font installed in Windows: its file is in one of
+# the font folders `folders`, and by the rows of systemfonts::system_fonts()
+# `fonts`, neither it nor any font of its family is variable. Windows does
+# not know the fonts that systemfonts adds itself, such as those in a
+# project's fonts folder, and knows a variable font only by the names of its
+# instances, such as "Segoe UI Variable Text" for the family "Segoe UI
+# Variable". Tests pass their own `fonts` and `folders`.
+.metro_static_windows_font <- function(font, fonts = systemfonts::system_fonts(),
+  folders = .metro_windows_font_folders()) {
+  key <- function(path) tolower(sub("/+$", "", gsub("\\", "/", as.character(path), fixed = TRUE)))
+  paths <- key(fonts$path)
+  families <- tolower(fonts$family)
+  variable <- if (is.logical(fonts$variable)) fonts$variable else rep(NA, length(paths))
+  vapply(seq_along(font$path), function(i) {
+    path <- key(font$path[i])
+    own <- !is.na(paths) & paths == path & fonts$index %in% font$index[i]
+    family <- !is.na(families) & families == tolower(font$family[i])
+    isTRUE(dirname(path) %in% key(folders)) && any(own) && all(variable[own | family] %in% FALSE)
+  }, logical(1))
+}
+
+# The letters whose advances tell fonts apart (.metro_font_glyphs()).
+.metro_probe_text <- c(letters, LETTERS)
+
+# The advances of the letters .metro_probe_text on the current device, in
+# big points, in the family `family` and the face `face` at 1000 points.
+# Tests replace this function to check .metro_font_glyphs() on any device.
+.metro_device_advances <- function(family, face) {
+  grid::pushViewport(grid::viewport(gp = grid::gpar(fontfamily = family, fontface = face, fontsize = 1000,
+    cex = 1)))
+  on.exit(grid::popViewport())
+  grid::convertWidth(grid::stringWidth(.metro_probe_text), "bigpts", valueOnly = TRUE)
+}
+
+# The advances of the letters .metro_probe_text in the font file `path` and
+# face `index`, in big points at 1000 points, kept for the session, as
+# systemfonts::glyph_info() takes a while.
+.metro_font_advance_cache <- new.env(parent = emptyenv())
+.metro_font_advances <- function(path, index) {
+  key <- paste(path, index)
+  if (is.null(.metro_font_advance_cache[[key]])) assign(key, systemfonts::glyph_info(.metro_probe_text,
+    path = path, index = index, size = 1000, res = 72)$x_advance, envir = .metro_font_advance_cache)
+  .metro_font_advance_cache[[key]]
+}
+
+# Whether the font in which the current device draws text of the family
+# `family` and the face `face` (1 to 4) has the characters `codes`: a
+# logical vector, or NULL where that is not known. Only the Cairo devices of
+# R for Windows are checked, with the optional systemfonts package. Without
+# Pango, Cairo draws each string in the one font that Windows finds for the
+# family and the face, or in Arial where Windows finds no such family, as
+# reading the fonts embedded in cairo_pdf() files showed with R 4.5 and
+# Cairo 1.18. "sans" and "serif" are Arial and Times New Roman. Windows does
+# not find every family that systemfonts lists, such as "Cooper Black",
+# which it knows as a weight of "Cooper", and may choose a font of a family
+# for a face that systemfonts would not, such as the Black font of Roboto
+# for bold. So a font that systemfonts lists for the family counts only if
+# it is a static font installed in Windows (.metro_static_windows_font()) and
+# the device draws text of the family and the face with its advances: those
+# of the letters agree to 1% of the font size. Fonts differ in some of these
+# by far more, unless one copies the metrics of another, as Liberation Sans
+# copies those of Arial, or all are one width, as in a monospaced family;
+# each font that counts must have a character. Elsewhere, and where R's
+# Cairo uses FreeType, Cairo finds fonts with fontconfig, which was not
+# compared with systemfonts. Tests replace this function to check the
+# warning with the fonts of any system.
+.metro_font_glyphs <- function(codes, family, face = 1L) {
+  # grSoftVersion() names FreeType under "cairoFT" when R's Cairo uses it.
+  freetype <- tryCatch(nzchar(grDevices::grSoftVersion()[["cairoFT"]]), error = function(e) NA)
+  if (.Platform$OS.type != "windows" || !isFALSE(freetype) || !isTRUE(face %in% 1:4) ||
+      !is.character(family) || length(family) != 1L || is.na(family) || !nzchar(family) ||
+      !names(grDevices::dev.cur()) %in% c("cairo_pdf", "cairo_ps", "svg") ||
+      !requireNamespace("systemfonts", quietly = TRUE)) return(NULL)
+  name <- switch(family, sans = "Arial", serif = "Times New Roman", family)
+  tryCatch({
+    fonts <- systemfonts::system_fonts()
+    members <- which(tolower(fonts$family) == tolower(name))
+    members <- members[.metro_static_windows_font(list(path = fonts$path[members], index = fonts$index[members],
+      family = fonts$family[members]), fonts)]
+    if (!length(members)) return(NULL)
+    drawn <- .metro_device_advances(family, face)
+    has <- NULL
+    for (i in members) {
+      advance <- .metro_font_advances(fonts$path[i], fonts$index[i])
+      if (length(advance) != length(drawn) || !isTRUE(all(abs(advance - drawn) <= 10))) next
+      found <- systemfonts::glyph_info(intToUtf8(codes, multiple = TRUE), path = fonts$path[i],
+        index = fonts$index[i])$index != 0L
+      has <- if (is.null(has)) found else has & found
+    }
+    has
+  }, error = function(e) NULL)
+}
+
+# The characters of the text runs `runs` (.metro_text_runs()) that the
+# current device may draw wrongly, as a list of the device's name (from
+# .metro_device_without_fallback()) and the code points outside Latin-1, by
+# what the device does with them. The base devices draw each of them as a
+# dot or a similar character (`encoding`). Cairo devices without Pango draw
+# right-to-left text reversed (`rtl`) and do not join, reorder or place the
+# characters of other scripts that need it (`shaped`), whatever the font. Of
+# the characters that need no shaping, they draw those that the font of
+# their text lacks as empty boxes (`lacks`); where that font is not known
+# (.metro_font_glyphs()), the characters are reported as `unknown`. NULL
+# when there is nothing to report. Code points already reported to `state`,
+# which collects the drawing problems of a figure, are left out, so that a
+# comparison reports its shared text once.
+.metro_missing_glyphs <- function(runs, state = NULL) {
+  device <- .metro_device_without_fallback()
+  if (!nzchar(device)) return(NULL)
+  codes <- .metro_beyond_latin1(runs$text)
+  if (!is.null(state)) codes <- setdiff(codes, state$glyphs)
+  if (!length(codes)) return(NULL)
+  found <- if (device %in% c("pdf", "postscript")) list(encoding = codes) else {
+    rtl <- .metro_in_blocks(codes, .metro_rtl_blocks)
+    unshaped <- codes[.metro_in_blocks(codes, .metro_unshaped_blocks)]
+    # A character is drawn well only if the fonts of all its text have it.
+    lacks <- doubt <- fine <- integer()
+    for (group in split(runs, list(runs$family, runs$face), drop = TRUE)) {
+      mine <- intersect(unshaped, .metro_beyond_latin1(group$text))
+      if (!length(mine)) next
+      has <- .metro_font_glyphs(mine, group$family[1L], group$face[1L])
+      if (is.null(has)) doubt <- c(doubt, mine) else {
+        lacks <- c(lacks, mine[!has])
+        fine <- c(fine, mine[has])
+      }
+    }
+    fine <- setdiff(fine, c(lacks, doubt))
+    list(lacks = intersect(unshaped, lacks), unknown = setdiff(unshaped, c(lacks, fine)), rtl = codes[rtl],
+      shaped = setdiff(codes[!rtl], unshaped))
   }
-  codes
+  reported <- unlist(found, use.names = FALSE)
+  if (!length(reported)) return(NULL)
+  if (!is.null(state)) state$glyphs <- c(state$glyphs, reported)
+  c(list(device = device), found)
 }
 
-# The warning for the code points `codes` of .metro_missing_glyphs().
-.metro_glyph_message <- function(codes) {
-  shown <- sprintf("\"%s\" (U+%04X)", vapply(codes, intToUtf8, character(1)), codes)
-  sprintf(paste("Characters outside Latin-1 may be drawn as empty boxes, or reversed in right-to-left",
-    "text, as the device has no font fallback: %s. Check the figure, choose a `family` whose font has",
-    "them, or save as SVG with svglite or as PNG with ragg."), .metro_quote_list(shown, max = 6L, quote = ""))
+# What a device without font fallback does with each kind of character of
+# .metro_missing_glyphs().
+.metro_glyph_problems <- c(
+  encoding = "draws characters outside its single-byte encoding as dots or similar characters",
+  lacks = "draws characters that its font lacks as empty boxes",
+  unknown = paste("draws characters that its font lacks as empty boxes, and metrodag cannot check the",
+    "font for these"),
+  rtl = "draws right-to-left text, such as Hebrew or Arabic, reversed in any font",
+  shaped = paste("may not join or reorder letters, or place marks, as scripts such as Devanagari need, in",
+    "any font"))
+
+# The warning and the suggestion for `found`, from .metro_missing_glyphs():
+# what the device does with the characters, and what draws them correctly.
+.metro_glyph_message <- function(found) {
+  kinds <- intersect(names(.metro_glyph_problems), names(found)[lengths(found) > 0L])
+  problems <- .metro_glyph_problems
+  if ("lacks" %in% kinds)
+    problems[["unknown"]] <- "may draw these as empty boxes too, as metrodag cannot check their font"
+  problem <- paste(vapply(kinds, function(kind) sprintf("%s: %s", problems[[kind]],
+    .metro_quote_list(sprintf("\"%s\" (U+%04X)", vapply(found[[kind]], intToUtf8, character(1)), found[[kind]]),
+      max = 6L, quote = "")), character(1)), collapse = "; it ")
+  svg_png <- "as SVG with svglite or as PNG with ragg"
+  # A family helps only with characters that need no shaping.
+  family <- if (any(c("lacks", "unknown") %in% kinds))
+    "; for the other characters, a `family` whose font has them also works"
+  remedy <- if ("encoding" %in% kinds) {
+    # save_metro_dag() uses Cairo where R has it, and the same base devices
+    # otherwise. Cairo without Pango draws only characters that need no
+    # shaping, and only in a family whose font has them. LaTeX cannot
+    # include the SVG files of R Markdown's "svglite" device.
+    cairo <- if (.metro_cairo_available()) {
+      if (.metro_cairo_pango()) "with save_metro_dag(), which uses Cairo, or " else
+      if (all(.metro_in_blocks(found$encoding, .metro_unshaped_blocks)))
+        "with save_metro_dag(), which uses Cairo, in a `family` whose font has them, or "
+    }
+    paste0("Save ", cairo, svg_png, "; in R Markdown, use a device such as \"ragg_png\", or \"svglite\" for",
+      " HTML output.")
+  } else
+    if (any(c("rtl", "shaped") %in% kinds)) paste0("Save ", svg_png, family, ".") else
+    paste0("Choose a `family` whose font has them, or save ", svg_png, ".")
+  list(message = sprintf("The %s() device %s. %s", found$device, problem, remedy),
+    suggestion = gsub("`", "", remedy, fixed = TRUE))
 }
 
-# The character labels of the text grobs in `grob`, a gtable or any other
-# grob: the titles, legend entries and axis text (rank headers) that ggplot2
-# builds. MetroDAG labels are made only when their panel is drawn.
+# Text runs: the strings `text`, with the font family and face (1 to 4) in
+# which they are drawn, as a data frame.
+.metro_text_runs <- function(text = character(), family = "", face = 1L) {
+  text <- as.character(text)
+  data.frame(text = text, family = rep(if (is.null(family)) "" else as.character(family)[1L], length(text)),
+    face = rep(if (is.null(face)) 1L else as.integer(face)[1L], length(text)), stringsAsFactors = FALSE)
+}
+
+# The text of the text grobs in `grob`, a gtable or any other grob, as text
+# runs (.metro_text_runs()): the titles, legend entries and axis text (rank
+# headers) that ggplot2 builds. A grob without a font family or face of its
+# own is drawn in those of the grob holding it. MetroDAG labels are made only
+# when their panel is drawn.
 .metro_grob_text <- function(grob) {
-  if (inherits(grob, "text")) return(if (is.character(grob$label)) grob$label else character())
-  children <- if (inherits(grob, "gtable")) grob$grobs else if (inherits(grob, "gTree")) grob$children
-  as.character(unlist(lapply(children, .metro_grob_text), use.names = FALSE))
+  text <- family <- character()
+  face <- integer()
+  visit <- function(grob, inherited_family, inherited_face) {
+    if (!is.null(grob$gp$fontfamily)) inherited_family <- as.character(grob$gp$fontfamily)[1L]
+    if (!is.null(grob$gp$font)) inherited_face <- as.integer(grob$gp$font)[1L]
+    if (inherits(grob, "text")) {
+      if (!is.character(grob$label)) return(invisible())
+      text <<- c(text, grob$label)
+      family <<- c(family, rep(inherited_family, length(grob$label)))
+      face <<- c(face, rep(inherited_face, length(grob$label)))
+      return(invisible())
+    }
+    children <- if (inherits(grob, "gtable")) grob$grobs else if (inherits(grob, "gTree")) grob$children
+    for (child in children) visit(child, inherited_family, inherited_face)
+  }
+  visit(grob, "", 1L)
+  data.frame(text = text, family = family, face = face, stringsAsFactors = FALSE)
 }
 
 .metro_legend_grob <- function(table) {
@@ -660,9 +889,10 @@
 # A comparison passes each panel its cell as `size`, the fixed widths and
 # heights shared by its panels as `fixed` (mm), and its grid of panels as
 # `comparison` (columns, rows, gap, legend height), so that size advice can
-# be given for the whole figure, and the text of the whole figure as `text`.
-# Each panel learns the text drawn around it, which it checks for characters
-# that the device may not draw (.metro_missing_glyphs()).
+# be given for the whole figure, and the text of the whole figure as `text`
+# (text runs, from .metro_grob_text()). Each panel learns the text drawn
+# around it, which it checks for characters that the device may not draw
+# (.metro_missing_glyphs()).
 .metro_configure_gtable <- function(table, plot, size = NULL, fixed = NULL, comparison = NULL,
   text = NULL) {
   margin <- ggplot2::calc_element("plot.margin", ggplot2::theme_get() + plot$theme)
@@ -686,7 +916,7 @@
     list(size = element$size, face = element$face, family = element$family,
       lineheight = element$lineheight, angle = if (is.null(element$angle)) 0 else element$angle)
   }
-  figure_text <- unique(c(.metro_grob_text(table), text))
+  figure_text <- unique(rbind(.metro_grob_text(table), text))
   set_margin <- function(grob) {
     if (inherits(grob, "metrodag_grob")) {
       grob$config$label_margin <- margin

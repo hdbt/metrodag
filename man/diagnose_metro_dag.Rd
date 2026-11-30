@@ -153,17 +153,39 @@ Shorten \code{rank_labels}, break them over lines with \code{"\\n"}, or increase
 the width.
 \item \code{text_glyph} (warning): a label, title, legend entry or rank header has
 characters outside Latin-1, such as subscript digits or Chinese, Hebrew
-or Arabic script, and the device has no font fallback: the base \code{pdf()}
-and \code{postscript()} devices, and the Cairo devices (\code{cairo_pdf()},
-\code{cairo_ps()} and \code{svg()}) where R's Cairo draws text without Pango, as
-in R for Windows and macOS. A character that the font lacks is drawn as
-an empty box, and right-to-left text may be reversed. \code{message} names
-the characters. Check the figure, choose a \code{family} whose font has them,
-or save as SVG with svglite or as PNG with ragg. Dashes, curly quotes
-and the euro sign, which common text fonts have, are not reported. In a
-patchwork composition, only labels and rank headers are checked, unless
-a plot is placed with \code{patchwork::wrap_elements(full = as_metro_grob(p))},
-which checks its titles and legend entries too.
+or Arabic script, that the device may draw wrongly; \code{message} names
+them and says what the device does with them. The base \code{pdf()} and
+\code{postscript()} devices convert text to a single-byte encoding and draw
+other characters as dots or similar characters: on Windows, "X"
+followed by a subscript one becomes "X1", and R does not warn. Save with
+\code{\link[=save_metro_dag]{save_metro_dag()}}, which uses Cairo, with the limits below in R for
+Windows and macOS, or as SVG with svglite or as PNG with ragg; in R
+Markdown, use a device such as \code{"ragg_png"}, or \code{"svglite"} for HTML
+output. The Cairo devices \code{cairo_pdf()}, \code{cairo_ps()} and \code{svg()}
+draw text without Pango in R for Windows and macOS, and so draw a
+character that the font lacks as an empty box: choose a \code{family} whose
+font has it. Whatever the font, they draw right-to-left text, such as
+Hebrew or Arabic, reversed, and do not join or reorder letters as
+scripts such as Devanagari need: save such figures as SVG with svglite
+or as PNG with ragg. On Windows, with the optional systemfonts package,
+the font of each text is checked, and of the characters that need no
+shaping (Latin, Greek and Cyrillic letters, symbols such as subscripts
+and arrows, and Chinese, Japanese and Korean characters) only those that
+it lacks are named. A font is checked only if it is a static font
+installed in Windows and the widths of letters on the device are its
+own, as Windows draws some families that systemfonts finds in another
+font: variable fonts such as \code{"Segoe UI Variable"}, fonts that
+systemfonts adds itself, such as those in a project's fonts folder, and
+families such as \code{"Cooper Black"}, which Windows knows as a weight of
+\code{"Cooper"}. Elsewhere, without systemfonts, and for such families,
+\code{"mono"} or a family that systemfonts cannot find, the fonts are not
+checked: every such character is named, and the warning remains after a
+suitable family is chosen. A knitr chunk is checked for the devices that
+its \code{dev} option names. Dashes, curly quotes and the euro sign, which
+common text fonts have, are not reported. In a patchwork composition,
+only labels and rank headers are checked, unless a plot is placed with
+\code{patchwork::wrap_elements(full = as_metro_grob(p))}, which checks its
+titles and legend entries too.
 \item \code{render_warning} (warning): the device or ggplot2 warned while drawing;
 \code{message} gives the warning. Check the plot scales, device options and
 dimensions.

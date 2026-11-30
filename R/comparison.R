@@ -222,8 +222,8 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   arrangement <- list(columns = columns, rows = rows, gap = gap, legend = legend_height)
   # Every panel checks the text of the whole figure: the panels' titles and
   # the shared legend.
-  text <- unique(c(unlist(lapply(measured$tables, .metro_grob_text), use.names = FALSE),
-    .metro_grob_text(legend)))
+  text <- unique(do.call(rbind, c(lapply(measured$tables, .metro_grob_text),
+    list(.metro_grob_text(legend)))))
   tables <- lapply(seq_along(measured$tables), function(i) {
     g <- measured$tables[[i]]; g$widths <- widths; g$heights <- heights
     .metro_configure_gtable(g, plots[[i]], size, measured$fixed, arrangement, text)
