@@ -10,6 +10,74 @@
 # as an outline, which cannot be edited or searched.
 .metro_svglite_available <- function() requireNamespace("svglite", quietly = TRUE)
 
+# Whether R's Cairo is built with FreeType, as on Linux and macOS, which
+# gives its devices fallback fonts for characters the requested font lacks.
+# R for Windows builds Cairo without FreeType.
+.metro_cairo_freetype <- function()
+  isTRUE(tryCatch(nzchar(grDevices::grSoftVersion()[["cairoFT"]]), error = function(e) FALSE))
+
+# Whether the device `device` (by default the current one) draws each
+# character from the requested font alone, with no fallback font for the
+# characters it lacks and no shaping of right-to-left text: the base pdf()
+# and postscript() devices, and the Cairo devices cairo_pdf(), cairo_ps() and
+# svg() of an R whose Cairo has no FreeType. Cairo bitmaps share their names
+# with the Windows GDI devices, so they are not detected. Tests replace this
+# function to check the warning about such text on any platform.
+.metro_device_without_fallback <- function(device = names(grDevices::dev.cur())) {
+  device %in% c("pdf", "postscript") ||
+    (device %in% c("cairo_pdf", "cairo_ps", "svg") && !.metro_cairo_freetype())
+}
+
+# The characters that Windows code page 1252 adds to Latin-1: typographic
+# punctuation such as dashes and curly quotes, the euro sign and a few
+# letters. Every Windows text font has them, as does the encoding of the base
+# pdf() device on Windows, so they are not reported.
+.metro_cp1252_extra <- c(0x152L, 0x153L, 0x160L, 0x161L, 0x178L, 0x17DL, 0x17EL, 0x192L, 0x2C6L,
+  0x2DCL, 0x2013L, 0x2014L, 0x2018L, 0x2019L, 0x201AL, 0x201CL, 0x201DL, 0x201EL, 0x2020L, 0x2021L,
+  0x2022L, 0x2026L, 0x2030L, 0x2039L, 0x203AL, 0x20ACL, 0x2122L)
+
+# The code points of `text` outside Latin-1 (above 255), other than those
+# above, in increasing order.
+.metro_beyond_latin1 <- function(text) {
+  text <- as.character(text)
+  codes <- unlist(lapply(enc2utf8(text[!is.na(text)]), utf8ToInt), use.names = FALSE)
+  codes <- codes[!is.na(codes) & codes > 255L & !codes %in% .metro_cp1252_extra]
+  sort(unique(as.integer(codes)))
+}
+
+# The code points of `text` outside Latin-1 when the current device has no
+# font fallback, such as subscript digits or Chinese, Hebrew or Arabic
+# letters, which it may draw as empty boxes or in the wrong order. Those
+# already reported to `state`, which collects the drawing problems of a
+# figure, are left out, so that a comparison reports its shared text once.
+.metro_missing_glyphs <- function(text, state = NULL) {
+  if (!.metro_device_without_fallback()) return(integer())
+  codes <- .metro_beyond_latin1(text)
+  if (!is.null(state)) {
+    codes <- setdiff(codes, state$glyphs)
+    state$glyphs <- c(state$glyphs, codes)
+  }
+  codes
+}
+
+# The warning for the code points `codes` of .metro_missing_glyphs().
+.metro_glyph_message <- function(codes) {
+  shown <- sprintf("\"%s\" (U+%04X)", vapply(codes, intToUtf8, character(1)), codes)
+  sprintf(paste("Characters outside Latin-1 may be drawn as empty boxes, or reversed in right-to-left",
+    "text, as the device has no font fallback: %s. Check the figure, choose a `family` whose font has",
+    "them, save as SVG with svglite or as PNG with ragg, or use R with a Cairo build that includes",
+    "FreeType."), .metro_quote_list(shown, max = 6L, quote = ""))
+}
+
+# The character labels of the text grobs in `grob`, a gtable or any other
+# grob: the titles, legend entries and axis text (rank headers) that ggplot2
+# builds. MetroDAG labels are made only when their panel is drawn.
+.metro_grob_text <- function(grob) {
+  if (inherits(grob, "text")) return(if (is.character(grob$label)) grob$label else character())
+  children <- if (inherits(grob, "gtable")) grob$grobs else if (inherits(grob, "gTree")) grob$children
+  as.character(unlist(lapply(children, .metro_grob_text), use.names = FALSE))
+}
+
 .metro_legend_grob <- function(table) {
   ids <- which(grepl("^guide-box", table$layout$name))
   for (id in ids) if (!inherits(table$grobs[[id]], "zeroGrob")) return(table$grobs[[id]])
@@ -271,8 +339,11 @@
 # A comparison passes each panel its cell as `size`, the fixed widths and
 # heights shared by its panels as `fixed` (mm), and its grid of panels as
 # `comparison` (columns, rows, gap, legend height), so that size advice can
-# be given for the whole figure.
-.metro_configure_gtable <- function(table, plot, size = NULL, fixed = NULL, comparison = NULL) {
+# be given for the whole figure, and the text of the whole figure as `text`.
+# Each panel learns the text drawn around it, which it checks for characters
+# that the device may not draw (.metro_missing_glyphs()).
+.metro_configure_gtable <- function(table, plot, size = NULL, fixed = NULL, comparison = NULL,
+  text = NULL) {
   margin <- ggplot2::calc_element("plot.margin", ggplot2::theme_get() + plot$theme)
   limiting <- available <- NULL
   if (!is.null(size)) {
@@ -294,6 +365,7 @@
     list(size = element$size, face = element$face, family = element$family,
       lineheight = element$lineheight, angle = if (is.null(element$angle)) 0 else element$angle)
   }
+  figure_text <- unique(c(.metro_grob_text(table), text))
   set_margin <- function(grob) {
     if (inherits(grob, "metrodag_grob")) {
       grob$config$label_margin <- margin
@@ -302,6 +374,7 @@
       grob$config$available <- available
       grob$config$comparison <- comparison
       grob$config$header_text <- header_text(grob$config)
+      grob$config$figure_text <- figure_text
     }
     if (inherits(grob, "gTree"))
       grob$children <- do.call(grid::gList, lapply(grob$children, set_margin))
@@ -530,6 +603,23 @@ makeContent.metrodag_measure_grob <- function(x) {
   }
   .assert_number(width, "width", strict = TRUE)
   width
+}
+
+# Device arguments in the `...` of save_metro_dag() or diagnose_metro_dag()
+# (`where`) that would fail in the device or do nothing: the file extension
+# chooses the device, `dpi` sets the resolution, and MetroDAG text has a font
+# family of its own, so the device's default font is not used. Stop with what
+# to use instead.
+.metro_check_device_dots <- function(dots, where) {
+  instead <- c(
+    device = "The extension of `filename` chooses the format: .pdf, .svg, .eps, .ps, .png or .tiff",
+    res = "Set the resolution of PNG and TIFF files with `dpi`",
+    family = paste("Set the font of the figure with `family` in metro_dag() or plot_metro_dag();",
+      "the device's default font is not used"))
+  given <- intersect(names(dots), names(instead))
+  if (!length(given)) return(invisible(TRUE))
+  stop(paste(sprintf("%s does not take `%s`. %s.", where, given, instead[given]), collapse = " "),
+    call. = FALSE)
 }
 
 # The font families that the text of a figure asks for: the `family` of each

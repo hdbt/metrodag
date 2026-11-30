@@ -83,7 +83,13 @@
 #'   Automatic breaks keep a solitary number with its preceding word when
 #'   the pair fits; intentional newlines still take priority.
 #'   NULL disables wrapping.
-#' @param family Font family, default `"sans"`.
+#' @param family Font family, default `"sans"`. Each device maps the generic
+#'   families `"sans"`, `"serif"` and `"mono"` to a font of its own, so they
+#'   can look different in PDF, SVG and PNG files. Any other family must be
+#'   installed: when the optional systemfonts package is installed and cannot
+#'   find it, a warning says so, since devices would draw another font. Name a
+#'   family rather than one of its styles: on Windows, devices draw
+#'   `"Arial Black"` in Arial.
 #' @param label_nudge Optional named list of `c(dx, dy)` offsets in millimetres,
 #'   for example `list(C = c(0, 2))`. Applied after automatic label placement;
 #'   positive offsets move right/up. Nodes and routes are unchanged. Resulting
@@ -132,10 +138,12 @@
 #' @param legend Show analysis-role and numbered-category legend entries. Adjustment
 #'   views also show the selected set, or an explicit unadjusted subtitle.
 #' @param edge_style Optional per-arrow appearance: a named list keyed
-#'   `"from->to"` whose elements are lists with any of `linetype`, `colour` (or
-#'   `color`) and `width` (millimetres), for example
+#'   `"from->to"` whose elements are lists with one value for any of
+#'   `linetype`, `colour` (or `color`) and `width` (millimetres), for example
 #'   `list("U->X" = list(linetype = "dotted"), "X->Y" = list(width = 0.8))`;
-#'   or a data frame with `from` and `to` columns plus any of those columns.
+#'   or a data frame with `from` and `to` columns plus any of those columns,
+#'   and no others. `NA`, or `NULL` in a list, keeps an arrow's own setting,
+#'   and a data frame without rows styles no arrows.
 #'   Spaces around the arrow in a key are ignored, so `"U -> X"` names the
 #'   same arrow, unless the key names an arrow exactly as written, as for node
 #'   names that begin or end with a space. A data frame names nodes exactly.
@@ -164,7 +172,11 @@
 #'   drawing is marked in one corner, for example "Incomplete: 2 arrows not
 #'   drawn", so that it cannot pass for the complete figure.
 #'   [save_metro_dag()] stops unless it is given `on_error = "warn"` too.
-#' @param ... Text options: `fontface`, `lineheight`, and `colour` (or `color`).
+#' @param ... Text options: `fontface` (`"plain"`, `"bold"`, `"italic"` or
+#'   `"bold.italic"`, or a number from 1 to 4), `lineheight` (a positive
+#'   number, default 1.05) and `colour` (or `color`; default the style's
+#'   `text_colour`). They are checked when the plot is made; `NULL` keeps the
+#'   default.
 #' @return A ggplot object, with geometry in `metrodag_layout` and selected
 #'   analysis annotations in `metrodag_analysis`. Standard ggplot titles and
 #'   themes can be added. Annotations wrap to the drawing device width, and
@@ -220,6 +232,7 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
     stop("`palette` and `background` must contain valid colours.", call. = FALSE))
   if (!is.character(family) || length(family) != 1L || is.na(family))
     stop("`family` must be a single font family.", call. = FALSE)
+  .metro_check_family(family)
   if (!is.null(label_wrap)) .assert_number(label_wrap, "label_wrap", minimum = 1, integer = TRUE)
   text_options <- list(...)
   unknown <- setdiff(names(text_options), c("fontface", "lineheight", "colour", "color"))
@@ -227,9 +240,13 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
     stop("Text options in `...` must be named: fontface, lineheight and colour. Use `labels` for display text.", call. = FALSE)
   if (length(unknown)) .metro_unknown_arguments(unknown, "plot_metro_dag()",
     c(names(formals(sys.function())), "fontface", "lineheight", "colour"))
+  colour_name <- if (!is.null(text_options$color)) "color" else "colour"
   if (!is.null(text_options$color)) text_options$colour <- text_options$color
   text_options$color <- NULL
+  # A NULL text option keeps its default.
+  text_options <- Filter(Negate(is.null), text_options)
   text_options <- utils::modifyList(list(fontface = "plain", lineheight = 1.05, colour = style$text_colour), text_options)
+  .metro_check_text_options(text_options, colour_name)
   nodes <- layout$nodes
   node_ids <- .assert_layout_nodes(layout)
   .assert_layout_edges(layout)
@@ -327,6 +344,56 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   class(p) <- c("metrodag_plot", class(p))
   ggplot2::set_last_plot(p)
   p
+}
+
+# Generic font families, which each device maps to a font of its own.
+.metro_generic_families <- c("", "sans", "serif", "mono", "symbol")
+
+# The font that the optional 'systemfonts' package resolves the name `family`
+# to, as a data frame with its `family` and `style`. A name it cannot find
+# resolves to a default font. Tests replace this function to check
+# .metro_check_family() with the fonts of any system.
+.metro_resolve_font <- function(family) systemfonts::font_info(family = family)[c("family", "style")]
+
+# Warn when `family` names a font that the optional 'systemfonts' package
+# cannot find: devices would draw the text in another font without saying so.
+# A name counts as found when systemfonts resolves it to a font of that
+# family, or of that family and style (a system may resolve "Arial Black" to
+# the Black style of Arial), or when it is registered with systemfonts. Being
+# listed by systemfonts::system_fonts() is not enough. On Windows, Cairo,
+# ragg and svglite all draw "Arial Black", "Segoe UI Semibold" and "Courier",
+# a bitmap font, in Arial, as systemfonts resolves them there. Generic
+# families are not checked, and nothing is checked without systemfonts. The
+# warning has its own class, so that compare_metro_dags() gives it once.
+.metro_check_family <- function(family) {
+  if (family %in% .metro_generic_families || !requireNamespace("systemfonts", quietly = TRUE))
+    return(invisible(TRUE))
+  known <- tryCatch({
+    font <- .metro_resolve_font(family)
+    c(font$family, paste(font$family, font$style), systemfonts::registry_fonts()$family)
+  }, error = function(e) NULL)
+  if (is.null(known) || tolower(family) %in% tolower(known)) return(invisible(TRUE))
+  warning(structure(class = c("metrodag_font_warning", "warning", "condition"), list(message = sprintf(
+    paste0("`family` \"%s\" is not a font that the 'systemfonts' package can find, so devices may ",
+      "draw the text in another font. Check the name, or use \"sans\", \"serif\" or \"mono\"."), family),
+    call = NULL)))
+  invisible(FALSE)
+}
+
+# The text options of plot_metro_dag(), checked when the plot is made rather
+# than when it is drawn. `colour` is the name the caller gave the colour.
+.metro_check_text_options <- function(options, colour = "colour") {
+  faces <- c("plain", "bold", "italic", "bold.italic")
+  face <- options$fontface
+  if (length(face) != 1L || !(is.character(face) && face %in% faces || is.numeric(face) && face %in% 1:4))
+    stop(sprintf("`fontface` must be one of: %s, or a number from 1 to 4.", paste(faces, collapse = ", ")),
+      call. = FALSE)
+  .assert_number(options$lineheight, "lineheight", strict = TRUE)
+  value <- options$colour
+  if (length(value) != 1L || !(is.character(value) || is.numeric(value)) || is.na(value) ||
+      inherits(tryCatch(grDevices::col2rgb(value), error = function(e) e), "error"))
+    stop(sprintf("`%s` must be one valid colour, such as \"black\" or \"#24292E\".", colour), call. = FALSE)
+  invisible(TRUE)
 }
 
 # Layout settings cannot change when an existing layout is drawn. Name them,

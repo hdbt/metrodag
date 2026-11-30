@@ -101,7 +101,13 @@ Automatic breaks keep a solitary number with its preceding word when
 the pair fits; intentional newlines still take priority.
 NULL disables wrapping.}
 
-\item{family}{Font family, default \code{"sans"}.}
+\item{family}{Font family, default \code{"sans"}. Each device maps the generic
+families \code{"sans"}, \code{"serif"} and \code{"mono"} to a font of its own, so they
+can look different in PDF, SVG and PNG files. Any other family must be
+installed: when the optional systemfonts package is installed and cannot
+find it, a warning says so, since devices would draw another font. Name a
+family rather than one of its styles: on Windows, devices draw
+\code{"Arial Black"} in Arial.}
 
 \item{exposure, outcome, adjusted, unobserved, selected}{Character vectors of node
 names. Numbers name nodes as numeric edge tables do, and factors by their
@@ -158,10 +164,12 @@ retaining numbered marks. NULL inherits matching overrides from a reused
 layout; \code{character(0)} clears them. Categories need no colour overrides.}
 
 \item{edge_style}{Optional per-arrow appearance: a named list keyed
-\code{"from->to"} whose elements are lists with any of \code{linetype}, \code{colour} (or
-\code{color}) and \code{width} (millimetres), for example
+\code{"from->to"} whose elements are lists with one value for any of
+\code{linetype}, \code{colour} (or \code{color}) and \code{width} (millimetres), for example
 \code{list("U->X" = list(linetype = "dotted"), "X->Y" = list(width = 0.8))};
-or a data frame with \code{from} and \code{to} columns plus any of those columns.
+or a data frame with \code{from} and \code{to} columns plus any of those columns,
+and no others. \code{NA}, or \code{NULL} in a list, keeps an arrow's own setting,
+and a data frame without rows styles no arrows.
 Spaces around the arrow in a key are ignored, so \code{"U -> X"} names the
 same arrow, unless the key names an arrow exactly as written, as for node
 names that begin or end with a space. A data frame names nodes exactly.
@@ -194,7 +202,11 @@ drawing is marked in one corner, for example "Incomplete: 2 arrows not
 drawn", so that it cannot pass for the complete figure.
 \code{\link[=save_metro_dag]{save_metro_dag()}} stops unless it is given \code{on_error = "warn"} too.}
 
-\item{...}{Text options: \code{fontface}, \code{lineheight}, and \code{colour} (or \code{color}).}
+\item{...}{Text options: \code{fontface} (\code{"plain"}, \code{"bold"}, \code{"italic"} or
+\code{"bold.italic"}, or a number from 1 to 4), \code{lineheight} (a positive
+number, default 1.05) and \code{colour} (or \code{color}; default the style's
+\code{text_colour}). They are checked when the plot is made; \code{NULL} keeps the
+default.}
 }
 \value{
 A ggplot object, with geometry in \code{metrodag_layout} and selected

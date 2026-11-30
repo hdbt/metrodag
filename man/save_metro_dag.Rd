@@ -40,7 +40,10 @@ given in these units, with millimetres alongside.}
 
 \item{dpi}{Raster resolution, default 600.}
 
-\item{...}{Extra device arguments passed to \code{\link[ggplot2:ggsave]{ggplot2::ggsave()}}. \code{scale}
+\item{...}{Extra device arguments passed to \code{\link[ggplot2:ggsave]{ggplot2::ggsave()}}. \code{device},
+\code{res} and \code{family} are refused with an error: the extension of
+\code{filename} chooses the device, \code{dpi} sets the resolution, and the font of
+the figure is set with \code{family} in \code{\link[=plot_metro_dag]{plot_metro_dag()}}. \code{scale}
 multiplies the requested width and any explicit height. Automatic height
 uses the scaled width and retains the 45--220 mm physical height limits.
 TIFF files use LZW compression unless \code{compression} is supplied or the

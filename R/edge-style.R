@@ -10,6 +10,12 @@
   if (is.data.frame(edge_style)) {
     if (!all(c("from", "to") %in% names(edge_style)))
       stop("An `edge_style` data frame needs `from` and `to` columns.", call. = FALSE)
+    # A misspelt column would otherwise leave its arrows unstyled.
+    unknown <- setdiff(names(edge_style), c("from", "to", fields, "color"))
+    if (length(unknown)) stop(sprintf(paste("An `edge_style` data frame has only the columns from, to,",
+      "linetype, colour (or color) and width, not %s."), .metro_quote_list(unknown)), call. = FALSE)
+    # A table without rows styles no arrows.
+    if (!nrow(edge_style)) return(NULL)
     table <- edge_style
     if ("color" %in% names(table) && !"colour" %in% names(table)) {
       table$colour <- table$color
@@ -36,6 +42,12 @@
       unknown <- setdiff(names(spec), fields)
       if (is.null(names(spec)) && length(spec) || length(unknown))
         stop(sprintf("`edge_style` for \"%s\" accepts only linetype, colour and width.", key), call. = FALSE)
+      # NULL leaves a field unset, as NA does; any other value is one value.
+      spec <- Filter(Negate(is.null), spec)
+      long <- names(spec)[lengths(spec) != 1L]
+      if (length(long))
+        stop(sprintf("`edge_style` for \"%s\" must give one value for `%s`, not %d.", key, long[1L],
+          length(spec[[long[1L]]])), call. = FALSE)
       row <- data.frame(from = ends[1L], to = ends[2L], linetype = NA_character_,
         colour = NA_character_, width = NA_real_, stringsAsFactors = FALSE)
       for (field in names(spec)) row[[field]] <- spec[[field]]
@@ -52,6 +64,10 @@
       "`edge_style` linetypes must be one of solid, dashed, dotted, dotdash, longdash, twodash or a hex dash pattern such as \"44\" (2, 4, 6 or 8 digits 1-F); not %s.",
       paste0('"', unique(bad), '"', collapse = ", ")), call. = FALSE)
   }
+  # NA leaves a width unset, as it does a linetype or colour, also when no
+  # arrow sets a width and the column is logical.
+  if ("width" %in% names(table) && !is.numeric(table$width) && all(is.na(table$width)))
+    table$width <- as.numeric(table$width)
   if ("width" %in% names(table) && (!is.numeric(table$width) ||
       any(!is.na(table$width) & (!is.finite(table$width) | table$width <= 0))))
     stop("`edge_style` width values must be positive numbers (millimetres).", call. = FALSE)
@@ -115,7 +131,7 @@
 .metro_arrow_key <- function(from, to) {
   # In UTF-8, so that equal names marked with different encodings match.
   from <- enc2utf8(as.character(from)); to <- enc2utf8(as.character(to))
-  paste0(nchar(from, type = "bytes"), ":", from, ":", to)
+  paste0(nchar(from, type = "bytes"), ":", from, ":", to, recycle0 = TRUE)
 }
 
 .metro_apply_edge_style <- function(e, edge_style) {

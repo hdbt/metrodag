@@ -285,6 +285,7 @@ browseVignettes("metrodag")
 - ggdag (>= 0.2.13) - for ggdag `tidy_dagitty` input
 - tidygraph - for tidygraph input
 - svglite - for SVG export
+- systemfonts - for a warning when a font `family` is not installed
 - patchwork - for composing figures with other plots
 - knitr, rmarkdown - for building vignettes
 - testthat (>= 3.1.7), rlang - for the test suite

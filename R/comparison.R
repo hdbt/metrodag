@@ -85,7 +85,9 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   fixed <- .metro_store_labels(fixed, labels)
   draw <- function(view) do.call(plot_metro_dag, c(list(layout = fixed, labels = labels, legend = FALSE),
     view, appearance))
-  plots <- lapply(seq_along(views), function(i) {
+  # Every panel checks the shared font family; warn about it once.
+  warned <- FALSE
+  plots <- withCallingHandlers(lapply(seq_along(views), function(i) {
     p <- tryCatch(draw(views[[i]]), error = function(e) {
       # Name the view when its own arguments are at fault: when the shared
       # arguments alone do not fail in the same way (their message in a list,
@@ -103,6 +105,9 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
     if (!"estimand" %in% names(views[[i]]) && is.null(p$labels$title) && !is.null(names(views)) &&
         !is.na(names(views)[i]) && nzchar(names(views)[i])) p <- p + ggplot2::labs(title = names(views)[i])
     p
+  }), metrodag_font_warning = function(w) {
+    if (warned) invokeRestart("muffleWarning")
+    warned <<- TRUE
   })
   names(plots) <- names(views)
   # The shared legend explains the roles drawn in any view, and keeps the
@@ -211,9 +216,13 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   widths <- measured$widths; heights <- measured$heights; plots <- measured$plots
   size <- if (!is.null(height)) c(measured$cell_width, (height - legend_height - gap * (rows - 1L)) / rows)
   arrangement <- list(columns = columns, rows = rows, gap = gap, legend = legend_height)
+  # Every panel checks the text of the whole figure: the panels' titles and
+  # the shared legend.
+  text <- unique(c(unlist(lapply(measured$tables, .metro_grob_text), use.names = FALSE),
+    .metro_grob_text(legend)))
   tables <- lapply(seq_along(measured$tables), function(i) {
     g <- measured$tables[[i]]; g$widths <- widths; g$heights <- heights
-    .metro_configure_gtable(g, plots[[i]], size, measured$fixed, arrangement)
+    .metro_configure_gtable(g, plots[[i]], size, measured$fixed, arrangement, text)
   })
   interleave <- function(n) {
     value <- grid::unit(rep(gap, 2L * n - 1L), "mm")

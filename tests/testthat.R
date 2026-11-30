@@ -6,13 +6,13 @@ if (isTRUE(as.logical(Sys.getenv("NOT_CRAN")))) {
 } else {
   # Cover the public workflows on CRAN: graph inputs, DAGitty, ggdag and
   # tidygraph objects, examples and their seeded random graphs, diagnostics,
-  # analysis views, causal safety, components, styles, compositions, export
-  # (paths, units, scale and keeping an existing figure when an export
-  # fails), the half-grid route pass and the messages for common mistakes.
-  # Their exhaustive loops, and the full routing and rendering regression
-  # suite, run with NOT_CRAN=true in GitHub CI.
+  # analysis views, causal safety, components, styles and the checks of their
+  # arguments, compositions, export (paths, units, scale and keeping an
+  # existing figure when an export fails), the half-grid route pass and the
+  # messages for common mistakes. Their exhaustive loops, and the full routing
+  # and rendering regression suite, run with NOT_CRAN=true in GitHub CI.
   cran_tests <- c(
-    "adjustment-views", "causal-safety", "comparison-nudges", "components",
+    "adjustment-views", "argument-checks", "causal-safety", "comparison-nudges", "components",
     "composition", "conventions", "crossing-input-regressions", "dagitty",
     "documentation-coverage",
     "diagnostics", "examples", "export-path-scale-regressions",
