@@ -125,7 +125,11 @@ test_that("an added shape scale shows the legend's labels unless it is given its
   expect_identical(scaled$label, wrapped)
   expect_identical(scaled$fill, drawn$fill)
   expect_identical(attr(scaled, "title"), "Groups")
-  # Labels given to the scale are kept as they are.
+  # Labels given to the scale are kept as they are, also when its breaks are
+  # the legend's own keys.
   user <- suppressMessages(p + ggplot2::scale_shape_discrete(labels = c("Seen", "Selection")))
   expect_identical(.legend_entries(user, 85)$label, c("Seen", "Selection"))
+  keys <- names(attr(p, "metrodag_legend_labels"))
+  named <- suppressMessages(p + ggplot2::scale_shape_discrete(breaks = keys, labels = c("Seen", "Selection")))
+  expect_identical(.legend_entries(named, 85)$label, c("Seen", "Selection"))
 })

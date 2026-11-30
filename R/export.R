@@ -370,9 +370,11 @@
   # names. It labels them in its own order, which is the order in which the
   # role guide styles the keys, so that each label stays beside its symbol
   # even when such a scale reorders the keys. Labels given to an added scale
-  # are kept.
+  # are kept, also when its breaks are the keys: metrodag's own scale is the
+  # one with both the keys as breaks and the legend's labels.
   scale <- plot$scales$get_scales("shape")
-  if (identical(scale$breaks, keys) || inherits(scale$labels, "waiver")) {
+  own <- identical(scale$breaks, keys) && identical(scale$labels, unname(labels))
+  if (own || inherits(scale$labels, "waiver")) {
     # A label too wide for a single column above or below the panel goes on
     # two balanced lines when they fit, and otherwise on as many lines as it
     # needs. Lines break only at spaces and are filled up to the room, or up

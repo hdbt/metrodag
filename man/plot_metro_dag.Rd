@@ -145,9 +145,11 @@ Title the role legend with \code{metro_style(legend_title = )} or
 \code{ggplot2::labs(shape = )}. The role legend and \code{edge_legend} use the
 shape and linetype scales, which layers added to the plot should not
 map. A shape scale added to the plot keeps the legend's labels unless it
-is given labels of its own, and a shape guide replaces the legend's
-arrangement. Shape scales that reorder or drop the roles, and a shape
-scale added together with a shape guide, are not supported.}
+is given labels of its own. A shape guide replaces the legend's
+arrangement while the legend fits the figure; a legend too wide for the
+figure is arranged again as it would be without the guide. Shape scales
+that reorder or drop the roles, and a shape scale added together with a
+shape guide, are not supported.}
 
 \item{label_nudge}{Optional named list of \code{c(dx, dy)} offsets in millimetres,
 for example \code{list(C = c(0, 2))}. Applied after automatic label placement;
