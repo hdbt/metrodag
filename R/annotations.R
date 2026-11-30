@@ -244,9 +244,14 @@
 # The guide of the role legend, with `rows` rows of `keys`. An explicit order
 # keeps the role keys above the edge_legend keys: without one, ggplot2 orders
 # guides by a hash that varies by session. High orders leave 1 to 96 to
-# guides the user orders first.
-.metro_role_guide <- function(rows, keys) ggplot2::guide_legend(nrow = rows, order = 97L,
-  byrow = TRUE, override.aes = list(metro_key = keys))
+# guides the user orders first. Before ggplot2 3.5.0 the guide, not the
+# theme, places the legend title; `top` puts it above the keys
+# (.metro_title_above()).
+.metro_role_guide <- function(rows, keys, top = FALSE) {
+  args <- list(nrow = rows, order = 97L, byrow = TRUE, override.aes = list(metro_key = keys))
+  if (top) args$title.position <- "top"
+  do.call(ggplot2::guide_legend, args)
+}
 
 # `roles` and `specified` describe what the legend explains: the roles drawn
 # and whether an adjustment set was specified. They default to those of
@@ -305,6 +310,11 @@
       legend.key.width = grid::unit(4, "mm"), legend.key.height = grid::unit(4, "mm"),
       legend.margin = .metro_legend_margin(style$legend_position)) +
     .metro_legend_spacing()
+  # A legend title goes above the keys, where ggplot2 puts it in a legend
+  # beside the drawing, rather than left of the keys of a legend above or
+  # below it. The theme sets this from ggplot2 3.5.0, and leaves an untitled
+  # legend as it was; before that, .metro_fit_legend() asks the guide.
+  if (utils::packageVersion("ggplot2") >= "3.5.0") p <- p + ggplot2::theme(legend.title.position = "top")
   attr(p, "metrodag_legend_rows") <- rows
   attr(p, "metrodag_legend_values") <- values
   attr(p, "metrodag_legend_labels") <- key_labels[keys]

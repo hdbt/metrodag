@@ -24,7 +24,10 @@ Use it to combine MetroDAG figures with other plots, for example with
 \details{
 Plain \code{ggplot2::ggplotGrob()} and patchwork's default handling also work,
 and labels then keep the plot's default margins; but titles are not
-re-wrapped to the final width, so prefer this function for titled panels.
+re-wrapped to the final width, and a shape scale added to the plot shows
+the keys' internal names in the legend (see the \code{legend} argument of
+\code{\link[=plot_metro_dag]{plot_metro_dag()}}), so prefer this function for titled panels and for
+such plots.
 Drawn on its own, the grob raises its problems once drawing returns, as a
 printed plot does. Drawn inside another grob (a patchwork composition,
 \code{gridExtra::grid.arrange()} or a \code{gTree}), it raises them while that grob

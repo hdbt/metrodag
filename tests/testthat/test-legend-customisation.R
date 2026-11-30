@@ -38,6 +38,86 @@
   structure(do.call(rbind, entries), title = unname(titles))
 }
 
+# The role legend of `p` drawn `width` mm wide on a PDF device: the rows of
+# its guide that hold the title and the labels, its title, the number of
+# label columns, the width of its legend box and the width of the panel as
+# first drawn, less 1 mm.
+.legend_layout <- function(p, width) {
+  grDevices::pdf(NULL, width = width / 25.4, height = 4)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  fixed <- grid::convertWidth(sum(ggplot2::ggplotGrob(p)$widths), "mm", valueOnly = TRUE)
+  box <- metrodag:::.metro_legend_grob(metrodag:::.metro_prepare_plot(p, width)$table)
+  guide <- Filter(function(g) inherits(g, "gtable"), box$grobs)[[1L]]
+  texts <- function(g) c(if (!is.null(g$label)) as.character(g$label),
+    unlist(lapply(g$children, texts)), unlist(lapply(g$grobs, texts)))
+  title <- grepl("title", guide$layout$name)
+  label <- startsWith(guide$layout$name, "label")
+  list(title_rows = unique(unlist(Map(seq, guide$layout$t[title], guide$layout$b[title]))),
+    label_rows = unique(guide$layout$t[label]), columns = length(unique(guide$layout$l[label])),
+    title = unname(unlist(lapply(guide$grobs[title], texts))),
+    width = grid::convertWidth(grid::grobWidth(box), "mm", valueOnly = TRUE), available = width - fixed - 1)
+}
+
+test_that("a legend above or below the drawing has its title above the keys", {
+  layout <- .legend_causal()
+  six <- function(...) metro_dag(layout, exposure = "X", outcome = "Y", adjusted = "C", unobserved = "U",
+    selected = "S", ...)
+  title <- "Role in the analysis"
+  for (position in c("bottom", "top")) {
+    style <- metro_style(legend_position = position)
+    for (p in list(six(style = metro_style(legend_position = position, legend_title = title)),
+        six(style = style) + ggplot2::labs(shape = title),
+        suppressMessages(six(style = style) + ggplot2::scale_shape_discrete(name = title)))) {
+      drawn <- .legend_layout(p, 85)
+      expect_identical(drawn$title, title)
+      expect_lt(max(drawn$title_rows), min(drawn$label_rows))
+      # Before, the title went left of the keys, and they dropped to six rows
+      # of one at 85 mm.
+      expect_identical(drawn$columns, 3L)
+      expect_lte(drawn$width, drawn$available)
+    }
+    # So does the title of a shape guide, while its arrangement fits.
+    guided <- .legend_layout(six(style = style) + ggplot2::guides(shape = ggplot2::guide_legend(title = title)), 180)
+    expect_identical(guided$title, title)
+    expect_lt(max(guided$title_rows), min(guided$label_rows))
+  }
+  # A title wider than the room is wrapped at spaces, from a plot label or a
+  # scale name. Before, it ran off the page.
+  long <- "Role of each variable in this analysis of the causal question"
+  for (p in list(six(style = metro_style(legend_title = long)), six() + ggplot2::labs(shape = long),
+      suppressMessages(six() + ggplot2::scale_shape_discrete(name = long)))) {
+    drawn <- .legend_layout(p, 85)
+    expect_gt(lengths(strsplit(drawn$title, "\n", fixed = TRUE)), 1L)
+    expect_identical(gsub("\n", " ", drawn$title, fixed = TRUE), long)
+    expect_lt(max(drawn$title_rows), min(drawn$label_rows))
+    expect_lte(drawn$width, drawn$available)
+  }
+  # The plot keeps its title.
+  expect_identical(six(style = metro_style(legend_title = long))$labels$shape, long)
+  # Beside the drawing the title was above the keys already.
+  right <- .legend_layout(six(style = metro_style(legend_position = "right", legend_title = title)), 180)
+  expect_lt(max(right$title_rows), min(right$label_rows))
+})
+
+test_that("an untitled legend keeps its size", {
+  p <- metro_dag(.legend_causal(), exposure = "X", outcome = "Y", adjusted = "C")
+  # The same legend with the title left of the keys, where ggplot2 puts it
+  # in a legend below the drawing. Before ggplot2 3.5.0, the guide places it.
+  left <- p
+  if (utils::packageVersion("ggplot2") >= "3.5.0") left <- p + ggplot2::theme(legend.title.position = "left") else
+    left$guides$shape$title.position <- "left"
+  size <- function(q) {
+    grDevices::pdf(NULL, width = 180 / 25.4, height = 4)
+    on.exit(grDevices::dev.off(), add = TRUE)
+    box <- metrodag:::.metro_legend_grob(metrodag:::.metro_prepare_plot(q, 180)$table)
+    c(grid::convertWidth(grid::grobWidth(box), "mm", valueOnly = TRUE),
+      grid::convertHeight(grid::grobHeight(box), "mm", valueOnly = TRUE))
+  }
+  # Before ggplot2 3.5.0, a missing title still takes room where it would be,
+  # so it is left there.
+  expect_equal(size(p), size(left))
+})
+
 test_that("a shape scale or guide added to the plot keeps each key's symbol with its role", {
   p <- metro_dag(.legend_causal(), exposure = "X", outcome = "Y", adjusted = "C", unobserved = "U")
   fills <- c("#0072B2", "#D55E00", "#DDE2E6", "white", "white")
