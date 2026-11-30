@@ -127,7 +127,10 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #' @param on_error `"stop"` (the default) refuses to write a figure that cannot
 #'   fit every arrow and station; `"warn"` writes what fits, marked in one
 #'   corner (for example "Incomplete: 2 arrows not drawn"), and warns.
-#' @param ... Extra device arguments passed to [ggplot2::ggsave()]. `scale`
+#' @param ... Extra device arguments passed to [ggplot2::ggsave()]. `device`,
+#'   `res` and `family` are refused with an error: the extension of
+#'   `filename` chooses the device, `dpi` sets the resolution, and the font of
+#'   the figure is set with `family` in [plot_metro_dag()]. `scale`
 #'   multiplies the requested width and any explicit height. Automatic height
 #'   uses the scaled width and retains the 45--220 mm physical height limits.
 #'   TIFF files use LZW compression unless `compression` is supplied or the
@@ -165,6 +168,7 @@ save_metro_dag <- function(filename, plot, width = 180, height = NULL,
   units <- .assert_scalar_choice(units, c("mm", "cm", "in"), "units")
   width <- .metro_width(width, units)
   .assert_number(dpi, "dpi", strict = TRUE)
+  .metro_check_device_dots(list(...), "save_metro_dag()")
   is_layout <- inherits(plot, "metrodag_layout")
   # Force the caller's plot expression before taking the snapshot: explicit
   # plot construction still registers normally, but our internal conversion

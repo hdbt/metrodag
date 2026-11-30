@@ -569,6 +569,7 @@ diagnose_metro_dag <- function(plot, width = 180, height = NULL, units = "mm",
   if (!is.null(height)) .assert_number(height, "height", strict = TRUE)
   if (any(names(list(...)) %in% c("path", "filename")))
     stop("Diagnostics do not accept an output path or filename.", call. = FALSE)
+  .metro_check_device_dots(list(...), "diagnose_metro_dag()")
   # Evaluate the caller's expression before the snapshot, as for exports.
   # Only our internal conversion and rendering should restore the last plot.
   is_layout <- inherits(plot, "metrodag_layout")

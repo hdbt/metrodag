@@ -72,3 +72,30 @@ test_that("a font family that systemfonts cannot find gives a warning", {
     })
   expect_identical(warnings, 1L)
 })
+
+test_that("exports refuse device arguments that would fail or do nothing", {
+  p <- metro_dag(.checks_layout())
+  file <- tempfile(fileext = ".pdf")
+  on.exit(unlink(file), add = TRUE)
+  # These failed in the device ("formal argument matched by multiple actual
+  # arguments", "unused argument"), or, for `family` in a PDF, did nothing.
+  expect_error(save_metro_dag(file, p, res = 300),
+    "save_metro_dag() does not take `res`. Set the resolution of PNG and TIFF files with `dpi`.",
+    fixed = TRUE)
+  expect_error(save_metro_dag(file, p, device = "png"), paste("save_metro_dag() does not take `device`.",
+    "The extension of `filename` chooses the format: .pdf, .svg, .eps, .ps, .png or .tiff."), fixed = TRUE)
+  expect_error(save_metro_dag(file, p, family = "serif"), paste("save_metro_dag() does not take `family`.",
+    "Set the font of the figure with `family` in metro_dag() or plot_metro_dag();",
+    "the device's default font is not used."), fixed = TRUE)
+  expect_error(save_metro_dag(file, p, family = "serif", res = 300),
+    "does not take `family`. .* save_metro_dag\\(\\) does not take `res`.")
+  expect_false(file.exists(file))
+  # Diagnostics stop too, rather than report a figure that failed to draw.
+  expect_error(diagnose_metro_dag(p, device = "png", res = 300),
+    "diagnose_metro_dag() does not take `res`.", fixed = TRUE)
+  expect_error(diagnose_metro_dag(p, family = "serif"), "diagnose_metro_dag() does not take `family`.",
+    fixed = TRUE)
+  # Other device arguments still reach the device.
+  expect_no_error(save_metro_dag(file, p, width = 85, bg = "white"))
+  expect_true(file.exists(file))
+})
