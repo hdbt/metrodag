@@ -82,6 +82,29 @@ test_that("diagnostics list the characters once, from labels, titles, legends an
   expect_match(report$issues$message[report$issues$type == "text_glyph"], "(U+2192)", fixed = TRUE)
 })
 
+test_that("a composition checks the titles of plots placed with as_metro_grob()", {
+  skip_if_not_installed("svglite")
+  skip_if_not_installed("patchwork")
+  .without_fallback()
+  layout <- .glyph_chain()
+  titled <- plot_metro_dag(layout, labels = c(A = "A\u2080"), legend = FALSE) +
+    ggplot2::labs(title = "\u672a\u6765")
+  other <- plot_metro_dag(layout, legend = FALSE)
+  glyphs <- function(plot) {
+    report <- diagnose_metro_dag(plot, width = 160, height = 80, device = "svg")
+    paste(report$issues$message[report$issues$type == "text_glyph"], collapse = " ")
+  }
+  # As the help says, patchwork lays out a plot it holds itself, so only its
+  # labels and rank headers are checked, not its title.
+  plain <- glyphs(patchwork::wrap_plots(titled, other))
+  expect_match(plain, "(U+2080)", fixed = TRUE)
+  expect_false(grepl("(U+672A)", plain, fixed = TRUE))
+  # metrodag lays out a plot placed with as_metro_grob(), and checks its title.
+  wrapped <- glyphs(patchwork::wrap_plots(patchwork::wrap_elements(full = as_metro_grob(titled)), other))
+  expect_match(wrapped, "(U+2080)", fixed = TRUE)
+  expect_match(wrapped, "(U+672A)", fixed = TRUE)
+})
+
 test_that("the base pdf() device reports text outside Latin-1", {
   # The device test is not replaced here: pdf() has no font fallback on any
   # platform. It also warns about each character it cannot encode.

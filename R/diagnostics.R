@@ -536,7 +536,10 @@
 #'   `message` names the characters. Check the figure, choose a `family`
 #'   whose font has them, save as SVG with svglite or as PNG with ragg, or
 #'   use R with a Cairo build that includes FreeType. Dashes, curly quotes
-#'   and the euro sign, which every Windows font has, are not reported.
+#'   and the euro sign, which every Windows font has, are not reported. In a
+#'   patchwork composition, only labels and rank headers are checked, unless
+#'   a plot is placed with `patchwork::wrap_elements(full = as_metro_grob(p))`,
+#'   which checks its titles and legend entries too.
 #' * `render_warning` (warning): the device or ggplot2 warned while drawing;
 #'   `message` gives the warning. Check the plot scales, device options and
 #'   dimensions.
