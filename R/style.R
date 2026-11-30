@@ -89,7 +89,9 @@
 #'   onto two lines and then, with ggplot2 3.5.0 or later, the keys are drawn
 #'   closer together; only then do keys move to another row.
 #' @param legend_title Title of the role legend; `NULL` draws none.
-#'   `ggplot2::labs(shape = )` added to a plot replaces it.
+#'   `ggplot2::labs(shape = )` added to a plot replaces it. The title is
+#'   drawn above the keys; above or below the drawing, it is wrapped to the
+#'   drawing's width.
 #' @param palette Colours for path-cover lines in the metro preset. The
 #'   default leaves out the blue and vermilion of the exposure and outcome
 #'   and their near neighbours.

@@ -335,11 +335,56 @@
   splits[[which.min(vapply(splits, measure, numeric(1)))]]
 }
 
+# The title of the role legend of `plot`, where it can be changed: the shape
+# scale's name, unless the scale has none, or else the plot's label for the
+# shape, which labs(shape = ) and metro_style(legend_title = ) set. NULL
+# draws no title.
+.metro_legend_title <- function(plot) {
+  name <- plot$scales$get_scales("shape")$name
+  if (inherits(name, "waiver")) plot$labels$shape else name
+}
+
+# `plot` with the title of its role legend wrapped to `width` mm where it is
+# set (.metro_legend_title()), unless it fits. Only a word wider than `most`
+# mm is broken.
+.metro_wrap_legend_title <- function(plot, theme, width, most) {
+  element <- ggplot2::calc_element("legend.title", theme)
+  title <- .metro_legend_title(plot)
+  if (!inherits(element, "element_text") || !is.character(title) || length(title) != 1L || is.na(title))
+    return(plot)
+  gp <- grid::gpar(fontsize = element$size, fontfamily = element$family,
+    fontface = element$face, lineheight = element$lineheight)
+  if (grid::convertWidth(grid::grobWidth(grid::textGrob(title, gp = gp)), "mm", valueOnly = TRUE) <= width)
+    return(plot)
+  wrapped <- .metro_wrap_words(title, width, most, gp)
+  if (inherits(plot$scales$get_scales("shape")$name, "waiver")) return(plot + ggplot2::labs(shape = wrapped))
+  # Scale objects are mutable ggproto objects: never rename the caller's copy.
+  plot$scales <- plot$scales$clone()
+  scale <- plot$scales$get_scales("shape")
+  scale$name <- wrapped
+  plot
+}
+
+# Whether the guide of the role legend of `plot`, above or below its panel,
+# must put the legend's title above the keys. Before ggplot2 3.5.0 the guide
+# places the title, and puts it left of the keys there; from 3.5.0 the theme
+# puts it above them (.metro_role_legend()). An untitled legend is left
+# alone, as before 3.5.0 the place of a missing title still changes the
+# legend's size. ggplot2 looks for the title in the guide, a list before
+# 3.5.0, then in the scale and the plot's labels.
+.metro_title_above <- function(plot) {
+  if (utils::packageVersion("ggplot2") >= "3.5.0") return(FALSE)
+  guide <- plot$guides$shape
+  title <- if (is.list(guide) && !inherits(guide$title, "waiver")) guide$title else .metro_legend_title(plot)
+  length(title) > 0L && !identical(title, "")
+}
+
 # Fit the role legend of `plot` into a figure `width` mm wide whose panel, as
 # first drawn, is `available` mm wide, and on which a legend above or below
 # the panel can be `page` mm wide (.metro_legend_page()). A legend above or
-# below the panel fits when it is no wider than `available`; there, every
-# label is first wrapped to fit a single column. A legend beside the panel
+# below the panel fits when it is no wider than `available`; there, its title
+# goes above the keys and is wrapped to that width, and every label is
+# first wrapped to fit a single column. A legend beside the panel
 # takes its width from the drawing, and fits when it is no wider than the
 # panel left beside it. A legend still too wide keeps as many keys per row
 # as it can: first its longest labels are broken onto two balanced lines,
@@ -389,6 +434,18 @@
   # legend beside the panel that is narrower than that one leaves the panel
   # as much more room.
   fits <- function(drawn, w = drawn$width) w <= drawn$room + beside * (drawn$width - w)
+  # The title of a legend above or below the panel goes above its keys, so
+  # it has the width of the whole legend, less the legend's margins. Before
+  # ggplot2 3.5.0, `top` asks each role guide to put it there.
+  top <- FALSE
+  if (!beside) {
+    margin <- ggplot2::calc_element("legend.margin", theme)
+    sides <- if (is.null(margin)) 0 else sum(grid::convertWidth(margin, "mm", valueOnly = TRUE)[c(2L, 4L)])
+    plot <- .metro_wrap_legend_title(plot, theme, available - sides, page - sides)
+    top <- .metro_title_above(plot)
+    if (top && is.list(plot$guides$shape) && is.null(plot$guides$shape$title.position))
+      plot$guides$shape$title.position <- "top"
+  }
   plain <- two <- labels
   # The legend labels its own shape scale, and a shape scale added to the
   # plot that keeps its default labels, which would show the keys' internal
@@ -436,7 +493,7 @@
   rows <- rows[!duplicated(ceiling(n / rows))]
   for (r in rows) {
     columns <- ceiling(n / r)
-    arranged <- plot + ggplot2::guides(shape = .metro_role_guide(r, keys))
+    arranged <- plot + ggplot2::guides(shape = .metro_role_guide(r, keys, top))
     trial <- if (r == rows[[1L]]) drawn else draw(arranged)
     if (fits(trial)) return(trial)
     # ggplot2 fills the rows in turn, so key i is in column (i - 1) %% columns + 1.

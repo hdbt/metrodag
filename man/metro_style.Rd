@@ -98,7 +98,9 @@ default leaves out the blue and vermilion of the exposure and outcome
 and their near neighbours.}
 
 \item{legend_title}{Title of the role legend; \code{NULL} draws none.
-\code{ggplot2::labs(shape = )} added to a plot replaces it.}
+\code{ggplot2::labs(shape = )} added to a plot replaces it. The title is
+drawn above the keys; above or below the drawing, it is wrapped to the
+drawing's width.}
 
 \item{...}{Not used. An argument that \code{metro_style()} does not take is an
 error that suggests the setting it most likely stands for, such as
