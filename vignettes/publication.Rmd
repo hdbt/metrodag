@@ -237,18 +237,31 @@ just as well. PDF and EPS use Cairo devices, which embed fonts; if Cairo is
 unavailable, a warning reports the fallback to the base devices.
 
 Text outside Latin-1, such as subscript digits or Chinese, Hebrew or Arabic
-script, needs care in PDF and EPS files made on Windows or macOS. There R's
-Cairo devices draw text without Pango, so they have no font fallback: a
-character that the font lacks is drawn as an empty box, and right-to-left
-text may be reversed. The base `pdf()` and `postscript()` devices have the
-same limit on every system.
-On these devices metrodag warns, naming the characters, and
-`diagnose_metro_dag()` lists a `text_glyph` warning. In a patchwork
-composition, only labels and rank headers are checked, unless a figure is
-wrapped with `as_metro_grob()` (see "Combine figures" below), which checks its
-titles and legend entries too. Choose a `family` whose font has the
-characters, or save the figure as SVG with svglite or as PNG with ragg, which
-fall back to other fonts.
+script, needs care in PDF and EPS files, as two kinds of device draw it
+wrongly without an error:
+
+- The base `pdf()` and `postscript()` devices, which `ggplot2::ggsave()` and
+  R Markdown's PDF documents use, convert text to a single-byte encoding and
+  draw other characters as dots or similar characters: on Windows, "X"
+  followed by a subscript one becomes "X1", and R does not warn.
+  `save_metro_dag()` uses R's Cairo devices instead, where R has Cairo. In R
+  Markdown, set a device such as `dev = "ragg_png"`, or `dev = "svglite"`
+  for HTML output.
+- R's Cairo devices draw text without Pango on Windows and macOS, so they
+  have no font fallback: a character that the font lacks is drawn as an
+  empty box. Choose a `family` whose font has the characters. Whatever the
+  font, these devices draw right-to-left text, such as Hebrew or Arabic,
+  reversed, and do not join or reorder letters as scripts such as Devanagari
+  need. Save such figures as SVG with svglite or as PNG with ragg, which lay
+  out text and fall back to other fonts.
+
+On these devices metrodag warns, naming the characters and saying what the
+device does with them, and `diagnose_metro_dag()` lists a `text_glyph`
+warning. metrodag does not check which characters a font has, so the warning
+remains after a suitable family is chosen. In a patchwork composition, only
+labels and rank headers are checked, unless a figure is wrapped with
+`as_metro_grob()` (see "Combine figures" below), which checks its titles and
+legend entries too.
 
 When omitted, height is calculated automatically, within 45–220 mm. Supply
 `height` when the figure needs a different size. Text and station sizes are

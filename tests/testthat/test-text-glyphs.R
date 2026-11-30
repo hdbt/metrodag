@@ -1,14 +1,16 @@
-# Devices without font fallback (the base pdf() and postscript(), and the
-# Cairo devices of R for Windows) draw a character that their font lacks as
-# an empty box, without a message. Figures drawn on them warn about text
-# outside Latin-1. The device test is replaced here so that the warning can be
-# checked on every platform; svglite draws the files, as it needs no fonts
-# for these characters to be measured without warnings.
+# Devices without font fallback draw text outside Latin-1 wrongly, without a
+# message: the base pdf() and postscript() convert it to a single-byte
+# encoding, and the Cairo devices of an R without Pango (R for Windows and
+# macOS) draw a character that their font lacks as an empty box and do not
+# shape text. Figures drawn on them warn about such text. The device test is
+# replaced here so that the warning can be checked on every platform; svglite
+# draws the files, as it needs no fonts for these characters to be measured
+# without warnings.
 
 .glyph_chain <- .test_once(function() layout_metro_dag(metrodag_examples("chain")))
 
-.without_fallback <- function(env = parent.frame())
-  testthat::local_mocked_bindings(.metro_device_without_fallback = function(...) TRUE,
+.without_fallback <- function(device = "cairo_pdf", env = parent.frame())
+  testthat::local_mocked_bindings(.metro_device_without_fallback = function(...) device,
     .package = "metrodag", .env = env)
 
 test_that("text outside Latin-1 warns on a device without font fallback", {
@@ -19,14 +21,52 @@ test_that("text outside Latin-1 warns on a device without font fallback", {
   on.exit(unlink(file), add = TRUE)
   warning <- expect_warning(save_metro_dag(file, p, width = 120), class = "metrodag_render_warning")
   message <- conditionMessage(warning)
-  expect_match(message, paste("Characters outside Latin-1 may be drawn as empty boxes, or reversed in",
-    "right-to-left text, as the device has no font fallback:"), fixed = TRUE)
+  expect_match(message, paste("The cairo_pdf() device draws characters that its font lacks as empty boxes,",
+    "and metrodag cannot check the font for these:"), fixed = TRUE)
   # Each character is named once, with its code point, in code point order.
   expect_match(message, "\"\u2080\" (U+2080), \"\u672a\" (U+672A) and \"\u6765\" (U+6765).", fixed = TRUE)
-  expect_match(message, "save as SVG with svglite or as PNG with ragg", fixed = TRUE)
+  expect_match(message, "Choose a `family` whose font has them, or save as SVG with svglite or as PNG with ragg.",
+    fixed = TRUE)
   expect_identical(warning$issues$type, "text_glyph")
   # It is a warning: the figure is written.
   expect_true(file.exists(file))
+})
+
+test_that("the warning says what the device does and what draws the text", {
+  skip_if_not_installed("svglite")
+  layout <- .glyph_chain()
+  glyph_issue <- function(device, labels, cairo = TRUE) {
+    testthat::local_mocked_bindings(.metro_device_without_fallback = function(...) device,
+      .metro_cairo_available = function() cairo, .package = "metrodag")
+    report <- diagnose_metro_dag(plot_metro_dag(layout, labels = labels, legend = FALSE), width = 160,
+      device = "svg")
+    as.list(report$issues[report$issues$type == "text_glyph", c("message", "suggestion")])
+  }
+  # The base devices draw every such character as a dot or a similar one.
+  base <- glyph_issue("pdf", c(A = "X\u2081", B = "\u672a\u6765"))
+  expect_match(base$message, paste("The pdf() device draws characters outside its single-byte encoding as",
+    "dots or similar characters: \"\u2081\" (U+2081), \"\u672a\" (U+672A) and \"\u6765\" (U+6765)."),
+    fixed = TRUE)
+  remedy <- paste("Save with save_metro_dag(), which uses Cairo, or as SVG with svglite or as PNG with ragg;",
+    "in R Markdown, use a device such as \"ragg_png\" or \"svglite\".")
+  expect_match(base$message, remedy, fixed = TRUE)
+  expect_identical(base$suggestion, remedy)
+  # Without Cairo, save_metro_dag() would use the same device.
+  expect_false(grepl("save_metro_dag", glyph_issue("postscript", c(A = "X\u2081"), cairo = FALSE)$message,
+    fixed = TRUE))
+  # Cairo devices without Pango reverse right-to-left text and do not shape
+  # scripts such as Devanagari, whatever the font; only SVG and PNG help.
+  cairo <- glyph_issue("cairo_pdf", c(A = "X\u2081", B = "\u05e9\u05dc\u05d5\u05dd", C = "\u0915\u093f"))
+  expect_match(cairo$message, paste0("The cairo_pdf() device draws characters that its font lacks as empty boxes,",
+    " and metrodag cannot check the font for these: \"\u2081\" (U+2081); it draws right-to-left text, such as",
+    " Hebrew or Arabic, reversed in any font: \"\u05d5\" (U+05D5), \"\u05dc\" (U+05DC), \"\u05dd\" (U+05DD)",
+    " and \"\u05e9\" (U+05E9); it may not join or reorder letters, or place marks, as scripts such as",
+    " Devanagari need, in any font: \"\u0915\" (U+0915) and \"\u093f\" (U+093F)."), fixed = TRUE)
+  expect_identical(cairo$suggestion, paste("Save as SVG with svglite or as PNG with ragg; for the other",
+    "characters, a family whose font has them also works."))
+  rtl <- glyph_issue("svg", c(B = "\u05e9\u05dc\u05d5\u05dd"))
+  expect_match(rtl$message, "^The svg\\(\\) device draws right-to-left text")
+  expect_identical(rtl$suggestion, "Save as SVG with svglite or as PNG with ragg.")
 })
 
 test_that("Latin-1 text and typographic punctuation do not warn", {
@@ -49,9 +89,9 @@ test_that("a device with font fallback does not warn", {
   file <- tempfile(fileext = ".svg")
   on.exit(unlink(file), add = TRUE)
   # svglite falls back to other fonts, whatever the platform.
-  expect_false(.metro_device_without_fallback("devSVG"))
+  expect_identical(.metro_device_without_fallback("devSVG"), "")
   expect_no_warning(save_metro_dag(file, p, width = 120))
-  testthat::local_mocked_bindings(.metro_device_without_fallback = function(...) FALSE, .package = "metrodag")
+  .without_fallback("")
   expect_identical(diagnose_metro_dag(p, width = 120, device = "svg")$issues$type, character())
 })
 
@@ -66,7 +106,7 @@ test_that("diagnostics list the characters once, from labels, titles, legends an
     expect_identical(nrow(glyph), 1L)
     expect_identical(glyph$severity, "warning")
     expect_match(glyph$message, sprintf("(U+%04X)", code), fixed = TRUE)
-    expect_match(glyph$suggestion, "choose a family whose font has these characters", fixed = TRUE)
+    expect_match(glyph$suggestion, "save as SVG with svglite or as PNG with ragg", ignore.case = TRUE)
     invisible(report)
   }
   check(plot_metro_dag(layout, estimand = "Effect of A\u2081 on D"), 0x2081L)
@@ -119,7 +159,8 @@ test_that("the base pdf() device reports text outside Latin-1", {
   ours <- Filter(function(w) inherits(w, "metrodag_render_warning"), warnings)
   expect_length(ours, 1L)
   expect_identical(ours[[1L]]$issues$type, "text_glyph")
-  expect_match(conditionMessage(ours[[1L]]), "(U+2080)", fixed = TRUE)
+  expect_match(conditionMessage(ours[[1L]]), paste("The pdf() device draws characters outside its single-byte",
+    "encoding as dots or similar characters: \"\u2080\" (U+2080)."), fixed = TRUE)
   expect_no_warning(print(plot_metro_dag(.glyph_chain(), labels = c(A = "\u00c9tude"), legend = FALSE)))
 })
 
@@ -153,13 +194,15 @@ test_that("a knitr chunk is checked for the devices that it names", {
 })
 
 test_that("the devices without font fallback are the base ones and Cairo ones without Pango", {
-  expect_true(.metro_device_without_fallback("pdf"))
-  expect_true(.metro_device_without_fallback("postscript"))
+  expect_identical(.metro_device_without_fallback("pdf"), "pdf")
+  expect_identical(.metro_device_without_fallback("postscript"), "postscript")
   for (device in c("devSVG", "agg_png", "png", "windows", "quartz", "RStudioGD", "null device"))
-    expect_false(.metro_device_without_fallback(device), info = device)
+    expect_identical(.metro_device_without_fallback(device), "", info = device)
   for (pango in c(TRUE, FALSE)) testthat::with_mocked_bindings({
     for (device in c("cairo_pdf", "cairo_ps", "svg"))
-      expect_identical(.metro_device_without_fallback(device), !pango, info = device)
+      expect_identical(.metro_device_without_fallback(device), if (pango) "" else device, info = device)
+    # Of the devices of a knitr chunk, a base one is named first.
+    expect_identical(.metro_device_without_fallback(c("png", "cairo_ps", "pdf")), "pdf")
   }, .metro_cairo_pango = function() pango, .package = "metrodag")
   # Pango is what gives Cairo fallback fonts. grSoftVersion() names FreeType
   # under "cairoFT" only when Cairo uses it without Pango, as on macOS, where

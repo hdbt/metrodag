@@ -16,16 +16,15 @@
   node = character(), other_node = character(), from = character(), to = character(),
   message = character(), suggestion = character(), stringsAsFactors = FALSE)
 
+# `suggestion`, when given, replaces the suggestion for `type`.
 .metro_render_report <- function(config, type, severity, message,
-  node = NA_character_, other_node = NA_character_, from = NA_character_, to = NA_character_) {
+  node = NA_character_, other_node = NA_character_, from = NA_character_, to = NA_character_,
+  suggestion = NULL) {
   panel <- if (is.null(config$diagnostic_panel)) "1" else config$diagnostic_panel
   dimension <- switch(if (is.null(config$limiting)) "" else config$limiting,
     width = "the export width", height = "the export height", "width/height")
-  suggestion <- if (type == "rank_header_overlap")
+  if (is.null(suggestion)) suggestion <- if (type == "rank_header_overlap")
     "Shorten rank_labels, break them over lines with \"\\n\", or increase width." else
-    if (type == "text_glyph")
-    paste("Check the figure, choose a family whose font has these characters, or save as SVG",
-      "with svglite or as PNG with ragg.") else
     if (type == "arrowhead_overlap")
     paste("Enlarge the station with node_size or metro_style(station_scaling = \"degree\");",
       "arrivals from one side may need a much larger station.") else
@@ -529,17 +528,27 @@
 #'   the width.
 #' * `text_glyph` (warning): a label, title, legend entry or rank header has
 #'   characters outside Latin-1, such as subscript digits or Chinese, Hebrew
-#'   or Arabic script, and the device has no font fallback: the base `pdf()`
-#'   and `postscript()` devices, and the Cairo devices (`cairo_pdf()`,
-#'   `cairo_ps()` and `svg()`) where R's Cairo draws text without Pango, as
-#'   in R for Windows and macOS. A character that the font lacks is drawn as
-#'   an empty box, and right-to-left text may be reversed. `message` names
-#'   the characters. Check the figure, choose a `family` whose font has them,
-#'   or save as SVG with svglite or as PNG with ragg. Dashes, curly quotes
-#'   and the euro sign, which common text fonts have, are not reported. In a
-#'   patchwork composition, only labels and rank headers are checked, unless
-#'   a plot is placed with `patchwork::wrap_elements(full = as_metro_grob(p))`,
-#'   which checks its titles and legend entries too.
+#'   or Arabic script, that the device may draw wrongly; `message` names
+#'   them and says what the device does with them. The base `pdf()` and
+#'   `postscript()` devices convert text to a single-byte encoding and draw
+#'   other characters as dots or similar characters: on Windows, "X"
+#'   followed by a subscript one becomes "X1", and R does not warn. Save with
+#'   [save_metro_dag()], which uses Cairo, or as SVG with svglite or as PNG
+#'   with ragg; in R Markdown, use a device such as `"ragg_png"` or
+#'   `"svglite"`. The Cairo devices `cairo_pdf()`, `cairo_ps()` and `svg()`
+#'   draw text without Pango in R for Windows and macOS, and so draw a
+#'   character that the font lacks as an empty box: choose a `family` whose
+#'   font has it. Whatever the font, they draw right-to-left text, such as
+#'   Hebrew or Arabic, reversed, and do not join or reorder letters as
+#'   scripts such as Devanagari need: save such figures as SVG with svglite
+#'   or as PNG with ragg. metrodag does not check which characters a font
+#'   has, so the warning remains after a suitable family is chosen. A knitr
+#'   chunk is checked for the devices that its `dev` option names. Dashes,
+#'   curly quotes and the euro sign, which common text fonts have, are not
+#'   reported. In a patchwork composition, only labels and rank headers are
+#'   checked, unless a plot is placed with
+#'   `patchwork::wrap_elements(full = as_metro_grob(p))`, which checks its
+#'   titles and legend entries too.
 #' * `render_warning` (warning): the device or ggplot2 warned while drawing;
 #'   `message` gives the warning. Check the plot scales, device options and
 #'   dimensions.

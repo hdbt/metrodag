@@ -19,18 +19,20 @@
 .metro_cairo_pango <- function()
   isTRUE(tryCatch(nzchar(grDevices::grSoftVersion()[["pango"]]), error = function(e) FALSE))
 
-# Whether the device `device` (by default the current one) draws each
-# character from the requested font alone, with no fallback font for the
-# characters it lacks and no shaping of right-to-left text: the base pdf()
-# and postscript() devices, and the Cairo devices cairo_pdf(), cairo_ps() and
-# svg() of an R whose Cairo does not use Pango. Cairo bitmaps share their
-# names with other bitmap devices, so they are not detected. `device` may
-# name several devices, as for a knitr chunk; then any one of them counts.
-# Tests replace this function to check the warning about such text on any
-# platform.
+# The name of the device `device` (by default the current one) if it has no
+# font fallback, and "" otherwise. These are the base pdf() and postscript()
+# devices, which convert text to a single-byte encoding, and the Cairo
+# devices cairo_pdf(), cairo_ps() and svg() of an R whose Cairo does not use
+# Pango, which draw each character from the requested font alone and do not
+# shape text. Cairo bitmaps share their names with other bitmap devices, so
+# they are not detected. `device` may name several devices, as for a knitr
+# chunk; then a base device is named first. Tests replace this function to
+# check the warning about such text on any platform.
 .metro_device_without_fallback <- function(device = .metro_current_device()) {
-  any(device %in% c("pdf", "postscript")) ||
-    (any(device %in% c("cairo_pdf", "cairo_ps", "svg")) && !.metro_cairo_pango())
+  base <- intersect(device, c("pdf", "postscript"))
+  if (length(base)) return(base[1L])
+  cairo <- intersect(device, c("cairo_pdf", "cairo_ps", "svg"))
+  if (length(cairo) && !.metro_cairo_pango()) cairo[1L] else ""
 }
 
 # The name of the current device. knitr draws a chunk on the devices that
@@ -66,27 +68,82 @@
   sort(unique(as.integer(codes)))
 }
 
-# The code points of `text` outside Latin-1 when the current device has no
-# font fallback, such as subscript digits or Chinese, Hebrew or Arabic
-# letters, which it may draw as empty boxes or in the wrong order. Those
-# already reported to `state`, which collects the drawing problems of a
-# figure, are left out, so that a comparison reports its shared text once.
+# The Unicode blocks of right-to-left scripts: Hebrew, Arabic, Syriac,
+# Thaana, N'Ko and others, with their presentation forms, as rows of first
+# and last code points.
+.metro_rtl_blocks <- matrix(c(0x0590L, 0x08FFL, 0xFB1DL, 0xFDFFL, 0xFE70L, 0xFEFCL,
+  0x10800L, 0x10FFFL, 0x1E800L, 0x1EFFFL), ncol = 2L, byrow = TRUE)
+
+# The Unicode blocks whose characters need no shaping, so that a device
+# without it draws them correctly, one glyph per character from left to
+# right, when its font has them: Latin, Greek, Cyrillic, Armenian and
+# Georgian letters, spaces and punctuation, subscripts and superscripts,
+# currency, arrows, mathematical and other symbols, and Chinese, Japanese and
+# Korean characters. Other characters, such as combining marks and the
+# letters of Devanagari or Thai, need a device to join, reorder or place them.
+.metro_unshaped_blocks <- matrix(c(0x0100L, 0x02FFL, 0x0370L, 0x0482L, 0x048AL, 0x058FL,
+  0x10A0L, 0x10FFL, 0x1E00L, 0x1FFFL, 0x2000L, 0x200AL, 0x2010L, 0x2027L, 0x202FL, 0x205FL,
+  0x2070L, 0x20CFL, 0x2100L, 0x2BFFL, 0x2E80L, 0x9FFFL, 0xAC00L, 0xD7A3L, 0xF900L, 0xFAFFL,
+  0xFF01L, 0xFFEFL, 0x1D400L, 0x1D7FFL, 0x20000L, 0x3FFFFL), ncol = 2L, byrow = TRUE)
+
+# Whether each code point of `codes` lies in one of the blocks `blocks`.
+.metro_in_blocks <- function(codes, blocks)
+  vapply(codes, function(code) any(code >= blocks[, 1L] & code <= blocks[, 2L]), logical(1))
+
+# The characters of `text` that the current device may draw wrongly, as a
+# list of the device's name (from .metro_device_without_fallback()) and the
+# code points outside Latin-1, by what the device does with them. The base
+# devices draw each of them as a dot or a similar character (`encoding`).
+# Cairo devices without Pango draw right-to-left text reversed (`rtl`) and do
+# not join, reorder or place the characters of other scripts that need it
+# (`shaped`), whatever the font; and they draw characters that the font
+# lacks as empty boxes, which is not checked (`unknown`). NULL when there is
+# nothing to report. Code points already reported to `state`, which collects
+# the drawing problems of a figure, are left out, so that a comparison
+# reports its shared text once.
 .metro_missing_glyphs <- function(text, state = NULL) {
-  if (!.metro_device_without_fallback()) return(integer())
+  device <- .metro_device_without_fallback()
+  if (!nzchar(device)) return(NULL)
   codes <- .metro_beyond_latin1(text)
   if (!is.null(state)) {
     codes <- setdiff(codes, state$glyphs)
     state$glyphs <- c(state$glyphs, codes)
   }
-  codes
+  if (!length(codes)) return(NULL)
+  if (device %in% c("pdf", "postscript")) return(list(device = device, encoding = codes))
+  rtl <- .metro_in_blocks(codes, .metro_rtl_blocks)
+  unshaped <- .metro_in_blocks(codes, .metro_unshaped_blocks)
+  list(device = device, rtl = codes[rtl], shaped = codes[!rtl & !unshaped], unknown = codes[unshaped])
 }
 
-# The warning for the code points `codes` of .metro_missing_glyphs().
-.metro_glyph_message <- function(codes) {
-  shown <- sprintf("\"%s\" (U+%04X)", vapply(codes, intToUtf8, character(1)), codes)
-  sprintf(paste("Characters outside Latin-1 may be drawn as empty boxes, or reversed in right-to-left",
-    "text, as the device has no font fallback: %s. Check the figure, choose a `family` whose font has",
-    "them, or save as SVG with svglite or as PNG with ragg."), .metro_quote_list(shown, max = 6L, quote = ""))
+# What a device without font fallback does with each kind of character of
+# .metro_missing_glyphs().
+.metro_glyph_problems <- c(
+  encoding = "draws characters outside its single-byte encoding as dots or similar characters",
+  unknown = paste("draws characters that its font lacks as empty boxes, and metrodag cannot check the",
+    "font for these"),
+  rtl = "draws right-to-left text, such as Hebrew or Arabic, reversed in any font",
+  shaped = paste("may not join or reorder letters, or place marks, as scripts such as Devanagari need, in",
+    "any font"))
+
+# The warning and the suggestion for `found`, from .metro_missing_glyphs():
+# what the device does with the characters, and what draws them correctly.
+.metro_glyph_message <- function(found) {
+  kinds <- intersect(names(.metro_glyph_problems), names(found)[lengths(found) > 0L])
+  problem <- paste(vapply(kinds, function(kind) sprintf("%s: %s", .metro_glyph_problems[[kind]],
+    .metro_quote_list(sprintf("\"%s\" (U+%04X)", vapply(found[[kind]], intToUtf8, character(1)), found[[kind]]),
+      max = 6L, quote = "")), character(1)), collapse = "; it ")
+  svg_png <- "as SVG with svglite or as PNG with ragg"
+  # Without Cairo, save_metro_dag() uses the same base devices. A family helps
+  # only with characters that need no shaping.
+  remedy <- if ("encoding" %in% kinds)
+    paste0("Save ", if (.metro_cairo_available()) "with save_metro_dag(), which uses Cairo, or ", svg_png,
+      "; in R Markdown, use a device such as \"ragg_png\" or \"svglite\".") else
+    if (any(c("rtl", "shaped") %in% kinds)) paste0("Save ", svg_png,
+      if ("unknown" %in% kinds) "; for the other characters, a `family` whose font has them also works", ".") else
+    paste0("Choose a `family` whose font has them, or save ", svg_png, ".")
+  list(message = sprintf("The %s() device %s. %s", found$device, problem, remedy),
+    suggestion = gsub("`", "", remedy, fixed = TRUE))
 }
 
 # The character labels of the text grobs in `grob`, a gtable or any other
