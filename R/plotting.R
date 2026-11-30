@@ -87,7 +87,9 @@
 #'   families `"sans"`, `"serif"` and `"mono"` to a font of its own, so they
 #'   can look different in PDF, SVG and PNG files. Any other family must be
 #'   installed: when the optional systemfonts package is installed and cannot
-#'   find it, a warning says so, since devices would draw another font.
+#'   find it, a warning says so, since devices would draw another font. Name a
+#'   family rather than one of its styles: on Windows, devices draw
+#'   `"Arial Black"` in Arial.
 #' @param label_nudge Optional named list of `c(dx, dy)` offsets in millimetres,
 #'   for example `list(C = c(0, 2))`. Applied after automatic label placement;
 #'   positive offsets move right/up. Nodes and routes are unchanged. Resulting
@@ -347,20 +349,28 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
 # Generic font families, which each device maps to a font of its own.
 .metro_generic_families <- c("", "sans", "serif", "mono", "symbol")
 
+# The font that the optional 'systemfonts' package resolves the name `family`
+# to, as a data frame with its `family` and `style`. A name it cannot find
+# resolves to a default font. Tests replace this function to check
+# .metro_check_family() with the fonts of any system.
+.metro_resolve_font <- function(family) systemfonts::font_info(family = family)[c("family", "style")]
+
 # Warn when `family` names a font that the optional 'systemfonts' package
 # cannot find: devices would draw the text in another font without saying so.
-# A font counts as found by its family, by its family and style as Windows
-# names it ("Arial Black"), among fonts registered with systemfonts, or when
-# systemfonts resolves the name to a font of that family. Generic families
-# are not checked, and nothing is checked without systemfonts. The warning
-# has its own class, so that compare_metro_dags() gives it once.
+# A name counts as found when systemfonts resolves it to a font of that
+# family, or of that family and style (a system may resolve "Arial Black" to
+# the Black style of Arial), or when it is registered with systemfonts. Being
+# listed by systemfonts::system_fonts() is not enough. On Windows, Cairo,
+# ragg and svglite all draw "Arial Black", "Segoe UI Semibold" and "Courier",
+# a bitmap font, in Arial, as systemfonts resolves them there. Generic
+# families are not checked, and nothing is checked without systemfonts. The
+# warning has its own class, so that compare_metro_dags() gives it once.
 .metro_check_family <- function(family) {
   if (family %in% .metro_generic_families || !requireNamespace("systemfonts", quietly = TRUE))
     return(invisible(TRUE))
   known <- tryCatch({
-    fonts <- systemfonts::system_fonts()
-    c(fonts$family, paste(fonts$family, fonts$style), systemfonts::registry_fonts()$family,
-      systemfonts::font_info(family = family)$family)
+    font <- .metro_resolve_font(family)
+    c(font$family, paste(font$family, font$style), systemfonts::registry_fonts()$family)
   }, error = function(e) NULL)
   if (is.null(known) || tolower(family) %in% tolower(known)) return(invisible(TRUE))
   warning(structure(class = c("metrodag_font_warning", "warning", "condition"), list(message = sprintf(

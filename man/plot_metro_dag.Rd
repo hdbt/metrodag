@@ -105,7 +105,9 @@ NULL disables wrapping.}
 families \code{"sans"}, \code{"serif"} and \code{"mono"} to a font of its own, so they
 can look different in PDF, SVG and PNG files. Any other family must be
 installed: when the optional systemfonts package is installed and cannot
-find it, a warning says so, since devices would draw another font.}
+find it, a warning says so, since devices would draw another font. Name a
+family rather than one of its styles: on Windows, devices draw
+\code{"Arial Black"} in Arial.}
 
 \item{exposure, outcome, adjusted, unobserved, selected}{Character vectors of node
 names. Numbers name nodes as numeric edge tables do, and factors by their
