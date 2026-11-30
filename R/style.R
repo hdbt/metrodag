@@ -1,5 +1,5 @@
 # Path colours of the metro preset. They leave out the exposure's blue and the
-# outcome's vermillion, and their Okabe-Ito neighbours sky blue and orange, so
+# outcome's vermilion, and their Okabe-Ito neighbours sky blue and orange, so
 # that no route or station is drawn in a role's colour: Okabe-Ito bluish green
 # and reddish purple, the wine of Paul Tol's muted scheme, black, and the dark
 # green of his dark scheme. Darker colours keep them apart from the role
@@ -91,7 +91,7 @@
 #' @param legend_title Title of the role legend; `NULL` draws none.
 #'   `ggplot2::labs(shape = )` added to a plot replaces it.
 #' @param palette Colours for path-cover lines in the metro preset. The
-#'   default leaves out the blue and vermillion of the exposure and outcome
+#'   default leaves out the blue and vermilion of the exposure and outcome
 #'   and their near neighbours.
 #' @param ... Not used. An argument that `metro_style()` does not take is an
 #'   error that suggests the setting it most likely stands for, such as

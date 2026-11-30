@@ -94,7 +94,7 @@ onto two lines and then, with ggplot2 3.5.0 or later, the keys are drawn
 closer together; only then do keys move to another row.}
 
 \item{palette}{Colours for path-cover lines in the metro preset. The
-default leaves out the blue and vermillion of the exposure and outcome
+default leaves out the blue and vermilion of the exposure and outcome
 and their near neighbours.}
 
 \item{legend_title}{Title of the role legend; \code{NULL} draws none.

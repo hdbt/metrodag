@@ -47,7 +47,7 @@ retains distinctions through shapes, fills, and dashes. Metro style colours
 visual paths through the drawing; those colours do not encode effect magnitude,
 statistical significance, or valid adjustment sets. Metro style suits slides
 and posters better than journal figures. Its path colours leave out the blue
-and vermillion of the exposure and outcome, and adjusted and selected stations
+and vermilion of the exposure and outcome, and adjusted and selected stations
 keep the colours of their legend keys.
 
 ```{r monochrome, fig.cap="Monochrome preserves the exposure, outcome, and adjustment markers.", fig.alt="The four-node smoking DAG in black and white, with C shown as an adjusted square and X and Y shown as filled markers."}
