@@ -47,12 +47,19 @@ test_that("a shape scale or guide added to the plot keeps each key's symbol with
   expect_identical(drawn$dashed, c(FALSE, FALSE, FALSE, FALSE, TRUE))
   expect_length(attr(drawn, "title"), 0L)
   # A shape scale sorted its breaks, so that the exposure symbol was labelled
-  # "adjusted". It now labels each role's own symbol with the role's name.
+  # "adjusted". It now shows the legend's own labels beside their symbols.
   scaled <- .legend_entries(suppressMessages(p + ggplot2::scale_shape_discrete(name = "Role")))
-  expect_identical(scaled$label, c("exposure", "outcome", "adjusted", "observed", "unobserved"))
+  expect_identical(scaled$label, drawn$label)
   expect_identical(scaled$fill, fills)
   expect_identical(scaled$dashed, drawn$dashed)
   expect_identical(attr(scaled, "title"), "Role")
+  # So does a scale that reverses the keys: labels and symbols both follow
+  # the legend's order, rather than the exposure symbol being labelled
+  # "unobserved".
+  reversed <- .legend_entries(suppressMessages(p + ggplot2::scale_shape_discrete(limits = rev)))
+  expect_identical(reversed$label, drawn$label)
+  expect_identical(reversed$fill, fills)
+  expect_identical(reversed$dashed, drawn$dashed)
   # A guide drew every key hollow; the keys now keep their symbols.
   guided <- .legend_entries(p + ggplot2::guides(shape = ggplot2::guide_legend(title = "Role")))
   expect_identical(guided$label, drawn$label)
@@ -103,14 +110,22 @@ test_that("legend keys find their style by role name, not by position", {
   expect_identical(fill(glyph(data.frame(shape = 16, colour = "black", fill = "grey"), list(), c(4, 4))), "grey")
 })
 
-test_that("the legend's reflow leaves the labels of an added shape scale alone", {
+test_that("an added shape scale shows the legend's labels unless it is given its own", {
   label <- "Unmeasured determinants of selection into the study and continued participation"
   p <- metro_dag(metrodag_examples("chain"), node_groups = stats::setNames(list("B"), label))
-  user <- suppressMessages(p + ggplot2::scale_shape_discrete(labels = toupper))
-  expect_identical(.legend_entries(user, 85)$label, c("OBSERVED", ".METRO_GROUP_1"))
   # metrodag's own scale is wrapped as before.
-  wrapped <- .legend_entries(p, 85)$label
+  drawn <- .legend_entries(p, 85)
+  wrapped <- drawn$label
   expect_identical(wrapped[[1L]], "Observed")
   expect_identical(gsub("\n", " ", wrapped[[2L]], fixed = TRUE), label)
   expect_true(grepl("\n", wrapped[[2L]], fixed = TRUE))
+  # A scale with its default labels shows the same labels, wrapped the same
+  # way, rather than the keys' internal names.
+  scaled <- .legend_entries(suppressMessages(p + ggplot2::scale_shape_discrete(name = "Groups")), 85)
+  expect_identical(scaled$label, wrapped)
+  expect_identical(scaled$fill, drawn$fill)
+  expect_identical(attr(scaled, "title"), "Groups")
+  # Labels given to the scale are kept as they are.
+  user <- suppressMessages(p + ggplot2::scale_shape_discrete(labels = c("Seen", "Selection")))
+  expect_identical(.legend_entries(user, 85)$label, c("Seen", "Selection"))
 })

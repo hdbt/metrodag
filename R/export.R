@@ -252,15 +252,15 @@
 # longest labels are broken onto two balanced lines, widest first and only as
 # many as needed; then, from ggplot2 3.5.0, its columns are moved closer
 # together; and only then do keys move to another row. Labels break only at
-# spaces. A shape scale added to the plot keeps its labels, but its keys may
-# still move. Each number of rows is drawn once as it is. Since each column
-# is as wide as its widest label, the width with some labels on two lines or
-# the columns closer is predicted from the widths of the labels; the first
-# arrangement predicted to fit is drawn, and kept if it fits. When nothing
-# fits, the plain arrangement with the most rows is kept. A legend beside the
-# panel then keeps its labels as they were, so that a figure too narrow for
-# it fails its size checks as before. Returns the plot and its gtable, or a
-# NULL gtable when the plot has no role legend.
+# spaces. A shape scale added to the plot with labels of its own keeps them,
+# but its keys may still move. Each number of rows is drawn once as it is.
+# Since each column is as wide as its widest label, the width with some
+# labels on two lines or the columns closer is predicted from the widths of
+# the labels; the first arrangement predicted to fit is drawn, and kept if it
+# fits. When nothing fits, the plain arrangement with the most rows is kept.
+# A legend beside the panel then keeps its labels as they were, so that a
+# figure too narrow for it fails its size checks as before. Returns the plot
+# and its gtable, or a NULL gtable when the plot has no role legend.
 .metro_fit_legend <- function(plot, theme, width, available) {
   labels <- attr(plot, "metrodag_legend_labels")
   if (is.null(attr(plot, "metrodag_legend_values")) || is.null(labels))
@@ -295,7 +295,14 @@
   # as much more room.
   fits <- function(drawn, w = drawn$width) w <= drawn$room + beside * (drawn$width - w)
   plain <- two <- labels
-  if (identical(plot$scales$get_scales("shape")$breaks, keys)) {
+  # The legend labels its own shape scale, and a shape scale added to the
+  # plot that keeps its default labels, which would show the keys' internal
+  # names. It labels them in its own order, which is the order in which the
+  # role guide styles the keys, so that each label stays beside its symbol
+  # even when such a scale reorders the keys. Labels given to an added scale
+  # are kept.
+  scale <- plot$scales$get_scales("shape")
+  if (identical(scale$breaks, keys) || inherits(scale$labels, "waiver")) {
     # A label too wide for a single column above or below the panel goes on
     # two balanced lines when they fit, and otherwise on as many lines as it
     # needs. Lines break only at spaces and are filled up to the room, or up
@@ -309,8 +316,8 @@
         words <- strsplit(trimws(label), "[[:space:]]+")[[1L]]
         .metro_wrap_text(label, max(limit, vapply(words, measure, numeric(1))), gp, split_words = FALSE)
       }, character(1))
-      plot <- relabel(plot, plain)
     }
+    plot <- relabel(plot, plain)
     two <- vapply(plain, .metro_two_lines, character(1), measure = measure)
   }
   drawn <- draw(plot)

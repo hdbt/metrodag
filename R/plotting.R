@@ -136,9 +136,11 @@
 #'   views also show the selected set, or an explicit unadjusted subtitle.
 #'   Title the role legend with `metro_style(legend_title = )` or
 #'   `ggplot2::labs(shape = )`. The role legend and `edge_legend` use the
-#'   shape and linetype scales: layers added to the plot should not map
-#'   shape or linetype, and a shape scale or guide added to the plot replaces
-#'   the legend's own labels or arrangement.
+#'   shape and linetype scales, which layers added to the plot should not
+#'   map. A shape scale added to the plot keeps the legend's labels unless it
+#'   is given labels of its own, and a shape guide replaces the legend's
+#'   arrangement. Shape scales that reorder or drop the roles, and a shape
+#'   scale added together with a shape guide, are not supported.
 #' @param edge_style Optional per-arrow appearance: a named list keyed
 #'   `"from->to"` whose elements are lists with any of `linetype`, `colour` (or
 #'   `color`) and `width` (millimetres), for example

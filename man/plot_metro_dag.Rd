@@ -137,9 +137,11 @@ This also applies when inherited roles in the layout's graph change.}
 views also show the selected set, or an explicit unadjusted subtitle.
 Title the role legend with \code{metro_style(legend_title = )} or
 \code{ggplot2::labs(shape = )}. The role legend and \code{edge_legend} use the
-shape and linetype scales: layers added to the plot should not map
-shape or linetype, and a shape scale or guide added to the plot replaces
-the legend's own labels or arrangement.}
+shape and linetype scales, which layers added to the plot should not
+map. A shape scale added to the plot keeps the legend's labels unless it
+is given labels of its own, and a shape guide replaces the legend's
+arrangement. Shape scales that reorder or drop the roles, and a shape
+scale added together with a shape guide, are not supported.}
 
 \item{label_nudge}{Optional named list of \code{c(dx, dy)} offsets in millimetres,
 for example \code{list(C = c(0, 2))}. Applied after automatic label placement;
