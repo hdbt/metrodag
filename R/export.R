@@ -978,7 +978,10 @@ makeContent.metrodag_measure_grob <- function(x) {
 #'
 #' Plain `ggplot2::ggplotGrob()` and patchwork's default handling also work,
 #' and labels then keep the plot's default margins; but titles are not
-#' re-wrapped to the final width, so prefer this function for titled panels.
+#' re-wrapped to the final width, and a shape scale added to the plot shows
+#' the keys' internal names in the legend (see the `legend` argument of
+#' [plot_metro_dag()]), so prefer this function for titled panels and for
+#' such plots.
 #' Drawn on its own, the grob raises its problems once drawing returns, as a
 #' printed plot does. Drawn inside another grob (a patchwork composition,
 #' `gridExtra::grid.arrange()` or a `gTree`), it raises them while that grob
