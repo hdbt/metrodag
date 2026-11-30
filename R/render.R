@@ -120,7 +120,7 @@
 }
 
 # The export size at which the drawing grows by `scale`, as named width and/or
-# height in the units of save_metro_dag()'s millimetre arguments, or NULL.
+# height in the millimetres of save_metro_dag()'s arguments, or NULL.
 # The panel keeps its aspect ratio, so both of its dimensions grow; the
 # figure must grow in each dimension whose available room is too small,
 # except that an automatic export height follows the width up to 220 mm.
@@ -381,8 +381,8 @@
       excess <- function(d) pmax(0, d[, i] - do.call(pmin, lapply(seq_len(n)[-i], function(k) d[, k])))
       association <- excess(rims$centre) + excess(center_distance)
       # A label nearer another station than its own reads as that station's.
-      # That costs more than touching a route, which the label casing keeps
-      # legible.
+      # That costs more than touching a route. Labels are drawn without a
+      # casing, so a route that touches one can still cross its text.
       ambiguous <- rowSums(.metro_nearer(rims$rim[, -i, drop = FALSE], rims$rim[, i])) > 0
     }
     # Route costs, weighed by drawing the gallery, DAGitty examples and random
@@ -591,9 +591,9 @@
 # Weights of those conflicts, in the order of the placement costs: labels
 # that overlap or leave the figure cannot be read at all, a label over a
 # station hides it, and a label read as another station's misleads. That
-# counts as much as four routes crossed, which the label casing keeps
-# legible: a reflow may add up to three crossings to take one label back to
-# its own station.
+# counts as much as four routes crossed: a reflow may add up to three
+# crossings to take one label back to its own station. Labels are drawn
+# without a casing, so a crossed route can run through the text.
 .label_conflict_weights <- c(station = 5, route = 1, overlap = 10, bounds = 10, association = 4)
 
 # Rewrap the labels that have conflicts and place every label again. Labels
@@ -679,6 +679,168 @@
   rbind(xy[nrow(xy), ], base + wing, base - wing)
 }
 
+# The shortest head that shows on an arrow `width` mm wide whose shaft ends,
+# with a round end, at the head's base: three times as long as the arrow is
+# wide, and long enough for the head's sides to clear that round end, centred
+# on the base, by 0.05 mm. The sides of a head `length` long with half-angle
+# `angle` (degrees) are length * sin(2 * angle) / 2 from that centre, so a
+# narrow angle needs the longer head: its base, 2 * length * sin(angle) wide,
+# would otherwise be narrower than the shaft. Either way the head is no wider
+# at its base than at the default angle of 25 degrees, 2.5 times the arrow,
+# so that at a wide angle it keeps in proportion to the shaft; covering the
+# round end there would take a much wider head, and the shaft ends flat
+# instead (.metro_flat_end()).
+.metro_visible_head_length <- function(width, angle = 25) {
+  half <- angle * pi / 180
+  min(max(3 * width, (width + 0.1) / sin(2 * half)), 3 * width * sin(25 * pi / 180) / sin(half))
+}
+
+# The longest head that an arrow `width` mm wide, drawn along `xy` to its
+# tip, may be drawn with: the length that shows beyond its shaft, as far as
+# the head's base stays on the arrow's final straight run, so that the head
+# never reaches round a bend, and 0.2 mm of the arrow stays beyond the head,
+# as the route-length check asks of the regular head.
+.metro_wide_head_limit <- function(xy, width, angle = 25) {
+  run <- sqrt(sum((xy[nrow(xy), ] - xy[.metro_final_run(xy), ])^2))
+  min(.metro_visible_head_length(width, angle), run / cos(angle * pi / 180),
+    sum(sqrt(rowSums(diff(xy)^2))) - 0.2)
+}
+
+# Whether the arrowhead `triangle` meets the padded label box `box`, as
+# .metro_label_edge_hits() measures a drawn head with routes `line_width` wide.
+.metro_label_head_hit <- function(box, triangle, line_width) {
+  closed <- rbind(triangle, triangle[1L, ])
+  expanded <- matrix(box + c(-1, 1, -1, 1) * line_width / 2, 1L)
+  any(.segments_hit_boxes(closed[-4L, 1L], closed[-4L, 2L], closed[-1L, 1L], closed[-1L, 2L],
+    expanded)) || .points_in_triangle(matrix(box[c(1L, 3L)], ncol = 2L), triangle)
+}
+
+# Distance from the filled `triangle` to each segment (x, y) to (xend,
+# yend); 0 for a segment that crosses it or lies in it.
+.metro_triangle_segments_distance <- function(triangle, x, y, xend, yend) {
+  if (!length(x)) return(numeric())
+  closed <- rbind(triangle, triangle[1L, ])
+  gap <- .segments_distance(closed[1L, 1L], closed[1L, 2L], closed[2L, 1L], closed[2L, 2L],
+    x, y, xend, yend)
+  for (i in 2:3) gap <- pmin(gap, .segments_distance(closed[i, 1L], closed[i, 2L],
+    closed[i + 1L, 1L], closed[i + 1L, 2L], x, y, xend, yend))
+  gap[.points_in_triangle(cbind(x, y), triangle) |
+    .points_in_triangle(cbind(xend, yend), triangle)] <- 0
+  gap
+}
+
+# The lengths that the heads of the wide arrows `wide` (.metro_grob_content)
+# are drawn with, in their order. Each head grows from its regular length
+# towards .metro_wide_head_limit(), only as far as it stays in the figure
+# (`bounds`), clear of other stations and out of its own (`nodes`, `radius`
+# and the stations' `outline`), and the part it adds behind the regular
+# head's base meets nothing: no label box in `boxes`, and it keeps 0.1 mm
+# more than the strokes need from every other route in `paths` (each drawn
+# arrow's route up to its tip, `width` wide) and every other head in `heads`
+# (outlined at its `width`), at any station. Other heads count with their
+# maximal triangles: the longest head that a wide arrow may be drawn with,
+# and the regular head of any other arrow. So no length depends on another,
+# and the lengths are the same in any order; a longer head meets only the
+# labels and the routes and heads of other arrows that its regular head
+# meets, and two longer heads meet only where their regular heads do. The
+# arrow's own route is not tested: a longer head can cover more of it where
+# it turns, or folds back, beside the head.
+.metro_wide_head_lengths <- function(wide, heads, paths, boxes, nodes, radius, outline, bounds,
+  line_width, angle = 25) {
+  if (!length(wide)) return(numeric())
+  limit <- vapply(wide, function(arrow) .metro_wide_head_limit(arrow$xy, arrow$width, angle),
+    numeric(1))
+  maximal <- lapply(heads, function(head) head$triangle)
+  for (k in seq_along(wide)) maximal[[wide[[k]]$drawn]] <- .metro_arrow_triangle(wide[[k]]$xy,
+    max(wide[[k]]$length, limit[k]), angle)
+  extents <- matrix(vapply(maximal, function(triangle) c(range(triangle[, 1L]),
+    range(triangle[, 2L])), numeric(4)), ncol = 4L, byrow = TRUE)
+  widths <- vapply(heads, function(head) head$width, numeric(1))
+  segments <- do.call(rbind, lapply(seq_along(paths), function(j) {
+    xy <- paths[[j]]$xy
+    cbind(path = j, x = xy[-nrow(xy), 1L], y = xy[-nrow(xy), 2L], xend = xy[-1L, 1L],
+      yend = xy[-1L, 2L], width = paths[[j]]$width)
+  }))
+  distance <- function(triangle, s) .metro_triangle_segments_distance(triangle,
+    s[, "x"], s[, "y"], s[, "xend"], s[, "yend"])
+  vapply(seq_along(wide), function(k) {
+    arrow <- wide[[k]]
+    if (limit[k] <= arrow$length) return(arrow$length)
+    regular <- heads[[arrow$drawn]]
+    # Whatever lies farther than `margin` outside the bounding box of the
+    # longest head is that far from every shorter head.
+    reach <- extents[arrow$drawn, ]
+    near <- function(x0, x1, y0, y1, margin) pmax(x0, x1) >= reach[1L] - margin &
+      pmin(x0, x1) <= reach[2L] + margin & pmax(y0, y1) >= reach[3L] - margin &
+      pmin(y0, y1) <= reach[4L] + margin
+    # Other heads, at any station, other routes and labels that the longest
+    # head could come near.
+    need <- (regular$width + widths) / 2
+    others <- which(seq_along(heads) != arrow$drawn &
+      near(extents[, 1L], extents[, 2L], extents[, 3L], extents[, 4L], need + 0.1))
+    margin <- (segments[, "width"] + regular$width) / 2
+    nearby <- which(segments[, "path"] != arrow$path & near(segments[, "x"], segments[, "xend"],
+      segments[, "y"], segments[, "yend"], margin + 0.1))
+    expanded <- reach + c(-1, 1, -1, 1) * line_width / 2
+    labels <- which(boxes[, 1L] <= expanded[2L] & boxes[, 2L] >= expanded[1L] &
+      boxes[, 3L] <= expanded[4L] & boxes[, 4L] >= expanded[3L])
+    tip <- arrow$xy[nrow(arrow$xy), , drop = FALSE]
+    own <- c(arrow$from, arrow$to)
+    base <- regular$triangle[2:3, ]
+    clear <- function(size) {
+      candidate <- .metro_arrow_triangle(arrow$xy, size, angle)
+      # Heads of one apex and angle are nested: the candidate adds to the
+      # regular head the trapezoid between their bases, here two triangles.
+      added <- list(rbind(base, candidate[3L, ]), rbind(base[1L, ], candidate[3:2, ]))
+      !any(.metro_outside_bounds(candidate[, 1L], candidate[, 2L], arrow$width / 2, bounds)) &&
+        !length(.route_station_collisions(tip, nodes, radius, own, arrow$width,
+          triangle = candidate, outline = outline)) &&
+        !length(.route_station_collisions(tip, nodes, radius, setdiff(seq_len(nrow(nodes)), own), 0,
+          triangle = candidate)) &&
+        all(vapply(others, function(j) min(vapply(added, .metro_triangle_gap, numeric(1),
+          maximal[[j]])) >= need[j] + 0.1 - 1e-8, logical(1))) &&
+        all(do.call(pmin, lapply(added, distance, segments[nearby, , drop = FALSE])) >=
+          margin[nearby] + 0.1 - 1e-8) &&
+        !any(vapply(labels, function(i) any(vapply(added, function(part)
+          .metro_label_head_hit(boxes[i, ], part, line_width), logical(1))), logical(1)))
+    }
+    if (clear(limit[k])) return(limit[k])
+    # Heads of one apex and angle are nested, so a shorter one meets less.
+    drawn <- arrow$length; high <- limit[k]
+    for (step in 1:8) {
+      middle <- (drawn + high) / 2
+      if (clear(middle)) drawn <- middle else high <- middle
+    }
+    drawn
+  }, numeric(1))
+}
+
+# How the shaft or casing of a wide arrow ends flat at its head's base, where
+# the head is too short to cover the stroke's round end. `xy` is the arrow's
+# route to its tip, and the base lies `reach` mm before the tip along it. The
+# stroke is drawn with round ends up to `cap` mm before the base (`round`),
+# and a butt-ended piece takes it on along the route to the base (`flat`), so
+# that the rest of the stroke is drawn as the round-ended route would draw
+# it, however the route bends, folds back or passes by. A route no longer
+# than that piece has no round piece (`round` is NULL), so it starts flat
+# too. The end of the butt-ended piece is square to the last segment it
+# draws, and so to the head where that segment is part of the head's
+# straight run. Where the base is less than `turn` mm into that run, as where
+# a head grown as far as the run allows starts at the bend before it, the
+# piece runs on `turn` mm into the run, up to `turn` mm past the base, so
+# that it ends square to the head; beside a head narrower than the shaft, its
+# corners show there. The round join at the bend fills the outer side of the
+# turn.
+.metro_flat_end <- function(xy, reach, cap, turn = 0.1) {
+  xy <- xy[c(TRUE, rowSums(diff(xy)^2) > 0), , drop = FALSE]
+  total <- sum(sqrt(rowSums(diff(xy)^2)))
+  run <- sqrt(sum((xy[nrow(xy), ] - xy[.metro_final_run(xy), ])^2))
+  # How far before the tip the butt-ended piece ends.
+  end <- if (run - reach < turn && run - reach > -1e-6 && run > turn) run - turn else reach
+  list(round = if (total - reach > cap) .trim_polyline(xy, 0, reach + cap),
+    flat = .trim_polyline(xy, max(0, total - reach - cap), end))
+}
+
 # Distance between two triangles (3 x 2 matrices); 0 when they intersect.
 .metro_triangle_gap <- function(a, b) {
   if (any(.points_in_triangle(a, b)) || any(.points_in_triangle(b, a))) return(0)
@@ -695,7 +857,8 @@
 
 # Pairs of arrowheads drawn at one station whose filled shapes, outlines
 # included, overlap. `heads` holds each drawn head's destination, source,
-# triangle and route width.
+# triangle and outline width: its route's width, or the figure's line width
+# for a wider route (.metro_grob_content).
 .metro_arrowhead_overlaps <- function(heads) {
   pairs <- data.frame(node = character(), from = character(), other_node = character())
   stations <- vapply(heads, function(h) h$to, character(1))
@@ -1290,16 +1453,16 @@ makeContent.metrodag_grob <- function(x)
   # Size advice. Geometry scales with the panel while stations, strokes and
   # arrowheads keep their physical size, so a failing distance d that needs
   # `need` mm requires the drawing to grow by about need / d. A single plot
-  # knows its figure size and which dimension limits the panel.
+  # knows its figure size and which dimension limits the panel. An export
+  # states the size in the units of its arguments, with millimetres alongside.
   needed_scale <- 1
+  export_units <- if (is.null(cfg$export$units)) "mm" else cfg$export$units
   size_advice <- function(scale = NA_real_) {
     limiting <- if (is.null(cfg$limiting)) "" else cfg$limiting
     if (is.finite(scale) && scale > 1) needed_scale <<- max(needed_scale, scale)
     target <- .metro_needed_size(cfg, c(width, height), scale)
-    if (length(target) == 2L) return(sprintf("Export at least about %d x %d mm (width x height)",
-      as.integer(target[["width"]]), as.integer(target[["height"]])))
-    if (length(target)) return(sprintf("Export at least about %d mm %s", as.integer(target),
-      if (names(target) == "width") "wide" else "tall"))
+    if (length(target)) return(paste("Export at least about",
+      .metro_size_text(target, export_units, c(width = "wide", height = "tall"))))
     switch(limiting, width = "Increase the export width", height = "Increase the export height",
       "Increase export width/height")
   }
@@ -1394,6 +1557,10 @@ makeContent.metrodag_grob <- function(x)
   e <- e[e$x != e$xend | e$y != e$yend, , drop = FALSE]
   arrow_lengths <- if (is.null(style$arrow_length))
     pmax(1.3, pmin(2, 3 / sqrt(pmax(1, as.numeric(incoming))))) else rep(style$arrow_length, nrow(n))
+  # Ports, attachments and every check use these head lengths whatever the
+  # arrows' widths. Only an arrow wider than the line width is drawn with a
+  # longer head, where it has room (`wide`), so that its head never changes
+  # whether a figure fits or where its arrows end.
   # Square stations use the distance to the square boundary in the final
   # segment direction; circular stations use their radius.
   clearance <- function(idx, delta) {
@@ -1441,7 +1608,7 @@ makeContent.metrodag_grob <- function(x)
   }
   ports <- if (cfg$arrows) .station_ports(n, e, radius, stroke / 2 + 0.35, arrow_lengths,
     style$arrow_angle, arrival_shape) else .station_ports(n, e, radius, stroke / 2 + 0.35)
-  drawn_edges <- 0L; drawn_routes <- list()
+  drawn_edges <- 0L; drawn_routes <- list(); drawn_paths <- list(); wide <- list()
   for (id in edge_ids) {
     key <- as.character(id)
     if (is.null(routes[[key]])) {
@@ -1536,31 +1703,105 @@ makeContent.metrodag_grob <- function(x)
       x = head(points[, 1L], -1L), y = head(points[, 2L], -1L),
       xend = tail(points[, 1L], -1L), yend = tail(points[, 2L], -1L))
     label_routes[[length(label_routes) + 1L]] <- segments(xy)
+    drawn_paths[[length(drawn_paths) + 1L]] <- list(xy = xy, width = edge_width)
+    # Heads are outlined at most at the figure's line width.
+    head_width <- min(edge_width, cfg$line_width)
     if (!is.null(triangle)) {
       label_routes[[length(label_routes) + 1L]] <- segments(rbind(triangle, triangle[1L, ]))
       label_heads[[length(label_heads) + 1L]] <- list(edge_id = id, triangle = triangle,
         bounds = c(range(triangle[, 1L]), range(triangle[, 2L])))
       drawn_heads[[length(drawn_heads) + 1L]] <- list(to = z$to[1L], from = z$from[1L],
-        triangle = triangle, width = edge_width)
+        triangle = triangle, width = head_width)
     }
-    # Keep crossing casings interleaved with the shafts, but paint all heads
-    # afterwards so a later casing cannot erase an earlier edge's direction.
-    if (style$casing_width > 0) add(grid::polylineGrob(mm(xy[, 1L]), mm(xy[, 2L]),
-      gp = grid::gpar(col = cfg$background, lwd = .metro_lwd(edge_width + style$casing_width),
-        lineend = "round", linejoin = "round")))
-    add(grid::polylineGrob(mm(xy[, 1L]), mm(xy[, 2L]),
-      gp = grid::gpar(col = z$colour[1L], fill = z$colour[1L],
-        lwd = .metro_lwd(edge_width), lty = z$linetype[1L],
-        lineend = "round", linejoin = "round")))
-    if (!is.null(triangle)) {
-      arrowheads[[length(arrowheads) + 1L]] <- grid::polygonGrob(
-        mm(triangle[, 1L]), mm(triangle[, 2L]), gp = grid::gpar(
-          col = z$colour[1L], fill = z$colour[1L], lwd = .metro_lwd(edge_width),
-          linejoin = "round"))
+    casing <- grid::gpar(col = cfg$background, lwd = .metro_lwd(edge_width + style$casing_width),
+      lineend = "round", linejoin = "round")
+    shaft <- grid::gpar(col = z$colour[1L], fill = z$colour[1L],
+      lwd = .metro_lwd(edge_width), lty = z$linetype[1L],
+      lineend = "round", linejoin = "round")
+    arrowhead <- grid::gpar(col = z$colour[1L], fill = z$colour[1L], lwd = .metro_lwd(head_width),
+      linejoin = "round")
+    if (!is.null(triangle) && edge_width > head_width) {
+      # A wide arrow is drawn once the labels are placed, with the head it has
+      # room for (see `wide` below), in its place in the painting order.
+      wide[[length(wide) + 1L]] <- list(id = id, from = from, to = to, xy = xy,
+        length = arrow_length, width = edge_width, slot = length(children) + 1L,
+        head = length(arrowheads) + 1L, drawn = length(drawn_heads), path = length(drawn_paths),
+        gp = list(casing = casing, shaft = shaft, head = arrowhead))
+      if (style$casing_width > 0) add(grid::nullGrob())
+      add(grid::nullGrob())
+      arrowheads[[length(arrowheads) + 1L]] <- grid::nullGrob()
+    } else {
+      # Keep crossing casings interleaved with the shafts, but paint all heads
+      # afterwards so a later casing cannot erase an earlier edge's direction.
+      if (style$casing_width > 0) add(grid::polylineGrob(mm(xy[, 1L]), mm(xy[, 2L]), gp = casing))
+      add(grid::polylineGrob(mm(xy[, 1L]), mm(xy[, 2L]), gp = shaft))
+      if (!is.null(triangle)) arrowheads[[length(arrowheads) + 1L]] <- grid::polygonGrob(
+        mm(triangle[, 1L]), mm(triangle[, 2L]), gp = arrowhead)
     }
     drawn_edges <- drawn_edges + 1L
     drawn_routes[[length(drawn_routes) + 1L]] <- data.frame(from = z$from[1L], to = z$to[1L],
       point = seq_len(nrow(xy)), x = xy[, 1L], y = xy[, 2L])
+  }
+  label_edges <- if (length(label_routes)) do.call(rbind, label_routes) else e[0L, ]
+  # Reserve the complete station footprint, including its outline stroke.
+  placement <- .place_labels(n, label_edges, sizes, radius + stroke / 2, bounds,
+    cfg$line_width, label_heads, stroke / 2)
+  if (!is.null(cfg$label_wrap)) {
+    fitted <- .reflow_colliding_labels(n, label_edges, sizes, texts, gp_text,
+      radius + stroke / 2, bounds, cfg$line_width, label_heads, placement, plain, stroke / 2)
+    n <- fitted$nodes; sizes <- fitted$sizes; texts <- fitted$texts; placement <- fitted$placement
+  }
+  if (!is.null(cfg$label_nudge)) {
+    delta <- cfg$label_nudge[n$node, , drop = FALSE]
+    placement$centers <- placement$centers + delta
+    placement$boxes <- placement$boxes + delta[, c(1L, 1L, 2L, 2L), drop = FALSE]
+  }
+  # Arrows wider than the line width, as highlight_paths() and wide
+  # edge_style arrows draw them. Outlined at their own width, with shafts
+  # drawn to the tip, their heads would be blunt and merge with their
+  # neighbours; their heads are outlined at the line width instead, and their
+  # shafts and casings end at the head's base, so that a casing cannot blank
+  # out other arrows around the station. The head covers the shaft's round
+  # end, or the shaft ends flat (below).
+  # For drawing alone, a head grows towards the length that shows beyond the
+  # shaft, as far as it adds no problem that the regular head does not have
+  # and whatever the lengths of the other heads (.metro_wide_head_lengths()).
+  # Ports, routes, label placement and every check, including the overlap of
+  # heads below, use the regular heads in drawn_heads and label_heads; the
+  # longer heads are only painted.
+  label_boxes <- placement$boxes[!is.na(placement$boxes[, 1L]), , drop = FALSE]
+  lengths <- .metro_wide_head_lengths(wide, drawn_heads, drawn_paths, label_boxes, n, radius,
+    stroke / 2, bounds, cfg$line_width, style$arrow_angle)
+  half <- style$arrow_angle * pi / 180
+  for (k in seq_along(wide)) {
+    arrow <- wide[[k]]
+    triangle <- .metro_arrow_triangle(arrow$xy, lengths[k], style$arrow_angle)
+    trimmed <- .trim_polyline(arrow$xy, 0, lengths[k] * cos(half))
+    line <- function(gp) grid::polylineGrob(mm(trimmed[, 1L]), mm(trimmed[, 2L]), gp = gp)
+    # The round end of the shaft is a disc as wide as the shaft, centred on
+    # the head's base. Where the outlined head is too short to cover it, the
+    # disc would show beside the head, so the shaft and its casing end flat
+    # (.metro_flat_end()): each runs round-ended to (width + casing_width) / 2
+    # before the base, where a butt-ended piece, with the same colour and
+    # linetype, takes it on to the base, or up to 0.1 mm past a base that
+    # lies at a bend, so that it ends square to the head. A shorter route is
+    # drawn as that piece alone.
+    if (lengths[k] * cos(half) * sin(half) + drawn_heads[[arrow$drawn]]$width / 2 <
+      arrow$width / 2) {
+      end <- .metro_flat_end(arrow$xy, lengths[k] * cos(half),
+        (arrow$width + style$casing_width) / 2)
+      line <- function(gp) {
+        butt <- gp
+        butt$lineend <- "butt"
+        flat <- grid::polylineGrob(mm(end$flat[, 1L]), mm(end$flat[, 2L]), gp = butt)
+        if (is.null(end$round)) return(flat)
+        grid::grobTree(grid::polylineGrob(mm(end$round[, 1L]), mm(end$round[, 2L]), gp = gp), flat)
+      }
+    }
+    if (style$casing_width > 0) children[[arrow$slot]] <- line(arrow$gp$casing)
+    children[[arrow$slot + (style$casing_width > 0)]] <- line(arrow$gp$shaft)
+    arrowheads[[arrow$head]] <- grid::polygonGrob(mm(triangle[, 1L]), mm(triangle[, 2L]),
+      gp = arrow$gp$head)
   }
   for (head in arrowheads) add(head)
   # Ports keep converging heads apart unless a station has too many arrivals
@@ -1576,20 +1817,6 @@ makeContent.metrodag_grob <- function(x)
       station,
       if (nrow(at) > 1L) sprintf("; %d pairs overlap there", nrow(at)) else ""),
       node = at$node, other_node = at$other_node, from = at$from, to = at$node)
-  }
-  label_edges <- if (length(label_routes)) do.call(rbind, label_routes) else e[0L, ]
-  # Reserve the complete station footprint, including its outline stroke.
-  placement <- .place_labels(n, label_edges, sizes, radius + stroke / 2, bounds,
-    cfg$line_width, label_heads, stroke / 2)
-  if (!is.null(cfg$label_wrap)) {
-    fitted <- .reflow_colliding_labels(n, label_edges, sizes, texts, gp_text,
-      radius + stroke / 2, bounds, cfg$line_width, label_heads, placement, plain, stroke / 2)
-    n <- fitted$nodes; sizes <- fitted$sizes; texts <- fitted$texts; placement <- fitted$placement
-  }
-  if (!is.null(cfg$label_nudge)) {
-    delta <- cfg$label_nudge[n$node, , drop = FALSE]
-    placement$centers <- placement$centers + delta
-    placement$boxes <- placement$boxes + delta[, c(1L, 1L, 2L, 2L), drop = FALSE]
   }
   # Warn about unresolved collisions instead of silently calling a dense figure
   # publication-ready. This only runs at draw/export time, when size is known.
@@ -1673,6 +1900,21 @@ makeContent.metrodag_grob <- function(x)
     center <- placement$centers[i, ]
     add(grid::editGrob(texts[[i]], x = mm(center[1L]), y = mm(center[2L])))
   }
+  # A drawing that on_error = "warn" let through says so in the figure itself,
+  # printed or exported: an arrow left out would otherwise read as "no direct
+  # effect", and no warning stays with a saved file, a knitr figure or a
+  # preview saved from the plot pane. A strict drawing with such problems
+  # raises an error instead, and its export writes nothing.
+  stamp <- if (identical(cfg$on_error, "warn")) .metro_incomplete_text(
+    length(edge_ids) - drawn_edges, sum(outside_nodes), length(unique(c(pairs))))
+  if (!is.null(stamp)) {
+    covers <- function(box) c(length(.metro_label_station_hits(n, box, radius, stroke / 2)),
+      sum(.box_overlap(box, boxes) > 0),
+      length(.metro_label_edge_hits(label_edges, box, cfg$line_width, label_heads)))
+    add(.metro_stamp_grob(stamp, bounds, covers, grid::gpar(fontsize = 7,
+      fontfamily = cfg$family, fontface = "bold", lineheight = cfg$text_options$lineheight,
+      col = cfg$text_options$colour), cfg$background))
+  }
   if (!is.null(cfg$warn_collector) && length(cfg$warn_collector$issues)) {
     issues <- do.call(rbind, cfg$warn_collector$issues)
     warning(structure(list(message = sprintf(
@@ -1695,4 +1937,48 @@ makeContent.metrodag_grob <- function(x)
     label_centers = placement$centers, label_bounds = bounds, nodes = n[, c("node", "x", "y")],
     routes = routes)
   grid::setChildren(x, do.call(grid::gList, children))
+}
+
+# The text that stamps a drawing made with on_error = "warn" which a strict
+# drawing would refuse: the arrows it left out and the stations it drew
+# beyond the visible figure or overlapping, as the two lines of a stamp too
+# wide for one (see .metro_stamp_grob()). NULL when nothing failed.
+.metro_incomplete_text <- function(arrows, cut_off, overlapping) {
+  count <- function(k, one, many) if (k > 0L) paste(k, if (k == 1L) one else many)
+  found <- c(count(arrows, "arrow not drawn", "arrows not drawn"),
+    count(cut_off, "station cut off", "stations cut off"),
+    count(overlapping, "station overlaps", "stations overlap"))
+  if (is.null(found)) return(NULL)
+  c(paste("Incomplete:", paste(found, collapse = ", ")), "(on_error = \"warn\")")
+}
+
+# Draw the stamp `text` from .metro_incomplete_text() in a box filled with the
+# background, inside a corner of the visible `bounds` (mm): of bottom left,
+# bottom right, top left and top right, the first that covers the fewest
+# stations, then labels, then routes, as `covers(box)` counts them. Its lines
+# are joined when they fit the width and wrapped at spaces otherwise. In a
+# figure too small for the box, it starts at the top left, so that the
+# beginning of the text stays in view. It is drawn over the finished figure
+# and moves nothing.
+.metro_stamp_grob <- function(text, bounds, covers, gp, background) {
+  pad <- 0.8; inset <- 0.5
+  mm <- function(z) grid::unit(z, "mm")
+  measure <- function(s) grid::convertWidth(grid::grobWidth(grid::textGrob(s, gp = gp)), "mm",
+    valueOnly = TRUE)
+  room <- max(1, bounds[2L] - bounds[1L] - 2 * (pad + inset))
+  joined <- paste(text, collapse = " ")
+  text <- if (measure(joined) <= room) joined else paste(vapply(text, .metro_wrap_text,
+    character(1), width = room, gp = gp, split_words = FALSE, USE.NAMES = FALSE), collapse = "\n")
+  label <- grid::textGrob(text, gp = gp)
+  w <- measure(text) + 2 * pad
+  h <- grid::convertHeight(grid::grobHeight(label), "mm", valueOnly = TRUE) + 2 * pad
+  x <- pmax(bounds[1L] + inset, c(bounds[1L] + inset, bounds[2L] - inset - w)[c(1L, 2L, 1L, 2L)])
+  y <- pmin(bounds[4L] - inset - h, c(bounds[3L] + inset, bounds[4L] - inset - h)[c(1L, 1L, 2L, 2L)])
+  cost <- vapply(1:4, function(k) as.numeric(covers(c(x[k], x[k] + w, y[k], y[k] + h))), numeric(3))
+  k <- order(cost[1L, ], cost[2L, ], cost[3L, ], method = "radix")[1L]
+  grid::grobTree(
+    grid::rectGrob(mm(x[k]), mm(y[k]), mm(w), mm(h), just = c("left", "bottom"),
+      gp = grid::gpar(col = gp$col, fill = background, lwd = .metro_lwd(0.25))),
+    grid::textGrob(text, mm(x[k] + pad), mm(y[k] + h / 2), just = c("left", "centre"), gp = gp),
+    name = "metrodag-incomplete")
 }

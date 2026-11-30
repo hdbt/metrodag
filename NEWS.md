@@ -1,3 +1,137 @@
+# metrodag (development version)
+
+## Changes to figures
+
+These fixes change some figures that earlier versions drew.
+
+- Layouts with `align` and the line colours of the `"metro"` style no longer
+  depend on the session's collation locale. Both ordered node names in that
+  locale, so with mixed-case or accented names a figure drawn under en_US or
+  de_DE collation could differ from the same figure drawn under C collation,
+  as in `R CMD check`. Both now use C-locale (radix) order like the rest of
+  the layout, so figures drawn under C collation are unchanged and others can
+  change.
+- Node names are made the same way everywhere. Whole numbers below 2^53 that
+  name nodes are written in full, so the node 100000 is named and labelled
+  `"100000"` instead of `"1e+05"`, and `exposure = 1e5` selects it. Node
+  names break layout ties, so a graph with such identifiers can be laid out
+  differently; refer to these nodes as `"100000"` in `labels`, `rank`,
+  `align`, `node_groups` and `edge_style` keys. Names are converted to UTF-8,
+  so a name declared as latin1 is laid out as the same name in UTF-8.
+- The "Observed, not adjusted" legend key appears only when a station is
+  drawn as observed, in single plots and in comparisons; specifying an
+  adjustment set used to add it to every legend. Such figures can be a legend
+  row shorter, which lowers the automatic export height.
+- Unobserved stations and the Unobserved legend key are dashed on the Windows
+  GDI device too (`png()`, `tiff()` and related devices with their default
+  `type = "windows"`, which knitr's `png` device and `ggsave()` without ragg
+  use); it drew dashed circles solid. Dashed outlines are now 72-sided
+  polygons on the same circle, so nothing moves, and SVG exports contain a
+  `<polygon>` where they had a dashed `<circle>`.
+- Figures drawn or saved with `on_error = "warn"` that leave out arrows, or
+  draw stations overlapping or cut off, are marked in one corner, for example
+  'Incomplete: 2 arrows not drawn (on_error = "warn")', so that a missing
+  arrow cannot pass for "no direct effect". In a small preview the mark can
+  cover part of the figure.
+- Arrowheads are outlined at most at the figure's `line_width`. Arrows drawn
+  wider, by `highlight_paths()` (twice the line width by default) or a wide
+  `edge_style` width, had heads outlined at their own width and shafts drawn
+  to the tip, so their tips were blunt and neighbouring heads merged. Such an
+  arrow's shaft and casing now end at the base of a pointed head. Where there
+  is room, the head is drawn longer, up to three times as long as the arrow
+  is wide and at most about two and a half times as wide at its base (longer
+  at a narrow `arrow_angle`, so that it covers the shaft): as far as the
+  arrow's last straight stretch allows and the length it adds meets no
+  station or label and no other arrow's route or head. Its length does not
+  depend on the order in which the arrows are drawn. Where
+  even the head as drawn cannot cover the round end of the shaft, the shaft
+  and its casing end flat at the head's base, square to the head; in a
+  translucent colour, a darker half disc shows where that flat end joins the
+  rest of the shaft. Routes, labels and every check keep the regular head, so
+  the longer head moves no arrow and does not change whether a figure fits or
+  what it reports. Highlighted figures report fewer overlapping heads. Arrows
+  no wider than `line_width` are drawn as before.
+
+## Bug fixes
+
+- Roles inherited from an igraph `role` vertex attribute or a tidygraph `role`
+  column should be `"observed"`, `"exposure"`, `"outcome"`, `"adjusted"`,
+  `"unobserved"`, `"selected"` or `NA`, as `metro_graph()` requires. Other
+  values, such as `"Exposure"` or `"latent"`, were drawn as observed without
+  a message; they now give a warning that names the nodes and values, and
+  says that role names are lower case or that latent variables are
+  `"unobserved"`. The nodes are still drawn as observed.
+- `highlight_paths(paths = "biasing")` warns when the conditioning set
+  contains a variable that the adjustment criterion forbids, such as a
+  mediator or a descendant of a mediator or of the outcome, and names a
+  causal path it lies on or descends from. Such over-adjustment need not open
+  any biasing path, so an empty view could read as reassurance while
+  `check_metro_adjustment()` failed. The warning has class
+  `metrodag_overadjustment_warning`, so a figure that adjusts for a mediator
+  on purpose can silence it alone. A search stopped at `limit` no longer
+  warns about the limit when the set meets the adjustment criterion.
+- With several exposures or outcomes, `check_metro_adjustment()` prints its
+  result as a joint total effect, and its help page explains what a joint
+  check does not establish.
+- Names that differ only by white space at their ends, such as `"Smoking"`
+  and `"Smoking "` (or a trailing no-break space), stay separate nodes but
+  now give a warning that names them, since a stray space silently changes
+  `check_metro_adjustment()` results.
+- Without Cairo (for example on macOS without XQuartz), EPS export works
+  again: the `postscript()` fallback is opened with the figure's font
+  families. A family that the base `pdf()` or `postscript()` device cannot
+  draw stops the export with an error that names it, instead of failing with
+  "invalid font type" or drawing in another font. SVG export without svglite
+  now warns that `grDevices::svg()` draws text as outlines.
+- Size errors use the units of the export: with `units = "in"`, an error
+  suggests, for example, "Export at least about 1.8 in (45 mm) wide" instead
+  of a size in millimetres alone. `diagnose_metro_dag()$min_size` stays in
+  millimetres whatever the units, to be passed to `save_metro_dag()` with its
+  default `units = "mm"`, and `print()` states it in the units of the call,
+  rounded up to a tenth, with the millimetres alongside. A size error for a
+  figure less than 25 mm wide adds that `width` is in millimetres, for
+  `width = 7` written out of the `ggsave()` habit of inches.
+- `save_metro_dag()` refuses a read-only file before drawing, as `ggsave()`
+  does. It used to replace it with an ordinary writable file and, on Windows,
+  leave a read-only `.metrodag-backup-*` copy beside it. Errors when a file
+  cannot be replaced name it and ask whether it is open in another program.
+- Unknown arguments get a suggestion when one fits: a synonym (`latent` for
+  `unobserved`, `exposures` for `exposure`, `linewidth` for `line_width`), the
+  spelling "colour" (`node_group_colors`, and `color` in `highlight_paths()`
+  and `metro_style()`, which now report unknown arguments themselves instead
+  of R's "unused argument"), a `metro_style()` setting given to the plot, or a
+  close name (`nodesize` for `node_size`). Errors about one view of
+  `compare_metro_dags()` start with the view's name, and number checks say
+  what they accept, for example "`ncol` must be a positive integer".
+- `metrodag_examples("random", seed = )` gives the same graph whatever
+  random-number generator the session uses; after
+  `RNGkind("L'Ecuyer-CMRG")` it drew a different graph. Graphs drawn under
+  R's default generator are unchanged, and the caller's random-number state
+  is restored as before.
+
+## Performance
+
+- `layout_metrics()` is much faster on large layouts, with identical results:
+  it compared every pair of straight runs one data-frame row at a time. The
+  layout of `metrodag_examples("random", n = 50, probability = 0.12)` is
+  measured in 1.1 s instead of 89 s. Integer route coordinates tens of
+  thousands of units apart no longer make it stop with "missing value where
+  TRUE/FALSE needed".
+
+## Documentation
+
+- A new website article, "Recipes for common causal structures", draws
+  confounding and mediation, M-bias, an instrumental variable, selection
+  bias, measurement error, and time-varying confounding with
+  treatment-confounder feedback. Each recipe passes its roles explicitly and,
+  with dagitty installed, tests adjustment sets with
+  `check_metro_adjustment()` and shows open paths with `highlight_paths()`.
+- A new website article, "Coming from ggdag or dagitty", maps familiar ggdag
+  and dagitty calls to metrodag, draws each minimal adjustment set from an
+  explicit `dagitty::adjustmentSets()` call as a view of one layout, and maps
+  the DAG reporting recommendations of Tennant et al. (2021) to figure
+  features.
+
 # metrodag 0.3.0
 
 Initial CRAN release.
@@ -143,7 +277,7 @@ Initial CRAN release.
 ## Rendering
 
 - Labels stay beside their own stations. Placement now prefers touching a
-  route (labels are drawn on a casing) over a slot nearer another station,
+  route over a slot nearer another station,
   and `diagnose_metro_dag()` reports any remaining `label_association`
   problems. Across the gallery, five DAGitty examples and a mediator fan,
   diagnosed as PNG at 300 dpi, labels that read as another station's fell

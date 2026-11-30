@@ -35,7 +35,8 @@ When automatic height was limited to 220 mm and the figure does not fit,
 but a taller one would, the error says so and gives the height it needs;
 pass that height, or for a comparison use more columns.}
 
-\item{units}{\code{"mm"}, \code{"cm"}, or \code{"in"}.}
+\item{units}{\code{"mm"}, \code{"cm"}, or \code{"in"}. Sizes suggested in errors are
+given in these units, with millimetres alongside.}
 
 \item{dpi}{Raster resolution, default 600.}
 
@@ -45,12 +46,18 @@ uses the scaled width and retains the 45--220 mm physical height limits.
 TIFF files use LZW compression unless \code{compression} is supplied or the
 bitmap type is \code{"quartz"}, which does not support it. PDF and
 EPS use Cairo devices when available; a warning reports the fallback to
-the base devices, which do not embed fonts.}
+the base devices, which do not embed fonts and draw only the families
+listed by \code{\link[grDevices:postscriptFonts]{grDevices::pdfFonts()}} and \code{\link[grDevices:postscriptFonts]{grDevices::postscriptFonts()}},
+such as \code{"sans"}, \code{"serif"} and \code{"mono"}: text in another family then
+stops the export with an error naming it. SVG uses svglite when it is
+installed; otherwise \code{\link[grDevices:cairo]{grDevices::svg()}} draws text as outlines, which
+cannot be edited or searched, and a warning says so.}
 
 \item{path}{Optional existing directory in which to save \code{filename}.}
 
 \item{on_error}{\code{"stop"} (the default) refuses to write a figure that cannot
-fit every arrow and station; \code{"warn"} writes what fits and warns.}
+fit every arrow and station; \code{"warn"} writes what fits, marked in one
+corner (for example "Incomplete: 2 arrows not drawn"), and warns.}
 }
 \value{
 Invisibly, the output filename.
@@ -75,7 +82,8 @@ also rejected, with an \code{edge_endpoint} issue in \code{\link[=diagnose_metro
 A route consisting entirely of zero-length steps reports \code{edge_zero_length};
 recompute its geometry rather than increasing the output size.
 Existing output files are replaced
-only after the new figure has rendered successfully.
+only after the new figure has rendered successfully; a read-only file
+stops the export before rendering, as it stops \code{ggplot2::ggsave()}.
 Internally converting a layout for export preserves ggplot2's last plot,
 including when export fails.
 Always inspect dense diagrams at their

@@ -6,6 +6,10 @@
     warning = function(w) FALSE, error = function(e) FALSE)
 }
 
+# svglite writes text as <text> elements; grDevices::svg() draws every glyph
+# as an outline, which cannot be edited or searched.
+.metro_svglite_available <- function() requireNamespace("svglite", quietly = TRUE)
+
 .metro_legend_grob <- function(table) {
   ids <- which(grepl("^guide-box", table$layout$name))
   for (id in ids) if (!inherits(table$grobs[[id]], "zeroGrob")) return(table$grobs[[id]])
@@ -434,20 +438,57 @@ plot.metrodag_plot <- function(x, ...) print(x, ...)
 # rename replaces atomically; platforms that cannot replace an existing file
 # retain a recoverable backup until the new file has been installed.
 .metro_replace_file <- function(temporary, filename) {
-  rename <- function(from, to) suppressWarnings(file.rename(from, to))
-  if (rename(temporary, filename)) return(invisible(filename))
+  # Checked again: the file may have been made read-only while rendering.
+  .metro_check_writable(filename)
+  if (.metro_rename_file(temporary, filename)) return(invisible(filename))
   if (!file.exists(filename) || dir.exists(filename))
-    stop("Could not move the completed figure to `filename`.", call. = FALSE)
+    stop(sprintf("Could not move the completed figure to %s.", filename), call. = FALSE)
   backup <- tempfile(pattern = ".metrodag-backup-", tmpdir = dirname(filename))
-  if (!rename(filename, backup))
-    stop("Could not replace `filename`; the existing file is unchanged.", call. = FALSE)
-  if (rename(temporary, filename)) {
-    unlink(backup)
+  if (!.metro_rename_file(filename, backup)) stop(sprintf(
+    "Could not replace %s (is it open in another program?); the existing file is unchanged.",
+    filename), call. = FALSE)
+  if (.metro_rename_file(temporary, filename)) {
+    if (!.metro_remove_file(backup)) warning(sprintf(
+      "Saved %s, but could not delete the previous version, kept as %s.", filename, backup), call. = FALSE)
     return(invisible(filename))
   }
-  if (!rename(backup, filename)) stop(sprintf(
-    "Could not replace `filename` or restore it. The original file is preserved at %s.", backup), call. = FALSE)
-  stop("Could not replace `filename`; the existing file has been restored.", call. = FALSE)
+  if (!.metro_rename_file(backup, filename)) stop(sprintf(paste(
+    "Could not replace %s (is it open in another program?) or restore it.",
+    "The original file is preserved at %s."), filename, backup), call. = FALSE)
+  stop(sprintf("Could not replace %s (is it open in another program?); the existing file has been restored.",
+    filename), call. = FALSE)
+}
+
+# The file operations of .metro_replace_file(), kept apart so that tests can
+# make each one fail. Removal clears a read-only attribute (Windows) first.
+.metro_rename_file <- function(from, to) suppressWarnings(file.rename(from, to))
+.metro_remove_file <- function(path) {
+  unlink(path, force = TRUE)
+  !file.exists(path)
+}
+
+# ggsave() cannot open a read-only file. Renaming over one would succeed
+# (on Windows by way of a backup), leaving a writable file where a read-only
+# one was, so an existing file must be writable.
+.metro_check_writable <- function(filename) {
+  if (file.exists(filename) && !.metro_writable(filename)) stop(sprintf(
+    "Cannot replace %s: the file is read-only. Make it writable or choose another `filename`.",
+    filename), call. = FALSE)
+  invisible(TRUE)
+}
+
+# Whether the existing file `filename` can be written. file.access() only
+# advises: on Windows it sees nothing but the read-only attribute, on network
+# shares it can be wrong, and for root it always succeeds. So a file that it
+# reports as not writable (`advised` FALSE) is opened to append, which
+# neither truncates nor writes it, and is writable if that succeeds.
+.metro_writable <- function(filename, advised = file.access(filename, 2L) == 0L) {
+  if (advised) return(TRUE)
+  suppressWarnings(tryCatch({
+    con <- file(filename, open = "ab")
+    close(con)
+    TRUE
+  }, error = function(e) FALSE))
 }
 
 # A blank preflight page measures annotations with exactly the chosen device,
@@ -491,20 +532,85 @@ makeContent.metrodag_measure_grob <- function(x) {
   width
 }
 
+# The font families that the text of a figure asks for: the `family` of each
+# MetroDAG panel, every family set in the themes of its plots, whether or not
+# that element is drawn, and every family given to a layer, as in
+# annotate("text", family = "serif"). The empty family is the device's
+# default.
+.metro_figure_families <- function(plot) {
+  families <- character()
+  add <- function(family) if (is.character(family)) families <<- c(families, family)
+  add_theme <- function(theme) for (name in names(theme)) {
+    element <- theme[[name]]
+    if (inherits(element, "element_text")) add(element$family)
+  }
+  visit <- function(x) {
+    if (inherits(x, "metrodag_comparison")) {
+      for (panel in c(x$plots, list(x$legend_plot))) visit(panel)
+      return(invisible(NULL))
+    }
+    if (inherits(x, "patchwork")) {
+      for (patch in x$patches$plots) visit(patch)
+      add_theme(x$patches$annotation$theme)
+    }
+    if (inherits(x, "wrapped_patch")) for (grob in attr(x, "grobs")) {
+      if (inherits(grob, "metrodag_plot_grob")) visit(grob$plot)
+      if (inherits(grob, "metrodag_comparison_grob")) visit(grob$comparison)
+      if (inherits(grob, c("ggplot", "patchwork"))) visit(grob)
+    }
+    if (inherits(x, "ggplot")) {
+      add_theme(ggplot2::theme_get() + x$theme)
+      for (layer in x$layers) {
+        add(layer$aes_params$family)
+        if (inherits(layer$geom, "GeomMetroDag")) add(layer$geom_params$config$family)
+      }
+    }
+    invisible(NULL)
+  }
+  visit(plot)
+  unique(families[!is.na(families) & nzchar(families)])
+}
+
 # Vector devices prefer Cairo for font embedding; warn once per fallback so
 # the user knows the PDF/EPS will reference fonts instead of embedding them.
-.metro_export_device <- function(ext) {
+# The base devices draw only the families in their font databases, and
+# postscript() only those it is opened with, so it is opened with R's
+# standard families and those of `plot`. Any other family stops the export:
+# pdf() would fail while drawing it, and postscript() would draw it in its
+# default font, measured with other metrics. Without svglite,
+# grDevices::svg() draws text as outlines; that is warned once per export too.
+.metro_export_device <- function(ext, plot = NULL) {
   cairo <- .metro_cairo_available()
-  fallback <- function(name) {
+  # Stop unless the base device `name` can draw every family of `plot`; then
+  # warn that it does not embed fonts, and return those families.
+  fallback <- function(name, database) {
+    families <- .metro_figure_families(plot)
+    unknown <- setdiff(families, names(database))
+    if (length(unknown)) stop(sprintf(paste0(
+      "Cairo is not available, and grDevices::%s() cannot draw font %s %s. Use R with Cairo ",
+      "support, save as SVG (with svglite) or PNG, or choose a family listed by ",
+      "grDevices::%sFonts(), such as \"sans\"."), name,
+      if (length(unknown) == 1L) "family" else "families",
+      paste0("\"", unknown, "\"", collapse = ", "), name), call. = FALSE)
     warning(sprintf("Cairo is not available; using grDevices::%s(), which does not embed fonts.", name), call. = FALSE)
+    families
   }
   switch(ext,
-    pdf = if (cairo) grDevices::cairo_pdf else { fallback("pdf"); grDevices::pdf },
-    svg = if (requireNamespace("svglite", quietly = TRUE)) svglite::svglite else grDevices::svg,
+    pdf = if (cairo) grDevices::cairo_pdf else { fallback("pdf", grDevices::pdfFonts()); grDevices::pdf },
+    svg = if (.metro_svglite_available()) svglite::svglite else {
+      warning("'svglite' is not installed; using grDevices::svg(), which draws text as outlines. ",
+        "Install the optional 'svglite' package for editable, searchable text.", call. = FALSE)
+      grDevices::svg
+    },
     eps = , ps = if (cairo) function(filename, width, height, ...)
       grDevices::cairo_ps(filename, width = width, height = height, ..., onefile = FALSE, fallback_resolution = 600)
-    else { fallback("postscript"); function(filename, width, height, ...)
-      grDevices::postscript(filename, width = width, height = height, ..., onefile = FALSE, horizontal = FALSE, paper = "special") },
+    else {
+      required <- unique(c("sans", "serif", "mono", fallback("postscript", grDevices::postscriptFonts())))
+      # Fonts given as a device argument are included too.
+      function(filename, width, height, ..., fonts = NULL)
+        grDevices::postscript(filename, width = width, height = height, ..., fonts = unique(c(required, fonts)),
+          onefile = FALSE, horizontal = FALSE, paper = "special")
+    },
     png = "png", tiff = "tiff", tif = "tiff", NULL)
 }
 

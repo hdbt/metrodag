@@ -16,7 +16,9 @@ metrodag_examples(name = "diamond", n = 20L, probability = 0.12, seed = 1L)
 (inclusive).}
 
 \item{seed}{Integer random seed for \code{random} only, or NULL for a fresh seed.
-Example generation preserves the caller's random-number state.}
+A seed gives the same graph whatever random-number generator the session
+uses. Example generation preserves the caller's random-number state,
+generator included.}
 }
 \value{
 A directed acyclic \code{igraph} object with named nodes and no other

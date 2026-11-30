@@ -86,6 +86,110 @@ test_that("a failed export of any kind leaves an existing figure untouched", {
   }
 })
 
+test_that("a read-only figure is refused before rendering and left as it was", {
+  directory <- tempfile("read-only")
+  dir.create(directory)
+  file <- file.path(directory, "figure.pdf")
+  original <- charToRaw("existing figure")
+  writeBin(original, file)
+  Sys.chmod(file, "0444")
+  on.exit({
+    Sys.chmod(list.files(directory, all.files = TRUE, full.names = TRUE, no.. = TRUE), "0644")
+    unlink(directory, recursive = TRUE)
+  }, add = TRUE)
+  # Root writes read-only files, and some file systems ignore Sys.chmod().
+  skip_if(identical(unname(Sys.info()["effective_user"]), "root"), "root can write read-only files")
+  skip_if(.metro_writable(file), "Sys.chmod() does not make files read-only here")
+  p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE)
+  testthat::local_mocked_bindings(.metro_draw_collected = function(...) stop("The figure was drawn."),
+    .package = "metrodag")
+  expect_error(save_metro_dag(file, p, width = 85),
+    sprintf("Cannot replace %s: the file is read-only.", file), fixed = TRUE)
+  # Neither replaced by a writable file nor moved aside to a backup.
+  expect_identical(readBin(file, "raw", n = 100L), original)
+  expect_false(file.access(file, 2L) == 0L)
+  expect_identical(list.files(directory, all.files = TRUE, no.. = TRUE), "figure.pdf")
+})
+
+test_that("a file reported as read-only is opened to confirm it, without being written", {
+  # file.access() can report a writable file as read-only, on a network share
+  # for example. Opening it to append shows that it can be written, and
+  # leaves it as it was.
+  directory <- tempfile("writable")
+  dir.create(directory)
+  on.exit(unlink(directory, recursive = TRUE), add = TRUE)
+  file <- file.path(directory, "figure.pdf")
+  original <- charToRaw("existing figure")
+  writeBin(original, file)
+  modified <- file.mtime(file)
+  expect_true(.metro_writable(file, advised = FALSE))
+  expect_identical(readBin(file, "raw", n = 100L), original)
+  expect_identical(file.mtime(file), modified)
+  # A file that cannot be opened is not writable.
+  expect_false(.metro_writable(file.path(directory, "missing", "figure.pdf"), advised = FALSE))
+  # So an export is refused only when the file cannot be opened either.
+  p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE)
+  writable <- .metro_writable
+  testthat::local_mocked_bindings(.metro_writable = function(filename, advised)
+    writable(filename, advised = FALSE), .package = "metrodag")
+  expect_no_error(save_metro_dag(file, p, width = 85))
+  expect_false(identical(readBin(file, "raw", n = 100L), original))
+  expect_identical(list.files(directory, all.files = TRUE, no.. = TRUE), "figure.pdf")
+})
+
+test_that("replacing a figure falls back to a backup and says where each file is", {
+  directory <- tempfile("replace")
+  dir.create(directory)
+  on.exit(unlink(directory, recursive = TRUE), add = TRUE)
+  target <- file.path(directory, "figure.svg")
+  read <- function(path) rawToChar(readBin(path, "raw", n = 100L))
+  backups <- function() list.files(directory, pattern = "^[.]metrodag-backup-", all.files = TRUE,
+    full.names = TRUE)
+  # Replace "old" with a staged "new" figure while the renames numbered in
+  # `failing` fail (the first moves the figure in place, the second moves the
+  # old file aside, the third moves the figure in after that and the fourth
+  # restores the old file), and removing the backup fails unless `removed`.
+  replace <- function(failing, removed = TRUE, existing = TRUE) {
+    unlink(c(target, backups()))
+    if (existing) writeBin(charToRaw("old"), target)
+    staged <- tempfile(".metrodag-", tmpdir = directory, fileext = ".svg")
+    writeBin(charToRaw("new"), staged)
+    calls <- 0L
+    testthat::local_mocked_bindings(
+      .metro_rename_file = function(from, to) {
+        calls <<- calls + 1L
+        !calls %in% failing && file.rename(from, to)
+      },
+      .metro_remove_file = function(path) removed && unlink(path) == 0L && !file.exists(path),
+      .package = "metrodag")
+    on.exit(unlink(staged), add = TRUE)
+    tryCatch(.metro_replace_file(staged, target), error = conditionMessage)
+  }
+  expect_identical(replace(integer()), target)
+  expect_identical(read(target), "new")
+  # A file that cannot be replaced in one step is moved aside first.
+  expect_identical(replace(1L), target)
+  expect_identical(read(target), "new")
+  expect_length(backups(), 0L)
+  expect_warning(replace(1L, removed = FALSE), "could not delete the previous version, kept as", fixed = TRUE)
+  expect_identical(read(target), "new")
+  expect_identical(read(backups()), "old")
+  busy <- sprintf("Could not replace %s (is it open in another program?)", target)
+  expect_identical(replace(1:2), paste0(busy, "; the existing file is unchanged."))
+  expect_identical(read(target), "old")
+  expect_identical(replace(c(1L, 3L)), paste0(busy, "; the existing file has been restored."))
+  expect_identical(read(target), "old")
+  expect_length(backups(), 0L)
+  message <- replace(c(1L, 3L, 4L))
+  expect_match(message, paste(busy, "or restore it. The original file is preserved at"), fixed = TRUE)
+  expect_false(file.exists(target))
+  kept <- sub("^.* preserved at (.*)[.]$", "\\1", message)
+  expect_identical(normalizePath(kept), normalizePath(backups()))
+  expect_identical(read(kept), "old")
+  expect_identical(replace(1L, existing = FALSE),
+    sprintf("Could not move the completed figure to %s.", target))
+})
+
 test_that("ordinary ggsave and viewport printing wrap annotations at draw time", {
   skip_if_not_installed("svglite")
   p <- metro_dag(metrodag_examples("chain"), exposure = "A", outcome = "D", adjusted = c("B", "C"),

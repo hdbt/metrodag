@@ -60,14 +60,15 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
   accepted <- c(setdiff(names(formals(plot_metro_dag)), c(names(formals(sys.function())), "layout", "...")),
     "fontface", "lineheight", "colour", "color")
   unknown <- setdiff(names(appearance), accepted)
-  if (length(unknown)) .metro_unknown_arguments(unknown, "metro_dag()")
+  if (length(unknown)) .metro_unknown_arguments(unknown, "metro_dag()", c(names(formals(sys.function())), accepted))
   if (inherits(graph, "metrodag_layout")) {
     if (!missing(direction) || !missing(rank) || !missing(layering) ||
         !missing(ordering) || !missing(sweeps) || !missing(align) || !missing(bidirected))
       stop("When reusing a layout, omit direction, rank, layering, ordering, sweeps, align and bidirected.", call. = FALSE)
     layout <- graph
   } else {
-    graph <- .as_metro_input(graph, bidirected)
+    # layout_metro_dag() checks the graph again, and warns about its names once.
+    graph <- .as_metro_input(graph, bidirected, warn_spaces = FALSE)
     layout <- layout_metro_dag(graph, direction, rank, layering, ordering, sweeps, align = align)
   }
   args <- c(list(layout = layout, labels = labels, exposure = exposure, outcome = outcome,
@@ -98,7 +99,8 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #' A route consisting entirely of zero-length steps reports `edge_zero_length`;
 #' recompute its geometry rather than increasing the output size.
 #' Existing output files are replaced
-#' only after the new figure has rendered successfully.
+#' only after the new figure has rendered successfully; a read-only file
+#' stops the export before rendering, as it stops `ggplot2::ggsave()`.
 #' Internally converting a layout for export preserves ggplot2's last plot,
 #' including when export fails.
 #' Always inspect dense diagrams at their
@@ -118,18 +120,25 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #'   When automatic height was limited to 220 mm and the figure does not fit,
 #'   but a taller one would, the error says so and gives the height it needs;
 #'   pass that height, or for a comparison use more columns.
-#' @param units `"mm"`, `"cm"`, or `"in"`.
+#' @param units `"mm"`, `"cm"`, or `"in"`. Sizes suggested in errors are
+#'   given in these units, with millimetres alongside.
 #' @param dpi Raster resolution, default 600.
 #' @param path Optional existing directory in which to save `filename`.
 #' @param on_error `"stop"` (the default) refuses to write a figure that cannot
-#'   fit every arrow and station; `"warn"` writes what fits and warns.
+#'   fit every arrow and station; `"warn"` writes what fits, marked in one
+#'   corner (for example "Incomplete: 2 arrows not drawn"), and warns.
 #' @param ... Extra device arguments passed to [ggplot2::ggsave()]. `scale`
 #'   multiplies the requested width and any explicit height. Automatic height
 #'   uses the scaled width and retains the 45--220 mm physical height limits.
 #'   TIFF files use LZW compression unless `compression` is supplied or the
 #'   bitmap type is `"quartz"`, which does not support it. PDF and
 #'   EPS use Cairo devices when available; a warning reports the fallback to
-#'   the base devices, which do not embed fonts.
+#'   the base devices, which do not embed fonts and draw only the families
+#'   listed by [grDevices::pdfFonts()] and [grDevices::postscriptFonts()],
+#'   such as `"sans"`, `"serif"` and `"mono"`: text in another family then
+#'   stops the export with an error naming it. SVG uses svglite when it is
+#'   installed; otherwise [grDevices::svg()] draws text as outlines, which
+#'   cannot be edited or searched, and a warning says so.
 #' @return Invisibly, the output filename.
 #' @examples
 #' p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y")
@@ -151,6 +160,8 @@ save_metro_dag <- function(filename, plot, width = 180, height = NULL,
   }
   if (!dir.exists(dirname(filename))) stop("The output directory does not exist.", call. = FALSE)
   if (dir.exists(filename)) stop("`filename` must name a file, not a directory.", call. = FALSE)
+  # Before rendering, which can take a while.
+  .metro_check_writable(filename)
   units <- .assert_scalar_choice(units, c("mm", "cm", "in"), "units")
   width <- .metro_width(width, units)
   .assert_number(dpi, "dpi", strict = TRUE)
@@ -169,7 +180,8 @@ save_metro_dag <- function(filename, plot, width = 180, height = NULL,
   # A single plot or comparison carries a token for the content prepared at
   # this width (see .metro_prepared()); compositions are drawn by patchwork.
   export_scale <- list(...)$scale
-  export <- list(scale = if (is.null(export_scale)) 1 else export_scale, automatic_height = is.null(height))
+  export <- list(scale = if (is.null(export_scale)) 1 else export_scale, automatic_height = is.null(height),
+    units = units)
   prepared <- NULL
   if (kind != "composition") {
     prepared <- new.env(parent = emptyenv())
@@ -188,7 +200,7 @@ save_metro_dag <- function(filename, plot, width = 180, height = NULL,
   if (is.null(scale)) scale <- 1
   .assert_number(scale, "scale", strict = TRUE)
   ext <- tolower(tools::file_ext(filename))
-  device <- .metro_export_device(ext)
+  device <- .metro_export_device(ext, plot)
   if (is.null(device)) stop("Use a .pdf, .svg, .eps, .ps, .png or .tiff filename.", call. = FALSE)
   extra <- list(...)
   # Quartz bitmaps (the macOS default type) do not support compression.
@@ -234,7 +246,8 @@ save_metro_dag <- function(filename, plot, width = 180, height = NULL,
     if (!is.null(prepared$error)) stop(prepared$error)
     result
   }
-  .metro_draw_collected(plot, render, function() limited)
+  .metro_draw_collected(plot, render, function() limited, units = units,
+    hint = .metro_units_hint(width, units))
   if (!identical(rendered, temporary) &&
       !suppressWarnings(file.copy(rendered, temporary, overwrite = FALSE)))
     stop("Could not stage the completed figure in the output directory.", call. = FALSE)
