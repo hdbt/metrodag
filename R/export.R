@@ -402,7 +402,8 @@
 # goes above the keys and is wrapped to that width, and every label is
 # first wrapped to fit a single column. A legend beside the panel
 # takes its width from the drawing, and fits when it is no wider than the
-# panel left beside it. A legend still too wide keeps as many keys per row
+# panel left beside it; when it does not fit as the plot arranges it, it
+# takes one column. A legend still too wide keeps as many keys per row
 # as it can: first its longest labels are broken onto two balanced lines,
 # widest first and only as many as needed; then, from ggplot2 3.5.0, its
 # columns are moved closer together; and only then do keys move to another
@@ -504,13 +505,22 @@
   spacing <- .metro_key_spacing(theme)
   close <- min(spacing, .metro_close_key_spacing)
   start <- attr(plot, "metrodag_legend_rows")
-  rows <- seq.int(min(if (is.null(start)) 1L else start, n), n)
+  start <- min(if (is.null(start)) 1L else start, n)
+  # A legend beside the panel that does not fit as the plot arranges it takes
+  # one column, as metro_style() arranges a legend there: a theme that moved
+  # it beside the panel leaves the rows of a legend below it.
+  first <- drawn
+  if (beside && start < n) {
+    start <- n
+    first <- NULL
+  }
+  rows <- seq.int(start, n)
   # Of the row counts that give the same number of columns, the fewest.
   rows <- rows[!duplicated(ceiling(n / rows))]
   for (r in rows) {
     columns <- ceiling(n / r)
     arranged <- plot + ggplot2::guides(shape = .metro_role_guide(r, keys, top))
-    trial <- if (r == rows[[1L]]) drawn else draw(arranged)
+    trial <- if (r == rows[[1L]] && !is.null(first)) first else draw(arranged)
     if (fits(trial)) return(trial)
     # ggplot2 fills the rows in turn, so key i is in column (i - 1) %% columns + 1.
     column <- (seq_len(n) - 1L) %% columns + 1L

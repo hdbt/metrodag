@@ -147,6 +147,28 @@ test_that("a legend beside a narrow figure breaks labels only between words", {
   expect_lte(wide$width, wide$panel - 1)
 })
 
+test_that("a legend moved beside the drawing by a theme takes one column unless it fits as drawn", {
+  plain <- .reflow_six()
+  for (side in c("left", "right")) {
+    themed <- plain + ggplot2::theme(legend.position = side)
+    styled <- .reflow_six(style = metro_style(legend_position = side))
+    for (width in c(120, 150, 180)) {
+      drawn <- .reflow_arrangement(themed, width)
+      expected <- .reflow_arrangement(styled, width)
+      # Before, it kept three keys per row, and the drawing beside it was
+      # about 30% narrower. It is now arranged as metro_style() arranges it.
+      expect_identical(c(drawn$rows, drawn$columns), c(6L, 1L))
+      expect_identical(drawn$labels, expected$labels)
+      expect_lt(abs(drawn$panel - expected$panel), 1)
+      expect_identical(drawn$geometry, expected$geometry)
+    }
+    # Where the plot's own arrangement fits as drawn, it is kept.
+    wide <- .reflow_arrangement(themed, 240)
+    expect_identical(c(wide$rows, wide$columns), c(2L, 3L))
+    expect_identical(wide$labels, .reflow_keys)
+  }
+})
+
 test_that("a legend below a narrow figure keeps a word wider than the drawing whole", {
   label <- "Hospitalisation-related selection mechanisms"
   p <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y",
