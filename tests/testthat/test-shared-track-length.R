@@ -143,3 +143,22 @@ test_that("shared tracks ignore stationary steps and need two routes", {
       info = paste("trial", trial))
   }
 })
+
+test_that("layout_metrics() measures integer coordinates as it measures doubles", {
+  # Integer coordinates tens of thousands of units apart overflowed in
+  # integer products: the area came out NA and each station counted one
+  # collision, with a warning for each overflow.
+  for (example in c("causal", "dense")) {
+    layout <- layout_metro_dag(metrodag_examples(example))
+    scaled <- function(type) {
+      for (column in c("x", "y", "xend", "yend"))
+        layout$edges[[column]] <- type(round(layout$edges[[column]] * 50000))
+      for (column in c("x", "y", "label_x", "label_y"))
+        layout$nodes[[column]] <- type(round(layout$nodes[[column]] * 50000))
+      layout
+    }
+    doubles <- layout_metrics(scaled(as.double))
+    expect_identical(expect_no_warning(layout_metrics(scaled(as.integer))), doubles, info = example)
+    expect_false(anyNA(doubles), info = example)
+  }
+})
