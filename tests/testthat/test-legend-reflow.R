@@ -11,7 +11,8 @@
 
 # The role legend of `p` drawn `width` mm wide on a PDF device: the number of
 # rows and columns of its keys, its labels in drawing order, its width and the
-# width available to it, the figure height, and the stations and routes drawn.
+# width available to it, the widths left and right of the panel, the figure
+# height, and the stations and routes drawn.
 .reflow_arrangement <- function(p, width) {
   grDevices::pdf(NULL, width = width / 25.4, height = 4)
   on.exit(grDevices::dev.off(), add = TRUE)
@@ -25,12 +26,15 @@
     unlist(lapply(g$children, texts)), unlist(lapply(g$grobs, texts)))
   labels <- vapply(guide$grobs[label], function(g) paste(texts(g), collapse = " "), character(1))
   layer <- Find(function(l) inherits(l$geom, "GeomMetroDag"), prepared$plot$layers)
+  panel <- prepared$table$layout[prepared$table$layout$name == "panel", ]
+  widths <- grid::convertWidth(prepared$table$widths, "mm", valueOnly = TRUE)
   list(rows = length(unique(cells$t)), columns = length(unique(cells$l)),
     labels = unname(labels[order(cells$t, cells$l)]),
     width = grid::convertWidth(grid::grobWidth(box), "mm", valueOnly = TRUE),
     legend_height = grid::convertHeight(grid::grobHeight(box), "mm", valueOnly = TRUE),
     available = width - fixed - 1,
     panel = width - grid::convertWidth(sum(prepared$table$widths), "mm", valueOnly = TRUE),
+    sides = c(sum(widths[seq_len(panel$l - 1L)]), sum(widths[-seq_len(panel$r)])),
     height = metrodag:::.metro_plot_height(prepared$plot, width, prepared$table),
     geometry = layer$geom_params[c("nodes", "edges")])
 }
@@ -152,6 +156,39 @@ test_that("a legend below a narrow figure keeps a word wider than the drawing wh
     # Before, "Hospitalisation-related" was broken inside the word.
     expect_identical(drawn$labels[[4L]], "Hospitalisation-related\nselection mechanisms")
   }
+})
+
+test_that("a legend below the figure breaks a word only when the page has no room for it", {
+  word <- "Hospitalisation-associated-selection-mechanisms"
+  for (position in c("bottom", "top")) {
+    p <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y",
+      node_groups = stats::setNames(list("S"), paste("Selected by", word)),
+      style = metro_style(legend_position = position))
+    for (width in c(50, 60)) {
+      drawn <- .reflow_arrangement(p, width)
+      # Before, the word stayed whole, and the legend was wider than the page
+      # and cut off on both sides, with nothing reported.
+      expect_lte(drawn$width, width - 1)
+      # Only that word is broken, and nothing is lost.
+      lines <- strsplit(drawn$labels[[4L]], "\n", fixed = TRUE)[[1L]]
+      expect_identical(lines[[1L]], "Selected by")
+      expect_gt(length(lines), 2L)
+      expect_identical(paste(lines[-1L], collapse = ""), word)
+    }
+    # Where the page has room for it, the word stays whole.
+    expect_identical(.reflow_arrangement(p, 85)$labels[[4L]], paste0("Selected by\n", word))
+  }
+  # The legend is centred on the panel. Rank headers left of a vertical
+  # drawing leave it less room on the right, so the word is broken there too.
+  vertical <- metro_dag(metrodag_examples("causal"), direction = "down", exposure = "X", outcome = "Y",
+    node_groups = stats::setNames(list("S"), word),
+    rank_labels = c("Baseline", "Wave 1", "Wave 2", "Wave 3", "End of study"))
+  drawn <- .reflow_arrangement(vertical, 85)
+  expect_gt(drawn$sides[[1L]], drawn$sides[[2L]] + 10)
+  centre <- drawn$sides[[1L]] + (85 - sum(drawn$sides)) / 2
+  expect_gte(centre - drawn$width / 2, 0)
+  expect_lte(centre + drawn$width / 2, 85)
+  expect_identical(gsub("\n", "", drawn$labels[[4L]], fixed = TRUE), word)
 })
 
 test_that("a comparison's shared legend reflows as a single plot's does", {

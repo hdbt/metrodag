@@ -279,11 +279,33 @@
   }
   plot <- .metro_restore_headers(plot)
   plot <- .metro_annotation_room(plot, theme, table)
-  fitted <- .metro_fit_legend(plot, theme, width, available)
+  fitted <- .metro_fit_legend(plot, theme, width, available, .metro_legend_page(table, width))
   plot <- fitted$plot
   table <- fitted$table
   if (keep_table && is.null(table)) table <- ggplot2::ggplotGrob(plot)
   list(plot = plot, table = if (keep_table) table, relative = .metro_theme_relative(theme))
+}
+
+# The widest a legend above or below the panel of `table` can be and still
+# lie on a page `width` mm wide. ggplot2 centres such a legend on the panel,
+# so this is the page width less the difference between the widths left and
+# right of the panel, and less 1 mm, as for the panel itself.
+.metro_legend_page <- function(table, width) {
+  panel <- table$layout[table$layout$name == "panel", , drop = FALSE]
+  if (nrow(panel) != 1L) return(width - 1)
+  widths <- grid::convertWidth(table$widths, "mm", valueOnly = TRUE)
+  width - abs(sum(widths[seq_len(panel$l - 1L)]) - sum(widths[-seq_len(panel$r)])) - 1
+}
+
+# `text` broken at spaces into lines no wider than `width` mm, or than its
+# widest word when that is wider. A word is broken inside only when it is
+# wider than `most` mm, the room the figure has for it; the lines are then
+# filled up to that room.
+.metro_wrap_words <- function(text, width, most, gp) {
+  measure <- function(s) grid::convertWidth(grid::grobWidth(grid::textGrob(s, gp = gp)), "mm", valueOnly = TRUE)
+  words <- strsplit(trimws(text), "[[:space:]]+")[[1L]]
+  widest <- max(0, vapply(words, measure, numeric(1)))
+  .metro_wrap_text(text, max(width, min(widest, most)), gp, split_words = widest > most)
 }
 
 # The gap, in millimetres, to which a role legend too wide for its figure may
@@ -314,16 +336,19 @@
 }
 
 # Fit the role legend of `plot` into a figure `width` mm wide whose panel, as
-# first drawn, is `available` mm wide. A legend above or below the panel fits
-# when it is no wider than `available`; there, every label is first wrapped
-# to fit a single column. A legend beside the panel takes its width from the
-# drawing, and fits when it is no wider than the panel left beside it. A
-# legend still too wide keeps as many keys per row as it can: first its
-# longest labels are broken onto two balanced lines, widest first and only as
-# many as needed; then, from ggplot2 3.5.0, its columns are moved closer
-# together; and only then do keys move to another row. Labels break only at
-# spaces. A shape scale added to the plot with labels of its own keeps them,
-# but its keys may still move. Each number of rows is drawn once as it is.
+# first drawn, is `available` mm wide, and on which a legend above or below
+# the panel can be `page` mm wide (.metro_legend_page()). A legend above or
+# below the panel fits when it is no wider than `available`; there, every
+# label is first wrapped to fit a single column. A legend beside the panel
+# takes its width from the drawing, and fits when it is no wider than the
+# panel left beside it. A legend still too wide keeps as many keys per row
+# as it can: first its longest labels are broken onto two balanced lines,
+# widest first and only as many as needed; then, from ggplot2 3.5.0, its
+# columns are moved closer together; and only then do keys move to another
+# row. Labels break only at spaces, unless a word is wider than the room
+# the page gives a label beside its key. A shape scale added to the plot
+# with labels of its own keeps them, but its keys may still move. Each
+# number of rows is drawn once as it is.
 # Since each column is as wide as its widest label, the width with some
 # labels on two lines or the columns closer is predicted from the widths of
 # the labels; the first arrangement predicted to fit is drawn, and kept if it
@@ -331,7 +356,7 @@
 # A legend beside the panel then keeps its labels as they were, so that a
 # figure too narrow for it fails its size checks as before. Returns the plot
 # and its gtable, or a NULL gtable when the plot has no role legend.
-.metro_fit_legend <- function(plot, theme, width, available) {
+.metro_fit_legend <- function(plot, theme, width, available, page) {
   labels <- attr(plot, "metrodag_legend_labels")
   if (is.null(attr(plot, "metrodag_legend_values")) || is.null(labels))
     return(list(plot = plot, table = NULL))
@@ -377,16 +402,17 @@
   if (own || inherits(scale$labels, "waiver")) {
     # A label too wide for a single column above or below the panel goes on
     # two balanced lines when they fit, and otherwise on as many lines as it
-    # needs. Lines break only at spaces and are filled up to the room, or up
-    # to the width of the label's widest word when that is wider.
+    # needs. Lines break at spaces and are filled up to the room, or up to
+    # the width of the label's widest word when that is wider. The key and
+    # its gap take less than 8 mm beside a label, so a word is broken only
+    # when it is wider than the page less 8 mm.
     if (!beside) {
       limit <- max(1, available - 8)
       plain <- vapply(labels, function(label) {
         if (measure(label) <= limit) return(label)
         lines <- .metro_two_lines(label, measure)
         if (measure(lines) <= limit) return(lines)
-        words <- strsplit(trimws(label), "[[:space:]]+")[[1L]]
-        .metro_wrap_text(label, max(limit, vapply(words, measure, numeric(1))), gp, split_words = FALSE)
+        .metro_wrap_words(label, limit, max(1, page - 8), gp)
       }, character(1))
     }
     plot <- relabel(plot, plain)
