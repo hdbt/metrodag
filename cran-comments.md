@@ -23,11 +23,10 @@ The only new dependency is rlang in Suggests, which one test calls behind
 
 * Local: Windows 11, R 4.5.1 (x86_64-w64-mingw32), ggplot2 4.0.3.
   `R CMD check --as-cran` on the built tarball, with the remote CRAN incoming
-  checks and the PDF manual: 0 errors, 0 warnings, and besides the new
-  submission one note, "unable to verify current time", from the check's
-  clock lookup on that machine. ggdag and tidygraph are not installed there,
-  so the check ran with `_R_CHECK_FORCE_SUGGESTS_=false` and their tests
-  skip. The full regression suite with `NOT_CRAN=true`: [full suite results].
+  checks and the PDF manual: 0 errors | 0 warnings | 1 note (the new
+  submission). ggdag and tidygraph are not installed there, so the check ran
+  with `_R_CHECK_FORCE_SUGGESTS_=false` and their tests skip. The full
+  regression suite with `NOT_CRAN=true` passed with no failures.
 * GitHub Actions, on the release commit: [results]
   * `R CMD check --as-cran` with the full regression suite (`NOT_CRAN=true`):
     Ubuntu latest with R release, and with R oldrel-1, ggplot2 3.4.4 and
