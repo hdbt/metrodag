@@ -401,15 +401,26 @@ test_that("an error with an empty message is named after its view", {
   fixed <- .causal_plain()
   good <- list(exposure = "X", outcome = "Y")
   # Compared with "", the message of shared arguments that drew without
-  # error, an empty message looked like theirs and was left unnamed.
+  # error, an empty message looked like theirs and was left unnamed; so,
+  # compared with NULL, was a condition without a message.
   draw <- plot_metro_dag
-  testthat::local_mocked_bindings(plot_metro_dag = function(...) {
-    if (identical(list(...)$exposure, "M")) stop("")
-    draw(...)
-  }, .package = "metrodag")
+  bare <- function() stop(structure(list(call = NULL),
+    class = c("metrodag_test_bare", "error", "condition")))
+  for (fail in list(function() stop(""), bare)) {
+    testthat::local_mocked_bindings(plot_metro_dag = function(...) {
+      if (identical(list(...)$exposure, "M")) fail()
+      draw(...)
+    }, .package = "metrodag")
+    error <- tryCatch(compare_metro_dags(fixed, list(Crude = good, Mediator = list(exposure = "M"))),
+      error = identity)
+    expect_identical(conditionMessage(error), "View \"Mediator\": ")
+  }
+  # Where the shared arguments fail in the same way, the error is theirs.
+  testthat::local_mocked_bindings(plot_metro_dag = function(...) bare(), .package = "metrodag")
   error <- tryCatch(compare_metro_dags(fixed, list(Crude = good, Mediator = list(exposure = "M"))),
     error = identity)
-  expect_identical(conditionMessage(error), "View \"Mediator\": ")
+  expect_s3_class(error, "metrodag_test_bare")
+  expect_null(conditionMessage(error))
 })
 
 test_that("number arguments say which numbers they take", {
