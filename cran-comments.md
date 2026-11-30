@@ -4,22 +4,17 @@ metrodag is not yet on CRAN. Version 0.3.0 was submitted on 2026-11-25.
 This version, 0.3.1, supersedes it; please review 0.3.1 in its place.
 [If CRAN has replied about 0.3.0, say here how 0.3.1 responds.]
 
-Version 0.3.1 fixes problems found since 0.3.0 and adds no new functions.
-Among the fixes, layouts with `align` and the "metro" line colours no longer
-depend on the collation locale, node names such as 100000 are no longer
-written as "1e+05", and EPS export without Cairo now works. Unrecognised
-values in an igraph `role` vertex attribute or a tidygraph `role` column,
-which were drawn as observed without a message, now give a warning, as do
-node names that differ only by white space at their ends and over-adjustment
-in `highlight_paths(paths = "biasing")`. The only new dependency is rlang in
-Suggests, which one test calls behind `skip_if_not_installed()`.
+Version 0.3.1 fixes bugs found since 0.3.0 and adds no new functions. Some
+figures change as a result; NEWS.md lists them under "Changes to figures".
+The only new dependency is rlang in Suggests, which one test calls behind
+`skip_if_not_installed()`.
 
 ## R CMD check results
 
-0 errors | 0 warnings | 1 note
+[win-builder R-devel, on the submitted tarball: n errors | n warnings | n notes]
 
 * This is a new submission.
-* [Keep if the incoming checks report it] Possibly misspelled words in
+* [Keep if R-devel reports it] Possibly misspelled words in
   DESCRIPTION: "DAGs" abbreviates directed acyclic graphs; Sugiyama, Tagawa,
   Toda and Textor are authors of the cited papers; "et al." belongs to a
   citation. The Description field is unchanged since 0.3.0.
