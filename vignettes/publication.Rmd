@@ -270,9 +270,11 @@ which Windows knows as a weight of `"Cooper"`. For these families, for
 `"mono"` or a family that systemfonts cannot find, on other systems and
 without systemfonts, metrodag cannot tell which characters the font has, so
 the warning remains after a suitable family is chosen. In a patchwork
-composition, only labels and rank headers are checked, unless a figure is
-wrapped with `as_metro_grob()` (see "Combine figures" below), which checks
-its titles and legend entries too.
+composition, only labels and rank headers are checked, and the font of rank
+headers is not, as metrodag does not know the theme that patchwork draws
+them with: their characters are named whatever the font. A figure wrapped
+with `as_metro_grob()` (see "Combine figures" below) has its titles and
+legend entries checked too, and its rank headers in their own font.
 
 When omitted, height is calculated automatically, within 45–220 mm. Supply
 `height` when the figure needs a different size. Text and station sizes are

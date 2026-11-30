@@ -1498,10 +1498,14 @@ makeContent.metrodag_grob <- function(x)
   # A device without font fallback may draw characters outside Latin-1
   # wrongly: labels, rank headers and the text that ggplot2 draws around the
   # panel (titles, legend entries), given by .metro_configure_gtable(), each
-  # in its own font.
+  # in its own font. Labels are drawn here, in metrodag's font. Without the
+  # final theme, as in a patchwork, gridExtra or cowplot composition or a
+  # bare ggplotGrob(), the font of the headers is not known: they are given
+  # the family "", which .metro_font_glyphs() does not check.
   # gpar fields are read with `[[`, as `$` matches names partially.
+  header_family <- if (is.null(text)) "" else gp_header[["fontfamily"]]
   runs <- rbind(.metro_text_runs(n$label, gp_text[["fontfamily"]], gp_text[["font"]]),
-    if (!isTRUE(text$blank)) .metro_text_runs(x$headers$label, gp_header[["fontfamily"]], gp_header[["font"]]),
+    if (!isTRUE(text$blank)) .metro_text_runs(x$headers$label, header_family, gp_header[["font"]]),
     cfg$figure_text)
   glyphs <- .metro_missing_glyphs(runs, cfg$diagnostic_state)
   if (!is.null(glyphs)) {

@@ -908,7 +908,8 @@
     limiting <- if (available[1L] * .metro_panel_aspect(plot, table) <=
       available[2L] + 0.5) "width" else "height"
   }
-  # The text that actually draws the rank headers, for the overlap check.
+  # The text that actually draws the rank headers, for the overlap and glyph
+  # checks. A panel drawn without this function does not know it.
   final <- ggplot2::theme_get() + plot$theme
   header_text <- function(config) {
     if (is.null(config$rank_header)) return(NULL)

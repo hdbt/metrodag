@@ -246,6 +246,51 @@ test_that("a composition checks the titles of plots placed with as_metro_grob()"
   expect_match(wrapped, "(U+672A)", fixed = TRUE)
 })
 
+test_that("rank headers drawn without the final theme are taken as text of an unknown font", {
+  skip_if_not_installed("svglite")
+  # The font of "Full" has every character, that of "Latin" none outside
+  # Latin-1, and others are not known.
+  families <- character()
+  .without_fallback(glyphs = function(codes, family, face = 1L) {
+    families <<- c(families, family)
+    switch(family, Full = rep(TRUE, length(codes)), Latin = rep(FALSE, length(codes)), NULL)
+  })
+  testthat::local_mocked_bindings(.metro_check_family = function(...) invisible(TRUE), .package = "metrodag")
+  layout <- .glyph_chain()
+  # ggplot2 draws the headers with the axis text of the plot's final theme,
+  # here in "Latin", which lacks the numeral, not in metrodag's family.
+  p <- plot_metro_dag(layout, rank_labels = c("Wave \u2160", "W2", "W3", "W4"), legend = FALSE, family = "Full") +
+    ggplot2::theme(axis.text.x.top = ggplot2::element_text(family = "Latin"))
+  lacks <- "lacks as empty boxes: \"\u2160\" (U+2160). Choose"
+  unknown <- "cannot check the font for these: \"\u2160\" (U+2160). Choose"
+  glyphs <- function(plot, width = 160, height = NULL) {
+    report <- diagnose_metro_dag(plot, width = width, height = height, device = "svg")
+    report$issues$message[report$issues$type == "text_glyph"]
+  }
+  # metrodag lays out the plot, and so knows its final theme.
+  expect_match(glyphs(p), lacks, fixed = TRUE)
+  # A bare ggplotGrob(), which gridExtra and cowplot draw, holds the panel
+  # without that theme: the headers are taken as text of an unknown font
+  # (family ""), not as text in metrodag's family.
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  svglite::svglite(file, width = 7, height = 3)
+  families <- warnings <- character()
+  tryCatch(withCallingHandlers(grid::grid.draw(ggplot2::ggplotGrob(p)), metrodag_render_warning = function(w) {
+    warnings <<- c(warnings, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  }), finally = grDevices::dev.off())
+  expect_length(warnings, 1L)
+  expect_match(warnings, unknown, fixed = TRUE)
+  expect_identical(families, "")
+  # So does patchwork, unless the plot is placed with as_metro_grob().
+  skip_if_not_installed("patchwork")
+  other <- plot_metro_dag(layout, legend = FALSE, family = "Full")
+  expect_match(glyphs(patchwork::wrap_plots(p, other), 200, 80), unknown, fixed = TRUE)
+  expect_match(glyphs(patchwork::wrap_plots(patchwork::wrap_elements(full = as_metro_grob(p)), other), 200, 80),
+    lacks, fixed = TRUE)
+})
+
 test_that("the base pdf() device reports text outside Latin-1", {
   # The device test is not replaced here: pdf() has no font fallback on any
   # platform. It also warns about each character it cannot encode.
