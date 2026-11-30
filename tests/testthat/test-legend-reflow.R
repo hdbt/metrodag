@@ -306,6 +306,55 @@ test_that("a legend below the figure breaks a word only when the page has no roo
   expect_identical(gsub("\n", "", drawn$labels[[4L]], fixed = TRUE), word)
 })
 
+test_that("a legend below a vertical drawing is fitted to the room its rank headers leave", {
+  skip_if_not_installed("svglite")
+  word <- "Hospitalisation-associated-selection-mechanisms"
+  down <- function(...) metro_dag(metrodag_examples("causal"), direction = "down", exposure = "X",
+    outcome = "Y", rank_labels = c("Baseline assessment", "Wave 1", "Wave 2", "Wave 3", "End of study"), ...)
+  margin <- ggplot2::theme(plot.margin = ggplot2::margin(10, 10, 10, 10, "mm"))
+  figures <- list(
+    # A plot margin wider than 5 mm widens the headers' margin beside the
+    # panel.
+    down(style = metro_style(legend_title = word)) + margin,
+    down(node_groups = stats::setNames(list("S"), word)) + margin,
+    # An added y scale draws numbers where the headers go, until they are put
+    # back.
+    suppressMessages(down(estimand = "Effect of the exposure on the outcome among people followed up") +
+      ggplot2::labs(shape = "Role of each variable in the analysis of selection into the cohort") +
+      ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = 0.05))))
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  for (p in figures) {
+    # Before, the room was measured before either change, and the legend, and
+    # the title above the drawing, were written past the right edge of the
+    # page, with nothing reported.
+    save_metro_dag(file, p, width = 85)
+    expect_identical(.svg_text_off_page(file), character())
+    drawn <- .reflow_arrangement(p, 85)
+    centre <- drawn$sides[[1L]] + (85 - sum(drawn$sides)) / 2
+    expect_gte(centre - drawn$width / 2, 0)
+    expect_lte(centre + drawn$width / 2, 85)
+  }
+})
+
+test_that("the plot is built again for its room only when its widths may change", {
+  before <- ggplot2::theme(legend.margin = ggplot2::margin(t = 3, unit = "mm"),
+    plot.subtitle = ggplot2::element_text(margin = ggplot2::margin(b = 8)))
+  changed <- function(...) metrodag:::.metro_widths_changed(before, before + ggplot2::theme(...))
+  # Titles take rows of the gtable, and the top and bottom margins of a
+  # legend set only the height of its box.
+  expect_false(changed(plot.subtitle = ggplot2::element_text(margin = ggplot2::margin(b = 5.5, unit = "mm"))))
+  expect_false(changed(legend.margin = ggplot2::margin(3.5, 0, 0, 0, unit = "mm")))
+  # The left and right margins of a legend, and the rank headers, set widths.
+  expect_true(changed(legend.margin = ggplot2::margin(3, 0, 0, 3.5, unit = "mm")))
+  expect_true(changed(axis.text.y.left = ggplot2::element_text(margin = ggplot2::margin(r = 6, unit = "mm"))))
+  expect_true(changed(axis.text.x.bottom = ggplot2::element_blank()))
+  # A figure with its legend below and a subtitle, for which the plot is not
+  # built again, has the same widths beside its panel as drawn.
+  drawn <- .reflow_arrangement(.reflow_six(estimand = "Total effect of X on Y"), 85)
+  expect_equal(drawn$available, drawn$panel - 1)
+})
+
 test_that("a comparison's shared legend reflows as a single plot's does", {
   views <- list(
     Crude = list(exposure = "X", outcome = "Y", unobserved = "U", unadjusted = TRUE),

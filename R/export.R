@@ -504,6 +504,26 @@
   plot
 }
 
+# Whether the theme `after`, which .metro_annotation_room() made from the
+# theme `before` of a plot, can give the plot's gtable other widths. Titles,
+# subtitles and captions take rows of the gtable, and the top and bottom
+# margins of a legend set only the height of its box, so changes to them
+# cannot.
+.metro_widths_changed <- function(before, after) {
+  rows <- c("plot.title", "plot.subtitle", "plot.caption")
+  for (name in setdiff(union(names(before), names(after)), rows)) {
+    old <- before[[name]]
+    new <- after[[name]]
+    if (identical(old, new)) next
+    if (name != "legend.margin" || !grid::is.unit(old) || !grid::is.unit(new) ||
+        length(old) != 4L || length(new) != 4L) return(TRUE)
+    sides <- c(2L, 4L)
+    if (!identical(grid::unitType(old)[sides], grid::unitType(new)[sides]) ||
+        !identical(as.numeric(old)[sides], as.numeric(new)[sides])) return(TRUE)
+  }
+  FALSE
+}
+
 # The plot with its annotations wrapped for `width` mm, as
 # .metro_wrap_annotations() returns it, and its gtable. Fitting the legend
 # builds that gtable already, which is then kept rather than built again.
@@ -516,17 +536,30 @@
   last <- ggplot2::last_plot()
   on.exit(ggplot2::set_last_plot(last), add = TRUE)
   theme <- ggplot2::theme_get() + plot$theme
+  # Judged from the theme as given: the steps below convert some of its units.
+  relative <- .metro_theme_relative(theme)
+  titles <- lapply(c(title = "title", subtitle = "subtitle", caption = "caption"),
+    function(key) plot$labels[[key]])
+  # The room for the titles and the legend is measured on the plot as it
+  # will be drawn. Restoring the rank headers and keeping room around the
+  # panel can change the widths beside the panel: an added scale draws
+  # numbers where the headers go, and a wide plot margin widens the headers'
+  # margin. The plot is then built again, unless these steps changed nothing
+  # that sets widths (.metro_widths_changed()). The first gtable shows on
+  # which sides a legend is drawn.
   table <- ggplot2::ggplotGrob(plot)
+  restored <- .metro_restore_headers(plot)
+  annotated <- .metro_annotation_room(restored, theme, table)
+  if (!identical(restored, plot) || .metro_widths_changed(plot$theme, annotated$theme))
+    table <- ggplot2::ggplotGrob(annotated)
+  plot <- annotated
+  theme <- ggplot2::theme_get() + plot$theme
   fixed <- grid::convertWidth(sum(table$widths), "mm", valueOnly = TRUE)
   available <- max(1, width - fixed - 1)
   # The titles span the panel. A legend beside it may still be narrowed,
   # which widens the panel; the titles are then wrapped again
   # (.metro_fit_legend()).
-  titles <- lapply(c(title = "title", subtitle = "subtitle", caption = "caption"),
-    function(key) plot$labels[[key]])
   plot <- .metro_wrap_titles(plot, theme, available, titles)
-  plot <- .metro_restore_headers(plot)
-  plot <- .metro_annotation_room(plot, theme, table)
   room <- available
   page <- .metro_legend_page(table, width)
   if (below) {
@@ -542,7 +575,7 @@
   plot <- fitted$plot
   table <- fitted$table
   if (keep_table && is.null(table)) table <- ggplot2::ggplotGrob(plot)
-  list(plot = plot, table = if (keep_table) table, relative = .metro_theme_relative(theme))
+  list(plot = plot, table = if (keep_table) table, relative = relative)
 }
 
 # The widest a legend above or below the panel of `table` can be and still
