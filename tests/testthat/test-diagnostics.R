@@ -59,3 +59,15 @@ test_that("diagnostics report warning identities and leave last_plot unchanged",
   expect_error(diagnose_metro_dag(p, width = 0), "positive")
   expect_error(diagnose_metro_dag(p, device = "unknown"), "device")
 })
+
+test_that("diagnostics print their state, size advice and issues", {
+  # Without labels or a legend the issues do not depend on fonts. The device
+  # size and the size advice can differ between devices, so they are masked.
+  p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE)
+  mask <- function(lines) {
+    lines <- gsub("[0-9.]+ x [0-9.]+ mm", "<width> x <height> mm", lines)
+    gsub("about [0-9.]+ mm", "about <size> mm", lines)
+  }
+  expect_snapshot(print(diagnose_metro_dag(p, width = 20)), transform = mask)
+  expect_snapshot(print(diagnose_metro_dag(p, width = 85)), transform = mask)
+})
