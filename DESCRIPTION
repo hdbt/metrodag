@@ -1,6 +1,6 @@
 Package: metrodag
 Title: Monotone Schematic Layouts for Directed Acyclic Graphs
-Version: 0.3.0
+Version: 0.3.1
 Authors@R: person("Hamid", "Bulut", email = "me@hamidbulut.com", role = c("aut", "cre", "cph"))
 Description: Draws causal directed acyclic graphs (DAGs) for epidemiology and
     causal inference as publication figures in a schematic metro-map style.
