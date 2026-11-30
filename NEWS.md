@@ -43,14 +43,14 @@ These fixes change some figures that earlier versions drew.
   at a narrow `arrow_angle`, so that it covers the shaft): as far as the
   arrow's last straight stretch allows and the length it adds meets no
   station or label and no other arrow's route or head. Its length does not
-  depend on the order in which the arrows are drawn. Where
-  even the head as drawn cannot cover the round end of the shaft, the shaft
-  and its casing end flat at the head's base, square to the head; in a
-  translucent colour, a darker half disc shows where that flat end joins the
-  rest of the shaft. Routes, labels and every check keep the regular head, so
-  the longer head moves no arrow and does not change whether a figure fits or
-  what it reports. Highlighted figures report fewer overlapping heads. Arrows
-  no wider than `line_width` are drawn as before.
+  depend on the order in which the arrows are drawn. Where even the head as
+  drawn cannot cover the round end of the shaft, the shaft and its casing end
+  flat at the head's base, square to the head; in a translucent colour, a
+  darker half disc shows where that flat end joins the rest of the shaft.
+  Routes, labels and every check keep the regular head, so the longer head
+  moves no arrow and does not change whether a figure fits or what it
+  reports. Highlighted figures report fewer overlapping heads. Arrows no
+  wider than `line_width` are drawn as before.
 
 ## Bug fixes
 
@@ -77,12 +77,13 @@ These fixes change some figures that earlier versions drew.
   and `"Smoking "` (or a trailing no-break space), stay separate nodes but
   now give a warning that names them, since a stray space silently changes
   `check_metro_adjustment()` results.
-- Without Cairo (for example on macOS without XQuartz), EPS export works
-  again: the `postscript()` fallback is opened with the figure's font
-  families. A family that the base `pdf()` or `postscript()` device cannot
-  draw stops the export with an error that names it, instead of failing with
-  "invalid font type" or drawing in another font. SVG export without svglite
-  now warns that `grDevices::svg()` draws text as outlines.
+- Without Cairo (for example on macOS without XQuartz), EPS export and
+  `diagnose_metro_dag(device = "eps")` now work: they failed for every
+  figure, because the `postscript()` fallback was opened without the
+  figure's font families. A family that the base `pdf()` or `postscript()`
+  device cannot draw stops the export with an error that names it, instead
+  of failing with "invalid font type" or drawing in another font. SVG export
+  without svglite now warns that `grDevices::svg()` draws text as outlines.
 - Size errors use the units of the export: with `units = "in"`, an error
   suggests, for example, "Export at least about 1.8 in (45 mm) wide" instead
   of a size in millimetres alone. `diagnose_metro_dag()$min_size` stays in
@@ -94,47 +95,59 @@ These fixes change some figures that earlier versions drew.
 - `save_metro_dag()` refuses a read-only file before drawing, as `ggsave()`
   does. It used to replace it with an ordinary writable file and, on Windows,
   leave a read-only `.metrodag-backup-*` copy beside it. Errors when a file
-  cannot be replaced name it and ask whether it is open in another program.
+  cannot be replaced name it and ask whether it is open in another program,
+  and if the previous version of a replaced file cannot be deleted, a warning
+  names the copy that was kept.
 - Unknown arguments get a suggestion when one fits: a synonym (`latent` for
   `unobserved`, `exposures` for `exposure`, `linewidth` for `line_width`), the
-  spelling "colour" (`node_group_colors`, and `color` in `highlight_paths()`
-  and `metro_style()`, which now report unknown arguments themselves instead
-  of R's "unused argument"), a `metro_style()` setting given to the plot, or a
-  close name (`nodesize` for `node_size`). Errors about one view of
-  `compare_metro_dags()` start with the view's name, and number checks say
-  what they accept, for example "`ncol` must be a positive integer".
+  spelling "colour" (`node_group_colors`, `color` in `highlight_paths()` and
+  `exposure_color` in `metro_style()`; these two functions now report unknown
+  arguments themselves instead of R's "unused argument"), a `metro_style()`
+  setting given to the plot, or a close name (`nodesize` for `node_size`).
+  Errors about one view of `compare_metro_dags()` start with the view's name,
+  and number checks say what they accept, for example "`ncol` must be a
+  positive integer".
 - `metrodag_examples("random", seed = )` gives the same graph whatever
   random-number generator the session uses; after
   `RNGkind("L'Ecuyer-CMRG")` it drew a different graph. Graphs drawn under
   R's default generator are unchanged, and the caller's random-number state
   is restored as before.
+- `layout_metrics()` measures integer coordinates tens of thousands of units
+  apart as it measures doubles. They overflowed in integer products, so it
+  stopped with "missing value where TRUE/FALSE needed", or, once that was
+  avoided, gave an `NA` area and a collision at every station, with warnings.
 
 ## Performance
 
 - `layout_metrics()` is much faster on large layouts, with identical results:
   it compared every pair of straight runs one data-frame row at a time. The
   layout of `metrodag_examples("random", n = 50, probability = 0.12)` is
-  measured in 1.1 s instead of 89 s. Integer route coordinates tens of
-  thousands of units apart no longer make it stop with "missing value where
-  TRUE/FALSE needed".
+  measured in 1.1 s instead of 89 s.
 
 ## Documentation
 
 - A new website article, "Recipes for common causal structures", draws
   confounding and mediation, M-bias, an instrumental variable, selection
   bias, measurement error, and time-varying confounding with
-  treatment-confounder feedback. Each recipe passes its roles explicitly and,
-  with dagitty installed, tests adjustment sets with
-  `check_metro_adjustment()` and shows open paths with `highlight_paths()`.
+  treatment-confounder feedback. Each recipe passes its roles explicitly.
+  With dagitty installed, some test adjustment sets with
+  `check_metro_adjustment()` or show open paths with `highlight_paths()`.
 - A new website article, "Coming from ggdag or dagitty", maps familiar ggdag
   and dagitty calls to metrodag, draws each minimal adjustment set from an
   explicit `dagitty::adjustmentSets()` call as a view of one layout, and maps
   the DAG reporting recommendations of Tennant et al. (2021) to figure
   features.
+- In "Preparing figures for publication", the patchwork example stacks the
+  two figures, checks them with `diagnose_metro_dag()` and saves them at
+  180 x 180 mm when patchwork is installed; side by side at 180 x 90 mm they
+  did not fit. The `highlight_paths()` help example and "Variables,
+  adjustment sets, and analysis views" now draw the highlighted figure, and
+  the guide notes that the biasing view does not show over-adjustment.
+  Several help pages describe their return values in more detail.
 
 # metrodag 0.3.0
 
-Initial CRAN release.
+First version submitted to CRAN.
 
 ## Features
 
