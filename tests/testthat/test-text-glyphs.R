@@ -123,18 +123,24 @@ test_that("the base pdf() device reports text outside Latin-1", {
   expect_no_warning(print(plot_metro_dag(.glyph_chain(), labels = c(A = "\u00c9tude"), legend = FALSE)))
 })
 
-test_that("the devices without font fallback are the base and FreeType-less Cairo ones", {
+test_that("the devices without font fallback are the base ones and Cairo ones without Pango", {
   expect_true(.metro_device_without_fallback("pdf"))
   expect_true(.metro_device_without_fallback("postscript"))
   for (device in c("devSVG", "agg_png", "png", "windows", "quartz", "RStudioGD", "null device"))
     expect_false(.metro_device_without_fallback(device), info = device)
-  for (freetype in c(TRUE, FALSE)) testthat::with_mocked_bindings({
+  for (pango in c(TRUE, FALSE)) testthat::with_mocked_bindings({
     for (device in c("cairo_pdf", "cairo_ps", "svg"))
-      expect_identical(.metro_device_without_fallback(device), !freetype, info = device)
-  }, .metro_cairo_freetype = function() freetype, .package = "metrodag")
-  # R for Windows builds Cairo without FreeType.
+      expect_identical(.metro_device_without_fallback(device), !pango, info = device)
+  }, .metro_cairo_pango = function() pango, .package = "metrodag")
+  # Pango is what gives Cairo fallback fonts. grSoftVersion() names FreeType
+  # under "cairoFT" only when Cairo uses it without Pango, as on macOS, where
+  # Cairo has no fallback.
+  version <- grDevices::grSoftVersion()
+  expect_identical(.metro_cairo_pango(), nzchar(version[["pango"]]))
+  if (nzchar(version[["cairoFT"]])) expect_false(.metro_cairo_pango())
+  # R for Windows builds Cairo without Pango.
   if (.Platform$OS.type == "windows" && .metro_cairo_available())
-    expect_false(.metro_cairo_freetype())
+    expect_false(.metro_cairo_pango())
   # The punctuation that is not reported is what code page 1252 adds to
   # Latin-1.
   bytes <- as.raw(c(0x80, 0x82:0x8C, 0x8E, 0x91:0x9C, 0x9E, 0x9F))

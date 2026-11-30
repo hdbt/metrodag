@@ -24,8 +24,8 @@
   suggestion <- if (type == "rank_header_overlap")
     "Shorten rank_labels, break them over lines with \"\\n\", or increase width." else
     if (type == "text_glyph")
-    paste("Check the figure, choose a family whose font has these characters, save as SVG with",
-      "svglite or as PNG with ragg, or use R with a Cairo build that includes FreeType.") else
+    paste("Check the figure, choose a family whose font has these characters, or save as SVG",
+      "with svglite or as PNG with ragg.") else
     if (type == "arrowhead_overlap")
     paste("Enlarge the station with node_size or metro_style(station_scaling = \"degree\");",
       "arrivals from one side may need a much larger station.") else
@@ -531,12 +531,12 @@
 #'   characters outside Latin-1, such as subscript digits or Chinese, Hebrew
 #'   or Arabic script, and the device has no font fallback: the base `pdf()`
 #'   and `postscript()` devices, and the Cairo devices (`cairo_pdf()`,
-#'   `cairo_ps()` and `svg()`) of R for Windows. A character that the font
-#'   lacks is drawn as an empty box, and right-to-left text may be reversed.
-#'   `message` names the characters. Check the figure, choose a `family`
-#'   whose font has them, save as SVG with svglite or as PNG with ragg, or
-#'   use R with a Cairo build that includes FreeType. Dashes, curly quotes
-#'   and the euro sign, which every Windows font has, are not reported. In a
+#'   `cairo_ps()` and `svg()`) where R's Cairo draws text without Pango, as
+#'   in R for Windows and macOS. A character that the font lacks is drawn as
+#'   an empty box, and right-to-left text may be reversed. `message` names
+#'   the characters. Check the figure, choose a `family` whose font has them,
+#'   or save as SVG with svglite or as PNG with ragg. Dashes, curly quotes
+#'   and the euro sign, which common text fonts have, are not reported. In a
 #'   patchwork composition, only labels and rank headers are checked, unless
 #'   a plot is placed with `patchwork::wrap_elements(full = as_metro_grob(p))`,
 #'   which checks its titles and legend entries too.

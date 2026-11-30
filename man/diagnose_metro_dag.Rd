@@ -155,12 +155,12 @@ the width.
 characters outside Latin-1, such as subscript digits or Chinese, Hebrew
 or Arabic script, and the device has no font fallback: the base \code{pdf()}
 and \code{postscript()} devices, and the Cairo devices (\code{cairo_pdf()},
-\code{cairo_ps()} and \code{svg()}) of R for Windows. A character that the font
-lacks is drawn as an empty box, and right-to-left text may be reversed.
-\code{message} names the characters. Check the figure, choose a \code{family}
-whose font has them, save as SVG with svglite or as PNG with ragg, or
-use R with a Cairo build that includes FreeType. Dashes, curly quotes
-and the euro sign, which every Windows font has, are not reported. In a
+\code{cairo_ps()} and \code{svg()}) where R's Cairo draws text without Pango, as
+in R for Windows and macOS. A character that the font lacks is drawn as
+an empty box, and right-to-left text may be reversed. \code{message} names
+the characters. Check the figure, choose a \code{family} whose font has them,
+or save as SVG with svglite or as PNG with ragg. Dashes, curly quotes
+and the euro sign, which common text fonts have, are not reported. In a
 patchwork composition, only labels and rank headers are checked, unless
 a plot is placed with \code{patchwork::wrap_elements(full = as_metro_grob(p))},
 which checks its titles and legend entries too.

@@ -237,10 +237,11 @@ just as well. PDF and EPS use Cairo devices, which embed fonts; if Cairo is
 unavailable, a warning reports the fallback to the base devices.
 
 Text outside Latin-1, such as subscript digits or Chinese, Hebrew or Arabic
-script, needs care in PDF and EPS files made on Windows. R for Windows builds
-Cairo without FreeType, so its devices have no font fallback: a character
-that the font lacks is drawn as an empty box, and right-to-left text may be
-reversed. The base `pdf()` and `postscript()` devices have the same limit.
+script, needs care in PDF and EPS files made on Windows or macOS. There R's
+Cairo devices draw text without Pango, so they have no font fallback: a
+character that the font lacks is drawn as an empty box, and right-to-left
+text may be reversed. The base `pdf()` and `postscript()` devices have the
+same limit on every system.
 On these devices metrodag warns, naming the characters, and
 `diagnose_metro_dag()` lists a `text_glyph` warning. In a patchwork
 composition, only labels and rank headers are checked, unless a figure is

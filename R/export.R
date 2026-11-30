@@ -10,27 +10,30 @@
 # as an outline, which cannot be edited or searched.
 .metro_svglite_available <- function() requireNamespace("svglite", quietly = TRUE)
 
-# Whether R's Cairo is built with FreeType, as on Linux and macOS, which
-# gives its devices fallback fonts for characters the requested font lacks.
-# R for Windows builds Cairo without FreeType.
-.metro_cairo_freetype <- function()
-  isTRUE(tryCatch(nzchar(grDevices::grSoftVersion()[["cairoFT"]]), error = function(e) FALSE))
+# Whether R's Cairo devices draw text with Pango, as on most Linux systems.
+# Pango takes a character that the requested font lacks from another font,
+# and shapes right-to-left text. Without Pango, as in R for Windows and
+# macOS, Cairo draws each string in the one font that it matched for the
+# family. grSoftVersion() reports "cairoFT" only when Cairo uses FreeType
+# without Pango, so that entry does not show fallback.
+.metro_cairo_pango <- function()
+  isTRUE(tryCatch(nzchar(grDevices::grSoftVersion()[["pango"]]), error = function(e) FALSE))
 
 # Whether the device `device` (by default the current one) draws each
 # character from the requested font alone, with no fallback font for the
 # characters it lacks and no shaping of right-to-left text: the base pdf()
 # and postscript() devices, and the Cairo devices cairo_pdf(), cairo_ps() and
-# svg() of an R whose Cairo has no FreeType. Cairo bitmaps share their names
-# with the Windows GDI devices, so they are not detected. Tests replace this
-# function to check the warning about such text on any platform.
+# svg() of an R whose Cairo does not use Pango. Cairo bitmaps share their
+# names with other bitmap devices, so they are not detected. Tests replace
+# this function to check the warning about such text on any platform.
 .metro_device_without_fallback <- function(device = names(grDevices::dev.cur())) {
   device %in% c("pdf", "postscript") ||
-    (device %in% c("cairo_pdf", "cairo_ps", "svg") && !.metro_cairo_freetype())
+    (device %in% c("cairo_pdf", "cairo_ps", "svg") && !.metro_cairo_pango())
 }
 
 # The characters that Windows code page 1252 adds to Latin-1: typographic
 # punctuation such as dashes and curly quotes, the euro sign and a few
-# letters. Every Windows text font has them, as does the encoding of the base
+# letters. Common text fonts have them, as does the encoding of the base
 # pdf() device on Windows, so they are not reported.
 .metro_cp1252_extra <- c(0x152L, 0x153L, 0x160L, 0x161L, 0x178L, 0x17DL, 0x17EL, 0x192L, 0x2C6L,
   0x2DCL, 0x2013L, 0x2014L, 0x2018L, 0x2019L, 0x201AL, 0x201CL, 0x201DL, 0x201EL, 0x2020L, 0x2021L,
@@ -65,8 +68,7 @@
   shown <- sprintf("\"%s\" (U+%04X)", vapply(codes, intToUtf8, character(1)), codes)
   sprintf(paste("Characters outside Latin-1 may be drawn as empty boxes, or reversed in right-to-left",
     "text, as the device has no font fallback: %s. Check the figure, choose a `family` whose font has",
-    "them, save as SVG with svglite or as PNG with ragg, or use R with a Cairo build that includes",
-    "FreeType."), .metro_quote_list(shown, max = 6L, quote = ""))
+    "them, or save as SVG with svglite or as PNG with ragg."), .metro_quote_list(shown, max = 6L, quote = ""))
 }
 
 # The character labels of the text grobs in `grob`, a gtable or any other
