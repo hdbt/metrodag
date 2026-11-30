@@ -28,7 +28,9 @@
   list(rows = length(unique(cells$t)), columns = length(unique(cells$l)),
     labels = unname(labels[order(cells$t, cells$l)]),
     width = grid::convertWidth(grid::grobWidth(box), "mm", valueOnly = TRUE),
+    legend_height = grid::convertHeight(grid::grobHeight(box), "mm", valueOnly = TRUE),
     available = width - fixed - 1,
+    panel = width - grid::convertWidth(sum(prepared$table$widths), "mm", valueOnly = TRUE),
     height = metrodag:::.metro_plot_height(prepared$plot, width, prepared$table),
     geometry = layer$geom_params[c("nodes", "edges")])
 }
@@ -106,6 +108,50 @@ test_that("a legend beside the figure wraps a label wider than the drawing", {
   expect_true("Observed,\nnot adjusted" %in% drawn$labels)
   expect_identical(.reflow_arrangement(right, 180)$labels,
     c("Exposure", "Outcome", "Adjusted", "Observed, not adjusted", "Unobserved"))
+})
+
+test_that("a legend beside a narrow figure breaks labels only between words", {
+  keys <- c("Exposure", "Outcome", "Adjusted", "Observed, not adjusted", "Unobserved")
+  right <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y", adjusted = "C",
+    unobserved = "U", style = metro_style(legend_position = "right"))
+  for (width in c(60, 70)) {
+    drawn <- .reflow_arrangement(right, width)
+    # Line breaks only replace spaces, at most one per label. Before, the
+    # labels were split letter by letter and the legend was drawn taller
+    # than the figure.
+    expect_identical(gsub("\n", " ", drawn$labels, fixed = TRUE), keys)
+    expect_true(all(lengths(strsplit(drawn$labels, "\n", fixed = TRUE)) <= 2L))
+    expect_lte(drawn$legend_height, drawn$height)
+  }
+  # At 70 mm two lines leave the legend no wider than the drawing beside it.
+  narrow <- .reflow_arrangement(right, 70)
+  expect_true("Observed,\nnot adjusted" %in% narrow$labels)
+  expect_lte(narrow$width, narrow$panel - 1)
+  # At 60 mm they do not, so the labels stay as they are, and the figure
+  # still fails its size checks.
+  expect_identical(.reflow_arrangement(right, 60)$labels, keys)
+  expect_false(diagnose_metro_dag(right, width = 60)$ok)
+  # A long group name goes on two lines when they fit beside the drawing,
+  # and stays on one line when they do not.
+  label <- "Unmeasured determinants of selection into the study and continued participation"
+  grouped <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y",
+    node_groups = stats::setNames(list("S"), label), style = metro_style(legend_position = "right"))
+  expect_identical(.reflow_arrangement(grouped, 120)$labels, c("Exposure", "Outcome", "Observed", label))
+  wide <- .reflow_arrangement(grouped, 180)
+  expect_identical(gsub("\n", " ", wide$labels, fixed = TRUE), c("Exposure", "Outcome", "Observed", label))
+  expect_identical(lengths(strsplit(wide$labels, "\n", fixed = TRUE)), c(1L, 1L, 1L, 2L))
+  expect_lte(wide$width, wide$panel - 1)
+})
+
+test_that("a legend below a narrow figure keeps a word wider than the drawing whole", {
+  label <- "Hospitalisation-related selection mechanisms"
+  p <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y",
+    node_groups = stats::setNames(list("S"), label))
+  for (width in c(40, 45)) {
+    drawn <- .reflow_arrangement(p, width)
+    # Before, "Hospitalisation-related" was broken inside the word.
+    expect_identical(drawn$labels[[4L]], "Hospitalisation-related\nselection mechanisms")
+  }
 })
 
 test_that("a comparison's shared legend reflows as a single plot's does", {

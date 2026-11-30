@@ -209,7 +209,7 @@
   }
   plot <- .metro_restore_headers(plot)
   plot <- .metro_annotation_room(plot, theme, table)
-  fitted <- .metro_fit_legend(plot, theme, available)
+  fitted <- .metro_fit_legend(plot, theme, width, available)
   plot <- fitted$plot
   table <- fitted$table
   if (keep_table && is.null(table)) table <- ggplot2::ggplotGrob(plot)
@@ -243,18 +243,25 @@
   splits[[which.min(vapply(splits, measure, numeric(1)))]]
 }
 
-# Fit the role legend of `plot` into `available` mm. Every label is first
-# wrapped to fit a single column. A legend still too wide keeps as many keys
-# per row as it can: first its longest labels are broken onto two balanced
-# lines, widest first and only as many as needed; then, from ggplot2 3.5.0,
-# its columns are moved closer together; and only then do keys move to
-# another row. A shape scale added to the plot keeps its labels, but its keys
-# may still move. Each number of rows is drawn once as it is. Since each
-# column is as wide as its widest label, the width with some labels on two
-# lines or the columns closer is predicted from the widths of the labels; the
-# first arrangement predicted to fit is drawn, and kept if it fits. Returns
-# the plot and its gtable, or a NULL gtable when the plot has no role legend.
-.metro_fit_legend <- function(plot, theme, available) {
+# Fit the role legend of `plot` into a figure `width` mm wide whose panel, as
+# first drawn, is `available` mm wide. A legend above or below the panel fits
+# when it is no wider than `available`; there, every label is first wrapped
+# to fit a single column. A legend beside the panel takes its width from the
+# drawing, and fits when it is no wider than the panel left beside it. A
+# legend still too wide keeps as many keys per row as it can: first its
+# longest labels are broken onto two balanced lines, widest first and only as
+# many as needed; then, from ggplot2 3.5.0, its columns are moved closer
+# together; and only then do keys move to another row. Labels break only at
+# spaces. A shape scale added to the plot keeps its labels, but its keys may
+# still move. Each number of rows is drawn once as it is. Since each column
+# is as wide as its widest label, the width with some labels on two lines or
+# the columns closer is predicted from the widths of the labels; the first
+# arrangement predicted to fit is drawn, and kept if it fits. When nothing
+# fits, the plain arrangement with the most rows is kept. A legend beside the
+# panel then keeps its labels as they were, so that a figure too narrow for
+# it fails its size checks as before. Returns the plot and its gtable, or a
+# NULL gtable when the plot has no role legend.
+.metro_fit_legend <- function(plot, theme, width, available) {
   labels <- attr(plot, "metrodag_legend_labels")
   if (is.null(attr(plot, "metrodag_legend_values")) || is.null(labels))
     return(list(plot = plot, table = NULL))
@@ -272,35 +279,50 @@
     scale$labels <- unname(text)
     p
   }
+  position <- ggplot2::calc_element("legend.position", theme)
+  beside <- is.character(position) && any(position %in% c("left", "right"))
+  # `room` is the width a legend drawn in `table` may take.
   draw <- function(p) {
     table <- ggplot2::ggplotGrob(p)
     box <- .metro_legend_grob(table)
     list(plot = p, table = table,
-      width = if (is.null(box)) 0 else grid::convertWidth(grid::grobWidth(box), "mm", valueOnly = TRUE))
+      width = if (is.null(box)) 0 else grid::convertWidth(grid::grobWidth(box), "mm", valueOnly = TRUE),
+      room = if (beside) width - grid::convertWidth(sum(table$widths), "mm", valueOnly = TRUE) - 1 else
+        available)
   }
+  # Whether a legend `w` mm wide fits, judged from the arrangement `drawn`: a
+  # legend beside the panel that is narrower than that one leaves the panel
+  # as much more room.
+  fits <- function(drawn, w = drawn$width) w <= drawn$room + beside * (drawn$width - w)
   plain <- two <- labels
   if (identical(plot$scales$get_scales("shape")$breaks, keys)) {
-    # A label too wide for a single column goes on two balanced lines when
-    # they fit, and on as many lines as it needs when they do not.
-    limit <- max(1, available - 8)
-    plain <- vapply(labels, function(label) {
-      if (measure(label) <= limit) return(label)
-      lines <- .metro_two_lines(label, measure)
-      if (measure(lines) <= limit) lines else .metro_wrap_text(label, limit, gp)
-    }, character(1))
-    plot <- relabel(plot, plain)
+    # A label too wide for a single column above or below the panel goes on
+    # two balanced lines when they fit, and otherwise on as many lines as it
+    # needs. Lines break only at spaces and are filled up to the room, or up
+    # to the width of the label's widest word when that is wider.
+    if (!beside) {
+      limit <- max(1, available - 8)
+      plain <- vapply(labels, function(label) {
+        if (measure(label) <= limit) return(label)
+        lines <- .metro_two_lines(label, measure)
+        if (measure(lines) <= limit) return(lines)
+        words <- strsplit(trimws(label), "[[:space:]]+")[[1L]]
+        .metro_wrap_text(label, max(limit, vapply(words, measure, numeric(1))), gp, split_words = FALSE)
+      }, character(1))
+      plot <- relabel(plot, plain)
+    }
     two <- vapply(plain, .metro_two_lines, character(1), measure = measure)
   }
   drawn <- draw(plot)
-  if (drawn$width <= available) return(drawn)
+  if (fits(drawn)) return(drawn)
   # The labels that two lines make narrower, widest first. Choice i puts the
   # first i - 1 of them on two lines; `widths` holds the label widths of each.
-  width <- vapply(plain, measure, numeric(1))
+  label_width <- vapply(plain, measure, numeric(1))
   narrower <- vapply(two, measure, numeric(1))
-  wrap <- which(narrower < width)
-  wrap <- wrap[order(-width[wrap], wrap)]
+  wrap <- which(narrower < label_width)
+  wrap <- wrap[order(-label_width[wrap], wrap)]
   wrapped <- lapply(c(0L, seq_along(wrap)), function(k) wrap[seq_len(k)])
-  widths <- lapply(wrapped, function(i) replace(width, i, narrower[i]))
+  widths <- lapply(wrapped, function(i) replace(label_width, i, narrower[i]))
   spacing <- .metro_key_spacing(theme)
   close <- min(spacing, .metro_close_key_spacing)
   start <- attr(plot, "metrodag_legend_rows")
@@ -311,7 +333,7 @@
     columns <- ceiling(n / r)
     arranged <- plot + ggplot2::guides(shape = .metro_role_guide(r, keys))
     trial <- if (r == rows[[1L]]) drawn else draw(arranged)
-    if (trial$width <= available) return(trial)
+    if (fits(trial)) return(trial)
     # ggplot2 fills the rows in turn, so key i is in column (i - 1) %% columns + 1.
     column <- (seq_len(n) - 1L) %% columns + 1L
     total <- vapply(widths, function(w) sum(tapply(w, column, max)), numeric(1))
@@ -319,16 +341,16 @@
     saving <- (columns - 1L) * (spacing - close)
     for (closer in c(FALSE, TRUE)) {
       if (closer && saving <= 0) next
-      fits <- which(predicted - closer * saving <= available)
+      choices <- which(fits(trial, predicted - closer * saving))
       # Without closer columns, at least one label must go on two lines.
-      if (!closer) fits <- fits[fits > 1L]
-      if (!length(fits)) next
-      choice <- fits[[1L]]
+      if (!closer) choices <- choices[choices > 1L]
+      if (!length(choices)) next
+      choice <- choices[[1L]]
       candidate <- if (choice > 1L) relabel(arranged,
         replace(plain, wrapped[[choice]], two[wrapped[[choice]]])) else arranged
       if (closer) candidate <- candidate + ggplot2::theme(legend.key.spacing.x = grid::unit(close, "mm"))
       tried <- draw(candidate)
-      if (tried$width <= available) return(tried)
+      if (fits(tried)) return(tried)
     }
   }
   # Nothing fits: keep the plain arrangement with the most rows.
