@@ -151,6 +151,16 @@ or move it with \code{label_nudge}.
 \item \code{rank_header_overlap} (warning): neighbouring rank headers overlap.
 Shorten \code{rank_labels}, break them over lines with \code{"\\n"}, or increase
 the width.
+\item \code{text_glyph} (warning): a label, title, legend entry or rank header has
+characters outside Latin-1, such as subscript digits or Chinese, Hebrew
+or Arabic script, and the device has no font fallback: the base \code{pdf()}
+and \code{postscript()} devices, and the Cairo devices (\code{cairo_pdf()},
+\code{cairo_ps()} and \code{svg()}) of R for Windows. A character that the font
+lacks is drawn as an empty box, and right-to-left text may be reversed.
+\code{message} names the characters. Check the figure, choose a \code{family}
+whose font has them, save as SVG with svglite or as PNG with ragg, or
+use R with a Cairo build that includes FreeType. Dashes, curly quotes
+and the euro sign, which every Windows font has, are not reported.
 \item \code{render_warning} (warning): the device or ggplot2 warned while drawing;
 \code{message} gives the warning. Check the plot scales, device options and
 dimensions.

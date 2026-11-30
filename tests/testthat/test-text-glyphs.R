@@ -1,0 +1,121 @@
+# Devices without font fallback (the base pdf() and postscript(), and the
+# Cairo devices of R for Windows) draw a character that their font lacks as
+# an empty box, without a message. Figures drawn on them warn about text
+# outside Latin-1. The device test is replaced here so that the warning can be
+# checked on every platform; svglite draws the files, as it needs no fonts
+# for these characters to be measured without warnings.
+
+.glyph_chain <- .test_once(function() layout_metro_dag(metrodag_examples("chain")))
+
+.without_fallback <- function(env = parent.frame())
+  testthat::local_mocked_bindings(.metro_device_without_fallback = function(...) TRUE,
+    .package = "metrodag", .env = env)
+
+test_that("text outside Latin-1 warns on a device without font fallback", {
+  skip_if_not_installed("svglite")
+  .without_fallback()
+  p <- plot_metro_dag(.glyph_chain(), labels = c(A = "A\u2080", B = "\u672a\u6765"), legend = FALSE)
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  warning <- expect_warning(save_metro_dag(file, p, width = 120), class = "metrodag_render_warning")
+  message <- conditionMessage(warning)
+  expect_match(message, paste("Characters outside Latin-1 may be drawn as empty boxes, or reversed in",
+    "right-to-left text, as the device has no font fallback:"), fixed = TRUE)
+  # Each character is named once, with its code point, in code point order.
+  expect_match(message, "\"\u2080\" (U+2080), \"\u672a\" (U+672A) and \"\u6765\" (U+6765).", fixed = TRUE)
+  expect_match(message, "save as SVG with svglite or as PNG with ragg", fixed = TRUE)
+  expect_identical(warning$issues$type, "text_glyph")
+  # It is a warning: the figure is written.
+  expect_true(file.exists(file))
+})
+
+test_that("Latin-1 text and typographic punctuation do not warn", {
+  skip_if_not_installed("svglite")
+  .without_fallback()
+  labels <- c(A = "Caf\u00e9 au lait", B = "Gr\u00f6\u00dfe in \u00b5g", C = "\u201cRisk\u201d \u2013 score",
+    D = "Cost in \u20ac")
+  p <- plot_metro_dag(.glyph_chain(), labels = labels, estimand = "Effect of A on D \u2014 adjusted",
+    legend = FALSE)
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  expect_no_warning(save_metro_dag(file, p, width = 140))
+  expect_identical(.metro_beyond_latin1(c(labels, "\u00ff", "\u0100", NA)), 0x100L)
+})
+
+test_that("a device with font fallback does not warn", {
+  skip_if_not_installed("svglite")
+  p <- plot_metro_dag(.glyph_chain(), labels = c(A = "A\u2080", B = "\u05e9\u05dc\u05d5\u05dd"),
+    legend = FALSE)
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  # svglite falls back to other fonts, whatever the platform.
+  expect_false(.metro_device_without_fallback("devSVG"))
+  expect_no_warning(save_metro_dag(file, p, width = 120))
+  testthat::local_mocked_bindings(.metro_device_without_fallback = function(...) FALSE, .package = "metrodag")
+  expect_identical(diagnose_metro_dag(p, width = 120, device = "svg")$issues$type, character())
+})
+
+test_that("diagnostics list the characters once, from labels, titles, legends and headers", {
+  skip_if_not_installed("svglite")
+  .without_fallback()
+  layout <- .glyph_chain()
+  check <- function(plot, code) {
+    report <- diagnose_metro_dag(plot, width = 160, device = "svg")
+    expect_true(report$ok)
+    glyph <- report$issues[report$issues$type == "text_glyph", , drop = FALSE]
+    expect_identical(nrow(glyph), 1L)
+    expect_identical(glyph$severity, "warning")
+    expect_match(glyph$message, sprintf("(U+%04X)", code), fixed = TRUE)
+    expect_match(glyph$suggestion, "choose a family whose font has these characters", fixed = TRUE)
+    invisible(report)
+  }
+  check(plot_metro_dag(layout, estimand = "Effect of A\u2081 on D"), 0x2081L)
+  check(plot_metro_dag(layout, exposure = "A", style = metro_style(legend_labels = c(exposure = "\u66b4\u9732"))),
+    0x66B4L)
+  check(plot_metro_dag(layout, node_groups = list("\u0393roup" = "B")), 0x0393L)
+  check(plot_metro_dag(layout, rank_labels = c("Wave \u2160", "Wave 2", "Wave 3", "Wave 4")), 0x2160L)
+  check(plot_metro_dag(layout) + ggplot2::labs(caption = "\u05e9\u05dc\u05d5\u05dd"), 0x05E9L)
+  # A comparison has one warning for the text of all its panels and its legend.
+  comparison <- compare_metro_dags(layout, list(First = list(), "Second \u2192" = list(), Third = list()),
+    labels = c(A = "A\u2080"))
+  report <- check(comparison, 0x2080L)
+  expect_match(report$issues$message[report$issues$type == "text_glyph"], "(U+2192)", fixed = TRUE)
+})
+
+test_that("the base pdf() device reports text outside Latin-1", {
+  # The device test is not replaced here: pdf() has no font fallback on any
+  # platform. It also warns about each character it cannot encode.
+  p <- plot_metro_dag(.glyph_chain(), labels = c(A = "A\u2080"), legend = FALSE)
+  grDevices::pdf(NULL, width = 7, height = 3)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  warnings <- list()
+  withCallingHandlers(print(p), warning = function(w) {
+    warnings[[length(warnings) + 1L]] <<- w
+    invokeRestart("muffleWarning")
+  })
+  ours <- Filter(function(w) inherits(w, "metrodag_render_warning"), warnings)
+  expect_length(ours, 1L)
+  expect_identical(ours[[1L]]$issues$type, "text_glyph")
+  expect_match(conditionMessage(ours[[1L]]), "(U+2080)", fixed = TRUE)
+  expect_no_warning(print(plot_metro_dag(.glyph_chain(), labels = c(A = "\u00c9tude"), legend = FALSE)))
+})
+
+test_that("the devices without font fallback are the base and FreeType-less Cairo ones", {
+  expect_true(.metro_device_without_fallback("pdf"))
+  expect_true(.metro_device_without_fallback("postscript"))
+  for (device in c("devSVG", "agg_png", "png", "windows", "quartz", "RStudioGD", "null device"))
+    expect_false(.metro_device_without_fallback(device), info = device)
+  for (freetype in c(TRUE, FALSE)) testthat::with_mocked_bindings({
+    for (device in c("cairo_pdf", "cairo_ps", "svg"))
+      expect_identical(.metro_device_without_fallback(device), !freetype, info = device)
+  }, .metro_cairo_freetype = function() freetype, .package = "metrodag")
+  # R for Windows builds Cairo without FreeType.
+  if (.Platform$OS.type == "windows" && .metro_cairo_available())
+    expect_false(.metro_cairo_freetype())
+  # The punctuation that is not reported is what code page 1252 adds to
+  # Latin-1.
+  bytes <- as.raw(c(0x80, 0x82:0x8C, 0x8E, 0x91:0x9C, 0x9E, 0x9F))
+  text <- iconv(rawToChar(bytes), "CP1252", "UTF-8")
+  skip_if(is.na(text), "iconv cannot convert from CP1252")
+  expect_setequal(utf8ToInt(text), .metro_cp1252_extra)
+})

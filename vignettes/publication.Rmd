@@ -233,6 +233,16 @@ The width presets `"single"` (85 mm), `"1.5"` (120 mm) and `"double"`
 just as well. PDF and EPS use Cairo devices, which embed fonts; if Cairo is
 unavailable, a warning reports the fallback to the base devices.
 
+Text outside Latin-1, such as subscript digits or Chinese, Hebrew or Arabic
+script, needs care in PDF and EPS files made on Windows. R for Windows builds
+Cairo without FreeType, so its devices have no font fallback: a character
+that the font lacks is drawn as an empty box, and right-to-left text may be
+reversed. The base `pdf()` and `postscript()` devices have the same limit.
+On these devices metrodag warns, naming the characters, and
+`diagnose_metro_dag()` lists a `text_glyph` warning. Choose a `family` whose
+font has the characters, or save the figure as SVG with svglite or as PNG
+with ragg, which fall back to other fonts.
+
 When omitted, height is calculated automatically, within 45–220 mm. Supply
 `height` when the figure needs a different size. Text and station sizes are
 physical dimensions, so reducing width does not simply shrink every element.

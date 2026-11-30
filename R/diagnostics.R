@@ -5,7 +5,7 @@
   "station_overlap", "station_bounds", "edge_zero_length", "edge_short", "edge_station",
   "edge_endpoint", "edge_bounds", "comparison_narrow", "render_error", "arrowhead_overlap",
   "label_overlap", "label_route", "label_station", "label_bounds", "label_association",
-  "rank_header_overlap", "render_warning")
+  "rank_header_overlap", "text_glyph", "render_warning")
 
 # The error types that a larger figure can clear, as their suggestions say.
 .metro_size_issue_types <- c("station_overlap", "station_bounds", "edge_short", "edge_station",
@@ -23,6 +23,9 @@
     width = "the export width", height = "the export height", "width/height")
   suggestion <- if (type == "rank_header_overlap")
     "Shorten rank_labels, break them over lines with \"\\n\", or increase width." else
+    if (type == "text_glyph")
+    paste("Check the figure, choose a family whose font has these characters, save as SVG with",
+      "svglite or as PNG with ragg, or use R with a Cairo build that includes FreeType.") else
     if (type == "arrowhead_overlap")
     paste("Enlarge the station with node_size or metro_style(station_scaling = \"degree\");",
       "arrivals from one side may need a much larger station.") else
@@ -524,6 +527,16 @@
 #' * `rank_header_overlap` (warning): neighbouring rank headers overlap.
 #'   Shorten `rank_labels`, break them over lines with `"\n"`, or increase
 #'   the width.
+#' * `text_glyph` (warning): a label, title, legend entry or rank header has
+#'   characters outside Latin-1, such as subscript digits or Chinese, Hebrew
+#'   or Arabic script, and the device has no font fallback: the base `pdf()`
+#'   and `postscript()` devices, and the Cairo devices (`cairo_pdf()`,
+#'   `cairo_ps()` and `svg()`) of R for Windows. A character that the font
+#'   lacks is drawn as an empty box, and right-to-left text may be reversed.
+#'   `message` names the characters. Check the figure, choose a `family`
+#'   whose font has them, save as SVG with svglite or as PNG with ragg, or
+#'   use R with a Cairo build that includes FreeType. Dashes, curly quotes
+#'   and the euro sign, which every Windows font has, are not reported.
 #' * `render_warning` (warning): the device or ggplot2 warned while drawing;
 #'   `message` gives the warning. Check the plot scales, device options and
 #'   dimensions.

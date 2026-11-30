@@ -1487,6 +1487,11 @@ makeContent.metrodag_grob <- function(x)
   gp_text <- grid::gpar(fontsize = cfg$label_size * 72.27 / 25.4,
     fontfamily = cfg$family, fontface = cfg$text_options$fontface,
     lineheight = cfg$text_options$lineheight, col = cfg$text_options$colour)
+  # A device without font fallback may draw characters outside Latin-1 as
+  # empty boxes: labels, rank headers and the text that ggplot2 draws around
+  # the panel (titles, legend entries), given by .metro_configure_gtable().
+  glyphs <- .metro_missing_glyphs(c(n$label, x$headers$label, cfg$figure_text), cfg$diagnostic_state)
+  if (length(glyphs)) report("text_glyph", "warning", .metro_glyph_message(glyphs))
   # Only margins from the final theme can extend the safe label area. When a
   # raw panel grob is drawn on its own, stay within that panel conservatively.
   margin <- cfg$label_margin
