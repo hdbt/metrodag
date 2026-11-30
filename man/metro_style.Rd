@@ -26,6 +26,7 @@ metro_style(
   legend_position = NULL,
   legend_columns = NULL,
   palette = NULL,
+  legend_title = NULL,
   ...
 )
 }
@@ -87,9 +88,17 @@ tips remain distinct: \code{"capped"} (at most 1.5 times \code{node_size}),
 
 \item{legend_position}{\code{"bottom"}, \code{"top"}, \code{"left"}, or \code{"right"}.}
 
-\item{legend_columns}{Maximum number of legend keys per row.}
+\item{legend_columns}{Maximum number of legend keys per row. When the keys
+of a row are too wide for the figure, the longest labels are first broken
+onto two lines and then, with ggplot2 3.5.0 or later, the keys are drawn
+closer together; only then do keys move to another row.}
 
-\item{palette}{Colours for path-cover lines in the metro preset.}
+\item{palette}{Colours for path-cover lines in the metro preset. The
+default leaves out the blue and vermilion of the exposure and outcome
+and their near neighbours.}
+
+\item{legend_title}{Title of the role legend; \code{NULL} draws none.
+\code{ggplot2::labs(shape = )} added to a plot replaces it.}
 
 \item{...}{Not used. An argument that \code{metro_style()} does not take is an
 error that suggests the setting it most likely stands for, such as
@@ -111,7 +120,10 @@ plotting functions accepts either a preset name or a \code{metro_style()} object
 The \code{"publication"} preset draws charcoal routes on white with Okabe-Ito
 role colours. \code{"monochrome"} keeps every distinction in shapes, fills and
 dashes. \code{"metro"} colours routes by visual path cover using \code{palette}; the
-colours carry no causal meaning.
+colours carry no causal meaning. They also outline observed and unobserved
+stations, while exposure, outcome, adjusted and selected stations keep the
+colours of their legend keys. The metro preset suits slides and posters
+better than journal figures.
 }
 \examples{
 journal <- metro_style(exposure_fill = "#1B9E77", outcome_fill = "#7570B3",

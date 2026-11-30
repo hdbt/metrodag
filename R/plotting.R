@@ -21,7 +21,9 @@
 #' Attachments that enter a source or destination station are
 #' reported at draw time rather than hidden behind it.
 #' Use `style = "metro"` for colourful path-cover lines. Colours describe visual
-#' paths, not causal effects or adjustment sets.
+#' paths, not causal effects or adjustment sets. They colour routes and the
+#' outlines of observed and unobserved stations; exposure, outcome, adjusted
+#' and selected stations keep the colours of their legend keys.
 #' Path choices break ties by node name, and path colour indices follow the
 #' source-node name order, keeping a fixed path cover stable across input order.
 #' Geometrically tied attachments and route painting order use endpoint names, keeping
@@ -62,7 +64,8 @@
 #' @param line_width Route width in millimetres.
 #' @param label_size Text size in millimetres (3.2 is approximately 9 pt).
 #' @param palette Colours for path-cover lines in metro style; `NULL` uses the
-#'   style's palette (Okabe-Ito by default).
+#'   style's palette, which by default leaves out the blue and vermilion of
+#'   the exposure and outcome.
 #' @param background Figure background colour.
 #' @param style `"publication"`, `"metro"`, `"monochrome"`, or a
 #'   [metro_style()] object for custom colours, arrowheads, station scaling and
@@ -137,6 +140,13 @@
 #'   This also applies when inherited roles in the layout's graph change.
 #' @param legend Show analysis-role and numbered-category legend entries. Adjustment
 #'   views also show the selected set, or an explicit unadjusted subtitle.
+#'   Title the role legend with `metro_style(legend_title = )` or
+#'   `ggplot2::labs(shape = )`. The role legend and `edge_legend` use the
+#'   shape and linetype scales, which layers added to the plot should not
+#'   map. A shape scale added to the plot keeps the legend's labels unless it
+#'   is given labels of its own, and a shape guide replaces the legend's
+#'   arrangement. Shape scales that reorder or drop the roles, and a shape
+#'   scale added together with a shape guide, are not supported.
 #' @param edge_style Optional per-arrow appearance: a named list keyed
 #'   `"from->to"` whose elements are lists with one value for any of
 #'   `linetype`, `colour` (or `color`) and `width` (millimetres), for example
@@ -265,8 +275,11 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   node_style <- .metro_node_style(role, background, style)
   nodes[, c("colour", "fill", "shape", "marker")] <- node_style[, c("colour", "fill", "shape", "marker")]
   if (style$preset == "metro") {
-    neutral <- !role %in% c("exposure", "outcome")
-    nodes$colour[neutral] <- rep_len(palette, max(nodes$path))[nodes$path[neutral]]
+    # Observed and unobserved stations take the colour of their path. Exposure,
+    # outcome, adjusted and selected stations keep the colours of their legend
+    # keys, so that no path colour is read as a role.
+    on_path <- role %in% c("observed", "unobserved")
+    nodes$colour[on_path] <- rep_len(palette, max(nodes$path))[nodes$path[on_path]]
   }
   if (length(layout$node_groups)) {
     membership <- .metro_group_membership(layout, nodes$node)

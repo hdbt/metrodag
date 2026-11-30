@@ -81,7 +81,14 @@ exposure or outcome clears an omitted label to avoid naming a stale target.
 This also applies when inherited roles in the layout's graph change.}
 
 \item{legend}{Show analysis-role and numbered-category legend entries. Adjustment
-views also show the selected set, or an explicit unadjusted subtitle.}
+views also show the selected set, or an explicit unadjusted subtitle.
+Title the role legend with \code{metro_style(legend_title = )} or
+\code{ggplot2::labs(shape = )}. The role legend and \code{edge_legend} use the
+shape and linetype scales, which layers added to the plot should not
+map. A shape scale added to the plot keeps the legend's labels unless it
+is given labels of its own, and a shape guide replaces the legend's
+arrangement. Shape scales that reorder or drop the roles, and a shape
+scale added together with a shape guide, are not supported.}
 
 \item{node_groups}{Optional named list of non-empty character vectors of node
 names, for example \code{list("Selection factors" = "U1", "Other factors" = "U2")}.
@@ -109,7 +116,8 @@ grow to accommodate their arrow tips.}
     \item{\code{line_width}}{Route width in millimetres.}
     \item{\code{label_size}}{Text size in millimetres (3.2 is approximately 9 pt).}
     \item{\code{palette}}{Colours for path-cover lines in metro style; \code{NULL} uses the
-style's palette (Okabe-Ito by default).}
+style's palette, which by default leaves out the blue and vermilion of
+the exposure and outcome.}
     \item{\code{background}}{Figure background colour.}
     \item{\code{style}}{\code{"publication"}, \code{"metro"}, \code{"monochrome"}, or a
 \code{\link[=metro_style]{metro_style()}} object for custom colours, arrowheads, station scaling and

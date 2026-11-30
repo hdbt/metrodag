@@ -1,0 +1,181 @@
+# The role legend reflows on the drawing device. A legend too wide for its
+# figure first breaks its longest labels onto two lines and closes up its
+# columns, and only then moves keys to further rows. The figure height may
+# change; the layout does not. The causal example is laid out once for the
+# file.
+.reflow_causal <- .test_once(function() layout_metro_dag(metrodag_examples("causal")))
+
+# A plot of the causal example with all six roles in its legend.
+.reflow_six <- function(...) metro_dag(.reflow_causal(), exposure = "X", outcome = "Y",
+  adjusted = "C", unobserved = "U", selected = "S", ...)
+
+# The role legend of `p` drawn `width` mm wide on a PDF device: the number of
+# rows and columns of its keys, its labels in drawing order, its width and the
+# width available to it, the figure height, and the stations and routes drawn.
+.reflow_arrangement <- function(p, width) {
+  grDevices::pdf(NULL, width = width / 25.4, height = 4)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  fixed <- grid::convertWidth(sum(ggplot2::ggplotGrob(p)$widths), "mm", valueOnly = TRUE)
+  prepared <- metrodag:::.metro_prepare_plot(p, width)
+  box <- metrodag:::.metro_legend_grob(prepared$table)
+  guide <- Filter(function(g) inherits(g, "gtable"), box$grobs)[[1L]]
+  label <- startsWith(guide$layout$name, "label")
+  cells <- guide$layout[label, ]
+  texts <- function(g) c(if (!is.null(g$label)) as.character(g$label),
+    unlist(lapply(g$children, texts)), unlist(lapply(g$grobs, texts)))
+  labels <- vapply(guide$grobs[label], function(g) paste(texts(g), collapse = " "), character(1))
+  layer <- Find(function(l) inherits(l$geom, "GeomMetroDag"), prepared$plot$layers)
+  list(rows = length(unique(cells$t)), columns = length(unique(cells$l)),
+    labels = unname(labels[order(cells$t, cells$l)]),
+    width = grid::convertWidth(grid::grobWidth(box), "mm", valueOnly = TRUE),
+    legend_height = grid::convertHeight(grid::grobHeight(box), "mm", valueOnly = TRUE),
+    available = width - fixed - 1,
+    panel = width - grid::convertWidth(sum(prepared$table$widths), "mm", valueOnly = TRUE),
+    height = metrodag:::.metro_plot_height(prepared$plot, width, prepared$table),
+    geometry = layer$geom_params[c("nodes", "edges")])
+}
+
+.reflow_keys <- c("Exposure", "Outcome", "Adjusted", "Selected (conditioned on)",
+  "Observed, not adjusted", "Unobserved")
+
+test_that("a six-key legend at 85 mm wraps labels instead of dropping to one column", {
+  p <- .reflow_six()
+  drawn <- .reflow_arrangement(p, 85)
+  # Before, the keys took six rows of one column: over a third of the figure.
+  expect_gt(drawn$columns, 1L)
+  expect_lt(drawn$rows, 6L)
+  expect_lte(drawn$width, drawn$available)
+  # Only line breaks are added, and only to the longest labels, widest first.
+  expect_identical(gsub("\n", " ", drawn$labels, fixed = TRUE), .reflow_keys)
+  wrapped <- .reflow_keys[grepl("\n", drawn$labels, fixed = TRUE)]
+  expect_gte(length(wrapped), 1L)
+  expect_identical(wrapped, intersect(c("Selected (conditioned on)", "Observed, not adjusted"), wrapped))
+  if (length(wrapped) == 1L) expect_identical(wrapped, "Selected (conditioned on)")
+  expect_true("Selected\n(conditioned on)" %in% drawn$labels)
+  # The figure is shorter than with a one-column legend, and nothing moves.
+  single <- .reflow_arrangement(.reflow_six(style = metro_style(legend_columns = 1L)), 85)
+  expect_identical(single$columns, 1L)
+  expect_lt(drawn$height, single$height - 10)
+  expect_identical(drawn$geometry, single$geometry)
+  params <- Find(function(l) inherits(l$geom, "GeomMetroDag"), p$layers)$geom_params
+  expect_identical(drawn$geometry, params[c("nodes", "edges")])
+  # The plot itself keeps its labels.
+  expect_identical(p$scales$get_scales("shape")$labels, .reflow_keys)
+})
+
+test_that("legend_columns keeps its columns at 85 mm by wrapping the widest label", {
+  two <- .reflow_arrangement(.reflow_six(style = metro_style(legend_columns = 2L)), 85)
+  expect_identical(two$columns, 2L)
+  expect_identical(two$rows, 3L)
+  expect_lte(two$width, two$available)
+  expect_false(any(grepl("\n", two$labels[two$labels != "Selected\n(conditioned on)"], fixed = TRUE)))
+})
+
+test_that("wide figures keep the legend on single lines", {
+  for (width in c(120, 180)) {
+    drawn <- .reflow_arrangement(.reflow_six(), width)
+    expect_identical(drawn$labels, .reflow_keys)
+    expect_identical(c(drawn$rows, drawn$columns), c(2L, 3L))
+  }
+  # Short labels have nothing to wrap: three keys at 60 mm still move to a
+  # second row.
+  three <- .reflow_arrangement(metro_dag(.reflow_causal(), exposure = "X", outcome = "Y"), 60)
+  expect_identical(three$labels, c("Exposure", "Outcome", "Observed"))
+  expect_identical(c(three$rows, three$columns), c(2L, 2L))
+})
+
+test_that("legends fit at journal widths with three to six keys", {
+  views <- list(
+    list(exposure = "X", outcome = "Y"),
+    list(exposure = "X", outcome = "Y", adjusted = "C"),
+    list(exposure = "X", outcome = "Y", adjusted = "C", unobserved = "U"),
+    list(exposure = "X", outcome = "Y", adjusted = "C", unobserved = "U", selected = "S"))
+  for (view in views) for (width in c(60, 85, 120, 180)) {
+    drawn <- .reflow_arrangement(do.call(metro_dag, c(list(.reflow_causal()), view)), width)
+    expect_lte(drawn$width, drawn$available)
+    expect_lte(drawn$columns, 3L)
+    # Keys fill the rows in turn, so only the last row can be shorter.
+    expect_identical(drawn$rows, as.integer(ceiling(length(drawn$labels) / drawn$columns)))
+  }
+})
+
+test_that("a legend beside the figure wraps a label wider than the drawing", {
+  right <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y", adjusted = "C",
+    unobserved = "U", style = metro_style(legend_position = "right"))
+  drawn <- .reflow_arrangement(right, 85)
+  expect_identical(drawn$columns, 1L)
+  # Two balanced lines rather than "Observed, not" over "adjusted".
+  expect_true("Observed,\nnot adjusted" %in% drawn$labels)
+  expect_identical(.reflow_arrangement(right, 180)$labels,
+    c("Exposure", "Outcome", "Adjusted", "Observed, not adjusted", "Unobserved"))
+})
+
+test_that("a legend beside a narrow figure breaks labels only between words", {
+  keys <- c("Exposure", "Outcome", "Adjusted", "Observed, not adjusted", "Unobserved")
+  right <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y", adjusted = "C",
+    unobserved = "U", style = metro_style(legend_position = "right"))
+  for (width in c(60, 70)) {
+    drawn <- .reflow_arrangement(right, width)
+    # Line breaks only replace spaces, at most one per label. Before, the
+    # labels were split letter by letter and the legend was drawn taller
+    # than the figure.
+    expect_identical(gsub("\n", " ", drawn$labels, fixed = TRUE), keys)
+    expect_true(all(lengths(strsplit(drawn$labels, "\n", fixed = TRUE)) <= 2L))
+    expect_lte(drawn$legend_height, drawn$height)
+  }
+  # At 70 mm two lines leave the legend no wider than the drawing beside it.
+  narrow <- .reflow_arrangement(right, 70)
+  expect_true("Observed,\nnot adjusted" %in% narrow$labels)
+  expect_lte(narrow$width, narrow$panel - 1)
+  # At 60 mm they do not, so the labels stay as they are, and the figure
+  # still fails its size checks.
+  expect_identical(.reflow_arrangement(right, 60)$labels, keys)
+  expect_false(diagnose_metro_dag(right, width = 60)$ok)
+  # A long group name goes on two lines when they fit beside the drawing,
+  # and stays on one line when they do not.
+  label <- "Unmeasured determinants of selection into the study and continued participation"
+  grouped <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y",
+    node_groups = stats::setNames(list("S"), label), style = metro_style(legend_position = "right"))
+  expect_identical(.reflow_arrangement(grouped, 120)$labels, c("Exposure", "Outcome", "Observed", label))
+  wide <- .reflow_arrangement(grouped, 180)
+  expect_identical(gsub("\n", " ", wide$labels, fixed = TRUE), c("Exposure", "Outcome", "Observed", label))
+  expect_identical(lengths(strsplit(wide$labels, "\n", fixed = TRUE)), c(1L, 1L, 1L, 2L))
+  expect_lte(wide$width, wide$panel - 1)
+})
+
+test_that("a legend below a narrow figure keeps a word wider than the drawing whole", {
+  label <- "Hospitalisation-related selection mechanisms"
+  p <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y",
+    node_groups = stats::setNames(list("S"), label))
+  for (width in c(40, 45)) {
+    drawn <- .reflow_arrangement(p, width)
+    # Before, "Hospitalisation-related" was broken inside the word.
+    expect_identical(drawn$labels[[4L]], "Hospitalisation-related\nselection mechanisms")
+  }
+})
+
+test_that("a comparison's shared legend reflows as a single plot's does", {
+  views <- list(
+    Crude = list(exposure = "X", outcome = "Y", unobserved = "U", unadjusted = TRUE),
+    Selected = list(exposure = "X", outcome = "Y", adjusted = "C", unobserved = "U", selected = "S"))
+  comparison <- compare_metro_dags(.reflow_causal(), views)
+  drawn <- .reflow_arrangement(comparison$legend_plot, 85)
+  expect_gt(drawn$columns, 1L)
+  expect_lte(drawn$width, drawn$available)
+  expect_identical(gsub("\n", " ", drawn$labels, fixed = TRUE), .reflow_keys)
+})
+
+test_that("two balanced lines break at the space that evens them out", {
+  # The width of a text is that of its longest line, here in characters.
+  measure <- function(s) max(nchar(strsplit(s, "\n", fixed = TRUE)[[1L]]))
+  expect_identical(metrodag:::.metro_two_lines("Selected (conditioned on)", measure),
+    "Selected\n(conditioned on)")
+  expect_identical(metrodag:::.metro_two_lines("Observed, not adjusted", measure),
+    "Observed,\nnot adjusted")
+  expect_identical(metrodag:::.metro_two_lines("Selected into the study", measure),
+    "Selected into\nthe study")
+  expect_identical(metrodag:::.metro_two_lines("Exposure", measure), "Exposure")
+  expect_identical(metrodag:::.metro_two_lines("Two\nlines already", measure), "Two\nlines already")
+  # A tie keeps the earlier break.
+  expect_identical(metrodag:::.metro_two_lines("ab cd ef", measure), "ab\ncd ef")
+})

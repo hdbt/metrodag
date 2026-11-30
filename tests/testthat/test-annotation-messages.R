@@ -323,7 +323,9 @@ test_that("unknown arguments suggest the argument they stand for", {
     "Did you mean `unobserved`? It belongs in `views`.")
   unknown(compare_metro_dags(g, list(A = list()), linewidth = 1), "compare_metro_dags()", "linewidth",
     "Did you mean `line_width`?")
-  expect_error(do.call(metro_style, c(list("publication"), rep(list(NULL), 21L))),
+  # One unnamed argument more than metro_style() takes before `...`.
+  takes <- length(formals(metro_style)) - 1L
+  expect_error(do.call(metro_style, c(list("publication"), rep(list(NULL), takes))),
     "Too many unnamed arguments to metro_style(); give arguments by name.", fixed = TRUE)
 })
 

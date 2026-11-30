@@ -76,7 +76,8 @@ grow to accommodate their arrow tips.}
 \item{label_size}{Text size in millimetres (3.2 is approximately 9 pt).}
 
 \item{palette}{Colours for path-cover lines in metro style; \code{NULL} uses the
-style's palette (Okabe-Ito by default).}
+style's palette, which by default leaves out the blue and vermilion of
+the exposure and outcome.}
 
 \item{background}{Figure background colour.}
 
@@ -139,7 +140,14 @@ exposure or outcome clears an omitted label to avoid naming a stale target.
 This also applies when inherited roles in the layout's graph change.}
 
 \item{legend}{Show analysis-role and numbered-category legend entries. Adjustment
-views also show the selected set, or an explicit unadjusted subtitle.}
+views also show the selected set, or an explicit unadjusted subtitle.
+Title the role legend with \code{metro_style(legend_title = )} or
+\code{ggplot2::labs(shape = )}. The role legend and \code{edge_legend} use the
+shape and linetype scales, which layers added to the plot should not
+map. A shape scale added to the plot keeps the legend's labels unless it
+is given labels of its own, and a shape guide replaces the legend's
+arrangement. Shape scales that reorder or drop the roles, and a shape
+scale added together with a shape guide, are not supported.}
 
 \item{label_nudge}{Optional named list of \code{c(dx, dy)} offsets in millimetres,
 for example \code{list(C = c(0, 2))}. Applied after automatic label placement;
@@ -243,7 +251,9 @@ blocked. Long labels and crowded graphs can still require a larger device.
 Attachments that enter a source or destination station are
 reported at draw time rather than hidden behind it.
 Use \code{style = "metro"} for colourful path-cover lines. Colours describe visual
-paths, not causal effects or adjustment sets.
+paths, not causal effects or adjustment sets. They colour routes and the
+outlines of observed and unobserved stations; exposure, outcome, adjusted
+and selected stations keep the colours of their legend keys.
 Path choices break ties by node name, and path colour indices follow the
 source-node name order, keeping a fixed path cover stable across input order.
 Geometrically tied attachments and route painting order use endpoint names, keeping
