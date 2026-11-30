@@ -545,13 +545,19 @@
 #'   the font of each text is checked, and of the characters that need no
 #'   shaping (Latin, Greek and Cyrillic letters, symbols such as subscripts
 #'   and arrows, and Chinese, Japanese and Korean characters) only those that
-#'   it lacks are named. Elsewhere, without systemfonts, and for `"mono"` or
-#'   a family that systemfonts cannot find, the fonts are not checked: every
-#'   such character is named, and the warning remains after a suitable
-#'   family is chosen. A knitr chunk is checked for the devices that its
-#'   `dev` option names. Dashes, curly quotes and the euro sign, which common
-#'   text fonts have, are not reported. In a patchwork composition, only
-#'   labels and rank headers are checked, unless a plot is placed with
+#'   it lacks are named. A font is checked only if it is a static font
+#'   installed in Windows and the widths of letters on the device are its
+#'   own, as Windows draws some families that systemfonts finds in another
+#'   font: variable fonts such as `"Segoe UI Variable"`, fonts that
+#'   systemfonts adds itself, such as those in a project's fonts folder, and
+#'   families such as `"Cooper Black"`, which Windows knows as a weight of
+#'   `"Cooper"`. Elsewhere, without systemfonts, and for such families,
+#'   `"mono"` or a family that systemfonts cannot find, the fonts are not
+#'   checked: every such character is named, and the warning remains after a
+#'   suitable family is chosen. A knitr chunk is checked for the devices that
+#'   its `dev` option names. Dashes, curly quotes and the euro sign, which
+#'   common text fonts have, are not reported. In a patchwork composition,
+#'   only labels and rank headers are checked, unless a plot is placed with
 #'   `patchwork::wrap_elements(full = as_metro_grob(p))`, which checks its
 #'   titles and legend entries too.
 #' * `render_warning` (warning): the device or ggplot2 warned while drawing;

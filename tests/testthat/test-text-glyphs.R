@@ -270,9 +270,56 @@ test_that("the devices without font fallback are the base ones and Cairo ones wi
   expect_setequal(utf8ToInt(text), .metro_cp1252_extra)
 })
 
+test_that("only static fonts installed in Windows are checked", {
+  # Rows as systemfonts::system_fonts() lists them on Windows.
+  folders <- c("C:\\WINDOWS/Fonts", "C:\\Users\\me\\AppData\\Local/Microsoft/Windows/Fonts")
+  user <- "C:\\Users\\me\\AppData\\Local\\Microsoft\\Windows\\Fonts\\"
+  fonts <- data.frame(path = c("C:\\WINDOWS\\Fonts\\arial.ttf", "C:\\WINDOWS\\Fonts\\msyh.ttc",
+    "C:\\WINDOWS\\Fonts\\msyh.ttc", paste0(user, "FiraSans-Regular.ttf"), "C:\\WINDOWS\\Fonts\\SegUIVar.ttf",
+    paste0(user, "Montserrat-Regular.ttf"), paste0(user, "Montserrat-VariableFont_wght.ttf"),
+    "C:\\project\\fonts\\DejaVuSans.ttf"), index = c(0L, 0L, 1L, 0L, 0L, 0L, 0L, 0L),
+    family = c("Arial", "Microsoft YaHei", "Microsoft YaHei UI", "Fira Sans", "Segoe UI Variable", "Montserrat",
+      "Montserrat", "DejaVu Sans"), variable = c(FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, TRUE, FALSE),
+    stringsAsFactors = FALSE)
+  static <- function(font, listed = fonts) .metro_static_windows_font(font, listed, folders)
+  # Static fonts in the system's or the user's font folder count, each font
+  # of a collection by itself.
+  expect_identical(static(fonts[1:4, ]), rep(TRUE, 4L))
+  # A variable font does not count, as Windows knows it only by the names of
+  # its instances, nor does any font of a family that has one, which Windows
+  # may draw instead.
+  expect_identical(static(fonts[5:7, ]), rep(FALSE, 3L))
+  # Windows does not know the fonts that systemfonts adds itself, such as
+  # those in a project's fonts folder.
+  expect_false(static(fonts[8, ]))
+  # Paths match whatever their case and slashes. A font that systemfonts does
+  # not list does not count, nor does any font when systemfonts does not say
+  # which fonts are variable.
+  expect_true(static(data.frame(path = "c:/windows/fonts/ARIAL.TTF", index = 0L, family = "arial")))
+  expect_false(static(data.frame(path = "C:\\WINDOWS\\Fonts\\times.ttf", index = 0L, family = "Times New Roman")))
+  expect_false(static(fonts[1L, ], fonts[c("path", "index", "family")]))
+})
+
 # The tests below use the fonts of Windows. There, without Pango, Cairo draws
-# a family in the font that systemfonts finds for it, as reading the fonts
-# embedded in cairo_pdf() files showed.
+# a family in the font that Windows finds for it, as reading the fonts
+# embedded in cairo_pdf() files showed. The fonts are measured on the device.
+.open_cairo_pdf <- function() {
+  file <- tempfile(fileext = ".pdf")
+  grDevices::cairo_pdf(file)
+  list(device = grDevices::dev.cur(), file = file)
+}
+
+.close_device <- function(open) {
+  grDevices::dev.off(open$device)
+  unlink(open$file)
+}
+
+.skip_unless_windows_cairo <- function() {
+  skip_if_not_installed("systemfonts")
+  skip_if_not(.Platform$OS.type == "windows" && .metro_cairo_available() && !.metro_cairo_pango(),
+    "the fonts that Cairo draws are checked only on Windows")
+}
+
 test_that("on Windows, the fonts that Cairo draws are checked with systemfonts", {
   skip_if_not_installed("systemfonts")
   if (.Platform$OS.type != "windows") {
@@ -280,8 +327,15 @@ test_that("on Windows, the fonts that Cairo draws are checked with systemfonts",
     expect_null(.metro_font_glyphs(0x2081L, "sans"))
     skip("Cairo draws the fonts that systemfonts finds only on Windows")
   }
+  .skip_unless_windows_cairo()
   skip_if_not(all(c("Arial", "Times New Roman", "Microsoft YaHei") %in% systemfonts::system_fonts()$family),
     "Arial, Times New Roman and Microsoft YaHei are not installed")
+  # The fonts are measured only on the Cairo device that draws the text.
+  grDevices::pdf(NULL)
+  expect_null(.metro_font_glyphs(0x2081L, "sans"))
+  grDevices::dev.off()
+  open <- .open_cairo_pdf()
+  on.exit(.close_device(open), add = TRUE)
   # Arial, the font of "sans", lacks subscript digits and Chinese, and has
   # Greek and Hebrew letters, in every face.
   for (face in 1:4) expect_identical(.metro_font_glyphs(c(0x2081L, 0x672AL, 0x03B1L, 0x05E9L), "sans", face),
@@ -293,6 +347,59 @@ test_that("on Windows, the fonts that Cairo draws are checked with systemfonts",
   # The font of these is chosen by the system, or by the device.
   for (family in c("mono", "Times", "No such font family", ""))
     expect_null(.metro_font_glyphs(0x2081L, family), info = family)
+})
+
+test_that("on Windows, a font is checked only if the device draws it", {
+  .skip_unless_windows_cairo()
+  skip_if_not(all(c("Arial", "Times New Roman") %in% systemfonts::system_fonts()$family),
+    "Arial and Times New Roman are not installed")
+  open <- .open_cairo_pdf()
+  on.exit(.close_device(open), add = TRUE)
+  # As if the device drew every family in Arial, as Cairo draws a family that
+  # Windows does not find: Times New Roman has subscript digits, but is not
+  # what the device draws.
+  arial <- systemfonts::font_info(family = "Arial")
+  testthat::local_mocked_bindings(.metro_device_advances = function(...) .metro_font_advances(arial$path,
+    arial$index), .package = "metrodag")
+  expect_null(.metro_font_glyphs(0x2081L, "serif"))
+  expect_identical(.metro_font_glyphs(c(0x2081L, 0x03B1L), "sans"), c(FALSE, TRUE))
+})
+
+test_that("on Windows, families that Cairo draws in another font are not checked", {
+  .skip_unless_windows_cairo()
+  open <- .open_cairo_pdf()
+  on.exit(.close_device(open), add = TRUE)
+  # Windows knows the variable fonts of Windows 11 only by the names of their
+  # instances, such as "Segoe UI Variable Text", and Office's "Cooper Black"
+  # as a weight of "Cooper". Cairo draws these families in Arial, which lacks
+  # subscript digits.
+  families <- intersect(c("Segoe UI Variable", "Sitka", "Cooper Black"), systemfonts::system_fonts()$family)
+  for (family in families) for (face in 1:4)
+    expect_null(.metro_font_glyphs(0x2081L, family, face), info = paste(family, face))
+  # Nor does Windows know the fonts that systemfonts adds itself, such as
+  # those in a project's fonts folder.
+  unfont <- system.file("unfont.ttf", package = "systemfonts")
+  skip_if_not(nzchar(unfont) && all(c("add_fonts", "clear_local_fonts", "scan_local_fonts") %in%
+    getNamespaceExports("systemfonts")), "systemfonts cannot add fonts")
+  systemfonts::add_fonts(unfont)
+  on.exit({
+    suppressMessages(systemfonts::clear_local_fonts())
+    systemfonts::scan_local_fonts()
+  }, add = TRUE)
+  family <- systemfonts::font_info(path = unfont)$family
+  expect_identical(systemfonts::font_info(family = family)$family, family)
+  expect_null(.metro_font_glyphs(0x41L, family))
+})
+
+test_that("a figure in a family that Cairo draws in another font still warns", {
+  .skip_unless_windows_cairo()
+  family <- intersect(c("Segoe UI Variable", "Sitka", "Cooper Black"), systemfonts::system_fonts()$family)
+  skip_if_not(length(family) > 0L, "no family that Cairo draws in another font is installed")
+  file <- tempfile(fileext = ".pdf")
+  on.exit(unlink(file), add = TRUE)
+  p <- plot_metro_dag(.glyph_chain(), labels = c(A = "X\u2081"), legend = FALSE, family = family[1L])
+  warning <- expect_warning(save_metro_dag(file, p, width = 140), class = "metrodag_render_warning")
+  expect_match(conditionMessage(warning), "cannot check the font for these: \"\u2081\" (U+2081).", fixed = TRUE)
 })
 
 test_that("a figure in a font that has its characters exports without the warning", {

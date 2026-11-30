@@ -90,45 +90,100 @@
 .metro_in_blocks <- function(codes, blocks)
   vapply(codes, function(code) any(code >= blocks[, 1L] & code <= blocks[, 2L]), logical(1))
 
-# Whether the fonts in which R's Cairo draws text of the family `family` and
-# the face `face` (1 to 4) without Pango have the characters `codes`: a
-# logical vector, or NULL where that is not known. Cairo then draws each
-# string in the one font that the system finds for the family. In R for
-# Windows that is the font that the optional systemfonts package finds for
-# a family that it knows by name, and Arial and Times New Roman for "sans"
-# and "serif", as reading the fonts embedded in cairo_pdf() files showed
-# with R 4.5 and Cairo 1.18.
-# Other names are drawn in a font that the system chooses: "mono", which R
-# asks for as "courier", a family that systemfonts cannot find or knows only
-# because it was registered with it, and an empty family, which is the
-# device's own. Elsewhere Cairo finds fonts with fontconfig, which was not
-# compared with systemfonts. A family that lacks a bold or italic style is
-# drawn in its other fonts, so bold or italic text must be in each font of
-# the family that it may be drawn in. Tests replace this function to check
-# the warning with the fonts of any system.
+# The font folders of Windows: the system's and the user's.
+.metro_windows_font_folders <- function()
+  c(file.path(Sys.getenv("WINDIR"), "Fonts"),
+    file.path(Sys.getenv("LOCALAPPDATA"), "Microsoft", "Windows", "Fonts"))
+
+# Whether each font of `font`, rows of systemfonts::system_fonts() or
+# font_info(), is a static font installed in Windows: its file is in one of
+# the font folders `folders`, and by the rows of systemfonts::system_fonts()
+# `fonts`, neither it nor any font of its family is variable. Windows does
+# not know the fonts that systemfonts adds itself, such as those in a
+# project's fonts folder, and knows a variable font only by the names of its
+# instances, such as "Segoe UI Variable Text" for the family "Segoe UI
+# Variable". Tests pass their own `fonts` and `folders`.
+.metro_static_windows_font <- function(font, fonts = systemfonts::system_fonts(),
+  folders = .metro_windows_font_folders()) {
+  key <- function(path) tolower(sub("/+$", "", gsub("\\", "/", as.character(path), fixed = TRUE)))
+  paths <- key(fonts$path)
+  families <- tolower(fonts$family)
+  variable <- if (is.logical(fonts$variable)) fonts$variable else rep(NA, length(paths))
+  vapply(seq_along(font$path), function(i) {
+    path <- key(font$path[i])
+    own <- !is.na(paths) & paths == path & fonts$index %in% font$index[i]
+    family <- !is.na(families) & families == tolower(font$family[i])
+    isTRUE(dirname(path) %in% key(folders)) && any(own) && all(variable[own | family] %in% FALSE)
+  }, logical(1))
+}
+
+# The letters whose advances tell fonts apart (.metro_font_glyphs()).
+.metro_probe_text <- c(letters, LETTERS)
+
+# The advances of the letters .metro_probe_text on the current device, in
+# big points, in the family `family` and the face `face` at 1000 points.
+# Tests replace this function to check .metro_font_glyphs() on any device.
+.metro_device_advances <- function(family, face) {
+  grid::pushViewport(grid::viewport(gp = grid::gpar(fontfamily = family, fontface = face, fontsize = 1000,
+    cex = 1)))
+  on.exit(grid::popViewport())
+  grid::convertWidth(grid::stringWidth(.metro_probe_text), "bigpts", valueOnly = TRUE)
+}
+
+# The advances of the letters .metro_probe_text in the font file `path` and
+# face `index`, in big points at 1000 points, kept for the session, as
+# systemfonts::glyph_info() takes a while.
+.metro_font_advance_cache <- new.env(parent = emptyenv())
+.metro_font_advances <- function(path, index) {
+  key <- paste(path, index)
+  if (is.null(.metro_font_advance_cache[[key]])) assign(key, systemfonts::glyph_info(.metro_probe_text,
+    path = path, index = index, size = 1000, res = 72)$x_advance, envir = .metro_font_advance_cache)
+  .metro_font_advance_cache[[key]]
+}
+
+# Whether the font in which the current device draws text of the family
+# `family` and the face `face` (1 to 4) has the characters `codes`: a
+# logical vector, or NULL where that is not known. Only the Cairo devices of
+# R for Windows are checked, with the optional systemfonts package. Without
+# Pango, Cairo draws each string in the one font that Windows finds for the
+# family and the face, or in Arial where Windows finds no such family, as
+# reading the fonts embedded in cairo_pdf() files showed with R 4.5 and
+# Cairo 1.18. "sans" and "serif" are Arial and Times New Roman. Windows does
+# not find every family that systemfonts lists, such as "Cooper Black",
+# which it knows as a weight of "Cooper", and may choose a font of a family
+# for a face that systemfonts would not, such as the Black font of Roboto
+# for bold. So a font that systemfonts lists for the family counts only if
+# it is a static font installed in Windows (.metro_static_windows_font()) and
+# the device draws text of the family and the face with its advances: those
+# of the letters agree to 1% of the font size. Fonts differ in some of these
+# by far more, unless one copies the metrics of another, as Liberation Sans
+# copies those of Arial, or all are one width, as in a monospaced family;
+# each font that counts must have a character. Elsewhere, and where R's
+# Cairo uses FreeType, Cairo finds fonts with fontconfig, which was not
+# compared with systemfonts. Tests replace this function to check the
+# warning with the fonts of any system.
 .metro_font_glyphs <- function(codes, family, face = 1L) {
-  if (.Platform$OS.type != "windows" || !isTRUE(face %in% 1:4) || !is.character(family) ||
-      length(family) != 1L || is.na(family) || !nzchar(family) ||
+  # grSoftVersion() names FreeType under "cairoFT" when R's Cairo uses it.
+  freetype <- tryCatch(nzchar(grDevices::grSoftVersion()[["cairoFT"]]), error = function(e) NA)
+  if (.Platform$OS.type != "windows" || !isFALSE(freetype) || !isTRUE(face %in% 1:4) ||
+      !is.character(family) || length(family) != 1L || is.na(family) || !nzchar(family) ||
+      !names(grDevices::dev.cur()) %in% c("cairo_pdf", "cairo_ps", "svg") ||
       !requireNamespace("systemfonts", quietly = TRUE)) return(NULL)
-  family <- switch(family, sans = "Arial", serif = "Times New Roman", family)
+  name <- switch(family, sans = "Arial", serif = "Times New Roman", family)
   tryCatch({
-    plain <- systemfonts::font_info(family = family)
-    if (!identical(tolower(plain$family), tolower(family)) ||
-        tolower(family) %in% tolower(systemfonts::registry_fonts()$family)) return(NULL)
-    # systemfonts 1.2.4 replaced `bold` with `weight`.
-    weight <- "weight" %in% names(formals(systemfonts::font_info))
-    styles <- unique(list(c(FALSE, FALSE), c(face %in% 3:4, FALSE), c(FALSE, face %in% c(2L, 4L)),
-      c(face %in% 3:4, face %in% c(2L, 4L))))
-    has <- rep(TRUE, length(codes))
-    for (style in styles) {
-      font <- if (!any(style)) plain else do.call(systemfonts::font_info, c(list(family = family,
-        italic = style[1L]), if (weight) list(weight = if (style[2L]) "bold" else "normal") else
-        list(bold = style[2L])))
-      # systemfonts finds a font of another family for a style that the
-      # family lacks; Cairo draws it in the family's other fonts instead.
-      if (!identical(tolower(font$family), tolower(plain$family))) next
-      has <- has & systemfonts::glyph_info(intToUtf8(codes, multiple = TRUE), path = font$path,
-        index = font$index)$index != 0L
+    fonts <- systemfonts::system_fonts()
+    members <- which(tolower(fonts$family) == tolower(name))
+    members <- members[.metro_static_windows_font(list(path = fonts$path[members], index = fonts$index[members],
+      family = fonts$family[members]), fonts)]
+    if (!length(members)) return(NULL)
+    drawn <- .metro_device_advances(family, face)
+    has <- NULL
+    for (i in members) {
+      advance <- .metro_font_advances(fonts$path[i], fonts$index[i])
+      if (length(advance) != length(drawn) || !isTRUE(all(abs(advance - drawn) <= 10))) next
+      found <- systemfonts::glyph_info(intToUtf8(codes, multiple = TRUE), path = fonts$path[i],
+        index = fonts$index[i])$index != 0L
+      has <- if (is.null(has)) found else has & found
     }
     has
   }, error = function(e) NULL)
