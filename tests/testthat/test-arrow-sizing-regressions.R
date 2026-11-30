@@ -194,6 +194,22 @@ test_that("a wide arrow's head is drawn no longer than its final straight run", 
   expect_equal(.metro_wide_head_limit(straight, 1.5), 2.8)
 })
 
+test_that("a wide arrow's head keeps in proportion to it at a wide angle", {
+  # Three times as long as the arrow is wide, and longer still where its
+  # sides had to clear the shaft's round end, a head on a 2 mm arrow was
+  # 12 mm long and 24 mm wide at its base at 85 degrees. A head is no wider
+  # at its base than at 25 degrees, 2.5 times the arrow; at a narrow angle it
+  # is still long enough to cover the round end.
+  base <- function(angle) 2 * .metro_visible_head_length(2, angle) * sin(angle * pi / 180)
+  expect_equal(.metro_visible_head_length(2, 25), 6)
+  expect_equal(base(25), 12 * sin(25 * pi / 180))
+  expect_equal(.metro_visible_head_length(2, 10), 2.1 / sin(20 * pi / 180))
+  for (angle in c(30, 45, 60, 85)) expect_equal(base(angle), base(25), info = paste("angle", angle))
+  # The length changes smoothly with the angle, also on a thin arrow.
+  for (width in c(0.1, 2)) expect_equal(.metro_visible_head_length(width, 44.99),
+    .metro_visible_head_length(width, 45.01), tolerance = 1e-3, info = paste("width", width))
+})
+
 # The arrows of an SVG export in painting order, with coordinates in mm: the
 # triangle of each head, painted after every route in the same order, and
 # the pieces of its casing and shaft, in a casing's white or the shaft's
@@ -621,4 +637,62 @@ test_that("a longer head keeps clear of a route beside its arrow", {
     route[-1L, 1L], route[-1L, 2L])), numeric(1)))
   expect_false(any(.points_in_triangle(route, head)))
   expect_gt(gap, (0.45 + 0.45) / 2 + 0.1 - 0.01)
+})
+
+test_that("a longer head adds nothing to what its regular head meets", {
+  # A head grew over any route or label that its regular head met at all: a
+  # route crossing the 0.9 mm shaft 0.44 mm behind the base of its 2 mm head,
+  # which grazed the head's outline, was covered by a head 2.7 mm long. Only
+  # the length that a head adds behind its regular base has to keep clear, so
+  # what the regular head meets near its tip does not stop it from growing.
+  xy <- rbind(c(0, 30), c(0, 1.5))
+  regular <- .metro_arrow_triangle(xy, 2)
+  base <- regular[2L, 2L]
+  turn <- function(xy, by) {
+    by <- by * pi / 180
+    cbind(xy[, 1L] * cos(by) - xy[, 2L] * sin(by), xy[, 1L] * sin(by) + xy[, 2L] * cos(by))
+  }
+  # The length of the head of the arrow along `xy`, 0.9 mm wide with a 2 mm
+  # head, beside other routes and heads (0.45 mm wide) and label boxes, with
+  # all but the boxes turned by `by` degrees.
+  grown <- function(paths = list(), heads = list(), boxes = matrix(numeric(), 0L, 4L), by = 0) {
+    route <- turn(xy, by)
+    stations <- turn(rbind(c(0, 31.5), c(0, 0)), by)
+    wide <- list(list(xy = route, width = 0.9, length = 2, drawn = 1L, path = 1L, from = 1L,
+      to = 2L))
+    .metro_wide_head_lengths(wide,
+      lapply(c(list(regular), heads), function(h) list(triangle = turn(h, by), width = 0.45)),
+      c(list(list(xy = route, width = 0.9)), lapply(paths, function(p)
+        list(xy = turn(p, by), width = 0.45))), boxes,
+      data.frame(x = stations[, 1L], y = stations[, 2L], shape = 21L), c(1, 1), 0.225,
+      c(-50, 50, -50, 50), 0.45)
+  }
+  crossing <- function(at) list(rbind(c(-20, at), c(20, at)))
+  for (by in c(0, 30, 135)) {
+    info <- paste("turned by", by)
+    expect_equal(grown(by = by), 2.7, info = info)
+    # Head and route outlines need 0.45 mm between centrelines, and a
+    # longer head keeps 0.1 mm more.
+    for (gap in c(0.44, 0.46, 0.3, 0, -0.5))
+      expect_equal(grown(crossing(base + gap), by = by), 2, info = paste(info, "gap", gap))
+    expect_equal(grown(crossing(base + 0.6), by = by), 2 + 0.05 / cos(25 * pi / 180),
+      tolerance = 0.005, info = info)
+    expect_equal(grown(crossing(base + 3), by = by), 2.7, info = info)
+    expect_equal(grown(crossing(base - 1.5), by = by), 2.7, info = info)
+    # A route that only the far corner of the longer head would come near:
+    # the head stops where that corner keeps 0.55 mm from it.
+    expect_equal(grown(list(rbind(c(1.6, 3.7), c(1.6, 8))), by = by), 1.05 / sin(25 * pi / 180),
+      tolerance = 0.005, info = info)
+    # The head of another arrow, beside that corner.
+    other <- .metro_arrow_triangle(rbind(c(10, 4.1), c(1.6, 4.1)), 1)
+    near <- grown(heads = list(other), by = by)
+    expect_gt(near, 2.01)
+    expect_lt(near, 2.69)
+  }
+  # A label box over a corner of the regular head's base, and one beside its
+  # tip.
+  corner <- regular[2L, ]
+  expect_equal(grown(boxes = matrix(c(corner[1L] - 0.2, corner[1L] + 2, corner[2L] - 0.2,
+    corner[2L] + 2), 1L)), 2)
+  expect_equal(grown(boxes = matrix(c(0.3, 2, 1.8, 2.4), 1L)), 2.7)
 })

@@ -685,9 +685,15 @@
 # on the base, by 0.05 mm. The sides of a head `length` long with half-angle
 # `angle` (degrees) are length * sin(2 * angle) / 2 from that centre, so a
 # narrow angle needs the longer head: its base, 2 * length * sin(angle) wide,
-# would otherwise be narrower than the shaft.
-.metro_visible_head_length <- function(width, angle = 25)
-  max(3 * width, (width + 0.1) / sin(2 * angle * pi / 180))
+# would otherwise be narrower than the shaft. Either way the head is no wider
+# at its base than at the default angle of 25 degrees, 2.5 times the arrow,
+# so that at a wide angle it keeps in proportion to the shaft; covering the
+# round end there would take a much wider head, and the shaft ends flat
+# instead (.metro_flat_end()).
+.metro_visible_head_length <- function(width, angle = 25) {
+  half <- angle * pi / 180
+  min(max(3 * width, (width + 0.1) / sin(2 * half)), 3 * width * sin(25 * pi / 180) / sin(half))
+}
 
 # The longest head that an arrow `width` mm wide, drawn along `xy` to its
 # tip, may be drawn with: the length that shows beyond its shaft, as far as
@@ -725,18 +731,20 @@
 
 # The lengths that the heads of the wide arrows `wide` (.metro_grob_content)
 # are drawn with, in their order. Each head grows from its regular length
-# towards .metro_wide_head_limit(), and only as far as it adds no problem that
-# the regular head does not have: it stays in the figure (`bounds`), clear of
-# other stations and out of its own (`nodes`, `radius` and the stations'
-# `outline`), meets no label box in `boxes` that the regular head does not
-# meet, and keeps 0.1 mm more than the strokes need from every other head in
-# `heads` (outlined at its `width`), at any station, and from every other
-# route in `paths` (each drawn arrow's route up to its tip, `width` wide)
-# that the regular head keeps clear of. Other heads count with their maximal
-# triangles: the longest head that a wide arrow may be drawn with, and the
-# regular head of any other arrow. So no length depends on another: the
-# lengths are the same in any order, and two longer heads cannot meet unless
-# their regular heads already do.
+# towards .metro_wide_head_limit(), only as far as it stays in the figure
+# (`bounds`), clear of other stations and out of its own (`nodes`, `radius`
+# and the stations' `outline`), and the part it adds behind the regular
+# head's base meets nothing: no label box in `boxes`, and it keeps 0.1 mm
+# more than the strokes need from every other route in `paths` (each drawn
+# arrow's route up to its tip, `width` wide) and every other head in `heads`
+# (outlined at its `width`), at any station. Other heads count with their
+# maximal triangles: the longest head that a wide arrow may be drawn with,
+# and the regular head of any other arrow. So no length depends on another,
+# and the lengths are the same in any order; a longer head meets only the
+# labels and the routes and heads of other arrows that its regular head
+# meets, and two longer heads meet only where their regular heads do. The
+# arrow's own route is not tested: a longer head can cover more of it where
+# it turns, or folds back, beside the head.
 .metro_wide_head_lengths <- function(wide, heads, paths, boxes, nodes, radius, outline, bounds,
   line_width, angle = 25) {
   if (!length(wide)) return(numeric())
@@ -765,39 +773,36 @@
     near <- function(x0, x1, y0, y1, margin) pmax(x0, x1) >= reach[1L] - margin &
       pmin(x0, x1) <= reach[2L] + margin & pmax(y0, y1) >= reach[3L] - margin &
       pmin(y0, y1) <= reach[4L] + margin
-    # Heads, at any station, that the regular head does not overlap.
+    # Other heads, at any station, other routes and labels that the longest
+    # head could come near.
     need <- (regular$width + widths) / 2
     others <- which(seq_along(heads) != arrow$drawn &
       near(extents[, 1L], extents[, 2L], extents[, 3L], extents[, 4L], need + 0.1))
-    others <- others[vapply(others, function(j)
-      .metro_triangle_gap(regular$triangle, heads[[j]]$triangle) >= need[j] - 1e-8, logical(1))]
-    # Routes of other arrows that the regular head keeps clear of.
     margin <- (segments[, "width"] + regular$width) / 2
     nearby <- which(segments[, "path"] != arrow$path & near(segments[, "x"], segments[, "xend"],
       segments[, "y"], segments[, "yend"], margin + 0.1))
-    touching <- segments[nearby, "path"][distance(regular$triangle,
-      segments[nearby, , drop = FALSE]) < margin[nearby] - 1e-8]
-    nearby <- nearby[!segments[nearby, "path"] %in% touching]
-    # Labels that the regular head does not meet.
     expanded <- reach + c(-1, 1, -1, 1) * line_width / 2
     labels <- which(boxes[, 1L] <= expanded[2L] & boxes[, 2L] >= expanded[1L] &
       boxes[, 3L] <= expanded[4L] & boxes[, 4L] >= expanded[3L])
-    labels <- labels[!vapply(labels, function(i) .metro_label_head_hit(boxes[i, ], regular$triangle,
-      line_width), logical(1))]
     tip <- arrow$xy[nrow(arrow$xy), , drop = FALSE]
     own <- c(arrow$from, arrow$to)
+    base <- regular$triangle[2:3, ]
     clear <- function(size) {
       candidate <- .metro_arrow_triangle(arrow$xy, size, angle)
+      # Heads of one apex and angle are nested: the candidate adds to the
+      # regular head the trapezoid between their bases, here two triangles.
+      added <- list(rbind(base, candidate[3L, ]), rbind(base[1L, ], candidate[3:2, ]))
       !any(.metro_outside_bounds(candidate[, 1L], candidate[, 2L], arrow$width / 2, bounds)) &&
         !length(.route_station_collisions(tip, nodes, radius, own, arrow$width,
           triangle = candidate, outline = outline)) &&
         !length(.route_station_collisions(tip, nodes, radius, setdiff(seq_len(nrow(nodes)), own), 0,
           triangle = candidate)) &&
-        all(vapply(others, function(j) .metro_triangle_gap(candidate, maximal[[j]]) >=
-          need[j] + 0.1 - 1e-8, logical(1))) &&
-        all(distance(candidate, segments[nearby, , drop = FALSE]) >= margin[nearby] + 0.1 - 1e-8) &&
-        !any(vapply(labels, function(i) .metro_label_head_hit(boxes[i, ], candidate, line_width),
-          logical(1)))
+        all(vapply(others, function(j) min(vapply(added, .metro_triangle_gap, numeric(1),
+          maximal[[j]])) >= need[j] + 0.1 - 1e-8, logical(1))) &&
+        all(do.call(pmin, lapply(added, distance, segments[nearby, , drop = FALSE])) >=
+          margin[nearby] + 0.1 - 1e-8) &&
+        !any(vapply(labels, function(i) any(vapply(added, function(part)
+          .metro_label_head_hit(boxes[i, ], part, line_width), logical(1))), logical(1)))
     }
     if (clear(limit[k])) return(limit[k])
     # Heads of one apex and angle are nested, so a shorter one meets less.
@@ -813,16 +818,19 @@
 # How the shaft or casing of a wide arrow ends flat at its head's base, where
 # the head is too short to cover the stroke's round end. `xy` is the arrow's
 # route to its tip, and the base lies `reach` mm before the tip along it. The
-# stroke keeps its round start and is drawn with round ends up to `cap` mm
-# before the base (`round`; NULL on a shorter route), and a butt-ended piece
-# takes it on along the route to the base (`flat`), so that the rest of the
-# stroke is drawn as the round-ended route would draw it, however the route
-# bends, folds back or passes by. The end of that piece is square to the last
-# segment it draws, and so to the head where that segment is part of the
-# head's straight run. Where the base is less than `turn` mm into that run, as
-# where a head grown as far as the run allows starts at the bend before it,
-# the piece runs `turn` mm into the run, under the head, and the round join at
-# the bend fills the outer side of the turn.
+# stroke is drawn with round ends up to `cap` mm before the base (`round`),
+# and a butt-ended piece takes it on along the route to the base (`flat`), so
+# that the rest of the stroke is drawn as the round-ended route would draw
+# it, however the route bends, folds back or passes by. A route no longer
+# than that piece has no round piece (`round` is NULL), so it starts flat
+# too. The end of the butt-ended piece is square to the last segment it
+# draws, and so to the head where that segment is part of the head's
+# straight run. Where the base is less than `turn` mm into that run, as where
+# a head grown as far as the run allows starts at the bend before it, the
+# piece runs on `turn` mm into the run, up to `turn` mm past the base, so
+# that it ends square to the head; beside a head narrower than the shaft, its
+# corners show there. The round join at the bend fills the outer side of the
+# turn.
 .metro_flat_end <- function(xy, reach, cap, turn = 0.1) {
   xy <- xy[c(TRUE, rowSums(diff(xy)^2) > 0), , drop = FALSE]
   total <- sum(sqrt(rowSums(diff(xy)^2)))
@@ -1772,11 +1780,12 @@ makeContent.metrodag_grob <- function(x)
     line <- function(gp) grid::polylineGrob(mm(trimmed[, 1L]), mm(trimmed[, 2L]), gp = gp)
     # The round end of the shaft is a disc as wide as the shaft, centred on
     # the head's base. Where the outlined head is too short to cover it, the
-    # disc would show beside the head, so the shaft and its casing end flat at
-    # the base (.metro_flat_end()): each keeps its round start and runs
-    # round-ended to (width + casing_width) / 2 before the base, where a
-    # butt-ended piece, with the same colour and linetype, takes it to the
-    # base, square to the head.
+    # disc would show beside the head, so the shaft and its casing end flat
+    # (.metro_flat_end()): each runs round-ended to (width + casing_width) / 2
+    # before the base, where a butt-ended piece, with the same colour and
+    # linetype, takes it on to the base, or up to 0.1 mm past a base that
+    # lies at a bend, so that it ends square to the head. A shorter route is
+    # drawn as that piece alone.
     if (lengths[k] * cos(half) * sin(half) + drawn_heads[[arrow$drawn]]$width / 2 <
       arrow$width / 2) {
       end <- .metro_flat_end(arrow$xy, lengths[k] * cos(half),

@@ -39,10 +39,11 @@ These fixes change some figures that earlier versions drew.
   to the tip, so their tips were blunt and neighbouring heads merged. Such an
   arrow's shaft and casing now end at the base of a pointed head. Where there
   is room, the head is drawn longer, up to three times as long as the arrow
-  is wide (more for a narrow `arrow_angle`, so that it covers the shaft): as
-  far as the arrow's last straight stretch allows and the longer head meets
-  no station, label, route or other head that the regular one does not. Its
-  length does not depend on the order in which the arrows are drawn. Where
+  is wide and at most about two and a half times as wide at its base (longer
+  at a narrow `arrow_angle`, so that it covers the shaft): as far as the
+  arrow's last straight stretch allows and the length it adds meets no
+  station or label and no other arrow's route or head. Its length does not
+  depend on the order in which the arrows are drawn. Where
   even the head as drawn cannot cover the round end of the shaft, the shaft
   and its casing end flat at the head's base, square to the head; in a
   translucent colour, a darker half disc shows where that flat end joins the

@@ -56,10 +56,10 @@ at most at the figure's \code{line_width}. An arrow drawn wider, by
 \code{edge_style} or \code{\link[=highlight_paths]{highlight_paths()}}, has its shaft end at its head's
 base, flat where the head cannot cover the shaft's round end. Where there
 is room, its head is drawn longer, up to three times as long as the arrow
-is wide (more for a narrow \code{arrow_angle}), as far as it meets no station,
-label, route or other head that a head of this length does not, whatever
-order the arrows are drawn in; routes and every check still use this
-length.}
+is wide and at most about two and a half times as wide at its base
+(longer at a narrow \code{arrow_angle}), as far as the length it adds meets no
+station or label and no other arrow's route or head, whatever order the
+arrows are drawn in; routes and every check still use this length.}
 
 \item{arrow_angle}{Half-angle of the arrowhead in degrees.}
 
