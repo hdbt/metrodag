@@ -202,6 +202,49 @@ test_that("a comparison's shared legend reflows as a single plot's does", {
   expect_identical(gsub("\n", " ", drawn$labels, fixed = TRUE), .reflow_keys)
 })
 
+test_that("a comparison fits its shared legend below its panels, whatever side the style names", {
+  views <- list(
+    Crude = list(exposure = "X", outcome = "Y", unobserved = "U", unadjusted = TRUE),
+    Selected = list(exposure = "X", outcome = "Y", adjusted = "C", unobserved = "U", selected = "S"))
+  # The shared legend as the comparison draws it below its panels at
+  # `width` mm: its width, its labels and the number of label columns.
+  shared <- function(comparison, width) {
+    grDevices::pdf(NULL, width = width / 25.4, height = 4)
+    on.exit(grDevices::dev.off(), add = TRUE)
+    box <- metrodag:::.metro_measure_comparison(comparison, width)$legend
+    guide <- Filter(function(g) inherits(g, "gtable"), box$grobs)[[1L]]
+    label <- startsWith(guide$layout$name, "label")
+    texts <- function(g) c(if (!is.null(g$label)) as.character(g$label),
+      unlist(lapply(g$children, texts)), unlist(lapply(g$grobs, texts)))
+    cells <- guide$layout[label, ]
+    list(width = grid::convertWidth(grid::grobWidth(box), "mm", valueOnly = TRUE),
+      labels = unname(vapply(guide$grobs[label], function(g) paste(texts(g), collapse = " "),
+        character(1))[order(cells$t, cells$l)]),
+      columns = length(unique(cells$l)))
+  }
+  label <- "Unmeasured determinants of selection into the study and continued participation"
+  for (position in c("left", "right")) {
+    style <- metro_style(legend_position = position)
+    comparison <- compare_metro_dags(.reflow_causal(), views, style = style)
+    for (width in c(85, 100)) {
+      drawn <- shared(comparison, width)
+      # Before, it was fitted beside the narrow drawing of its own plot, which
+      # is never drawn, and its labels were wrapped although they fit on one
+      # line below the panels. It keeps the single column of the style.
+      expect_identical(drawn$labels, .reflow_keys)
+      expect_identical(drawn$columns, 1L)
+    }
+    # A long group name is wrapped to the width below the panels. Before, it
+    # stayed on one line and ran off the page.
+    grouped <- compare_metro_dags(.reflow_causal(), views, style = style,
+      node_groups = stats::setNames(list("M"), label))
+    drawn <- shared(grouped, 100)
+    expect_lte(drawn$width, 100 - 10)
+    expect_identical(gsub("\n", " ", drawn$labels[[7L]], fixed = TRUE), label)
+    expect_gt(lengths(strsplit(drawn$labels[[7L]], "\n", fixed = TRUE)), 1L)
+  }
+})
+
 test_that("two balanced lines break at the space that evens them out", {
   # The width of a text is that of its longest line, here in characters.
   measure <- function(s) max(nchar(strsplit(s, "\n", fixed = TRUE)[[1L]]))

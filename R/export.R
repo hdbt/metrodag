@@ -262,7 +262,10 @@
 # The plot with its annotations wrapped for `width` mm, as
 # .metro_wrap_annotations() returns it, and its gtable. Fitting the legend
 # builds that gtable already, which is then kept rather than built again.
-.metro_prepare_plot <- function(plot, width, keep_table = TRUE) {
+# A comparison draws the legend of its legend plot below its panels, centred
+# on the whole figure, whatever side the style names: with `below`, the
+# legend is fitted there, in the room that the drawing has below it.
+.metro_prepare_plot <- function(plot, width, keep_table = TRUE, below = FALSE) {
   last <- ggplot2::last_plot()
   on.exit(ggplot2::set_last_plot(last), add = TRUE)
   theme <- ggplot2::theme_get() + plot$theme
@@ -279,7 +282,18 @@
   }
   plot <- .metro_restore_headers(plot)
   plot <- .metro_annotation_room(plot, theme, table)
-  fitted <- .metro_fit_legend(plot, theme, width, available, .metro_legend_page(table, width))
+  room <- available
+  page <- .metro_legend_page(table, width)
+  if (below) {
+    page <- width - 1
+    # A legend beside the drawing takes part of its width; the room below
+    # the drawing is measured without it.
+    position <- ggplot2::calc_element("legend.position", theme)
+    if (is.character(position) && any(position %in% c("left", "right"))) room <- max(1, width - 1 -
+      grid::convertWidth(sum(ggplot2::ggplotGrob(plot + ggplot2::theme(legend.position = "none"))$widths),
+        "mm", valueOnly = TRUE))
+  }
+  fitted <- .metro_fit_legend(plot, theme, width, room, page, below)
   plot <- fitted$plot
   table <- fitted$table
   if (keep_table && is.null(table)) table <- ggplot2::ggplotGrob(plot)
@@ -381,7 +395,9 @@
 
 # Fit the role legend of `plot` into a figure `width` mm wide whose panel, as
 # first drawn, is `available` mm wide, and on which a legend above or below
-# the panel can be `page` mm wide (.metro_legend_page()). A legend above or
+# the panel can be `page` mm wide (.metro_legend_page()). With `below`, the
+# legend is fitted as one below the panel wherever the plot places it, as
+# the shared legend of a comparison is drawn. A legend above or
 # below the panel fits when it is no wider than `available`; there, its title
 # goes above the keys and is wrapped to that width, and every label is
 # first wrapped to fit a single column. A legend beside the panel
@@ -401,7 +417,7 @@
 # A legend beside the panel then keeps its labels as they were, so that a
 # figure too narrow for it fails its size checks as before. Returns the plot
 # and its gtable, or a NULL gtable when the plot has no role legend.
-.metro_fit_legend <- function(plot, theme, width, available, page) {
+.metro_fit_legend <- function(plot, theme, width, available, page, below = FALSE) {
   labels <- attr(plot, "metrodag_legend_labels")
   if (is.null(attr(plot, "metrodag_legend_values")) || is.null(labels))
     return(list(plot = plot, table = NULL))
@@ -420,7 +436,7 @@
     p
   }
   position <- ggplot2::calc_element("legend.position", theme)
-  beside <- is.character(position) && any(position %in% c("left", "right"))
+  beside <- !below && is.character(position) && any(position %in% c("left", "right"))
   # `room` is the width a legend drawn in `table` may take.
   draw <- function(p) {
     table <- ggplot2::ggplotGrob(p)

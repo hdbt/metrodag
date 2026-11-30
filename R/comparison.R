@@ -195,7 +195,11 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
     .metro_panel_aspect(plots[[i]], tables[[i]]), numeric(1))
   widths <- do.call(grid::unit.pmax, lapply(tables, function(g) g$widths))
   heights <- do.call(grid::unit.pmax, lapply(tables, function(g) g$heights))
-  legend_prepared <- if (is.null(x$legend_plot)) NULL else .metro_prepare_plot(x$legend_plot, width)
+  # The shared legend is drawn below the panels, and is fitted there, also
+  # when the style puts it beside a single plot: it keeps the single column
+  # and the look it has there.
+  legend_prepared <- if (is.null(x$legend_plot)) NULL else
+    .metro_prepare_plot(x$legend_plot, width, below = TRUE)
   legend <- if (is.null(legend_prepared)) NULL else .metro_legend_grob(legend_prepared$table)
   legend_height <- if (is.null(legend)) 0 else grid::convertHeight(grid::grobHeight(legend), "mm", valueOnly = TRUE) + 2
   fixed_width <- grid::convertWidth(sum(widths), "mm", valueOnly = TRUE)
