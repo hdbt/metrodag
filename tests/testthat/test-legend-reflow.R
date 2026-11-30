@@ -118,33 +118,63 @@ test_that("a legend beside a narrow figure breaks labels only between words", {
   keys <- c("Exposure", "Outcome", "Adjusted", "Observed, not adjusted", "Unobserved")
   right <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y", adjusted = "C",
     unobserved = "U", style = metro_style(legend_position = "right"))
-  for (width in c(60, 70)) {
+  for (width in c(55, 60, 70)) {
     drawn <- .reflow_arrangement(right, width)
-    # Line breaks only replace spaces, at most one per label. Before, the
-    # labels were split letter by letter and the legend was drawn taller
-    # than the figure.
+    # Line breaks only replace spaces, as many as the room beside the drawing
+    # needs. The labels were once split letter by letter there, and the
+    # legend was drawn taller than the figure.
     expect_identical(gsub("\n", " ", drawn$labels, fixed = TRUE), keys)
-    expect_true(all(lengths(strsplit(drawn$labels, "\n", fixed = TRUE)) <= 2L))
+    expect_gt(lengths(strsplit(drawn$labels[[4L]], "\n", fixed = TRUE)), 1L)
     expect_lte(drawn$legend_height, drawn$height)
   }
-  # At 70 mm two lines leave the legend no wider than the drawing beside it.
+  # At 70 mm the legend is no wider than the drawing beside it.
   narrow <- .reflow_arrangement(right, 70)
-  expect_true("Observed,\nnot adjusted" %in% narrow$labels)
   expect_lte(narrow$width, narrow$panel - 1)
-  # At 60 mm they do not, so the labels stay as they are, and the figure
-  # still fails its size checks.
-  expect_identical(.reflow_arrangement(right, 60)$labels, keys)
+  # At 55 and 60 mm the drawing still has too little room, so the figure
+  # fails its size checks rather than being written with a clipped legend.
+  expect_false(diagnose_metro_dag(right, width = 55)$ok)
   expect_false(diagnose_metro_dag(right, width = 60)$ok)
-  # A long group name goes on two lines when they fit beside the drawing,
-  # and stays on one line when they do not.
+  # At 85 mm two balanced lines are enough.
+  expect_identical(.reflow_arrangement(right, 85)$labels[[4L]], "Observed,\nnot adjusted")
+})
+
+test_that("a long group name beside the drawing takes as many lines as its room needs", {
+  # A long name is wrapped at spaces to the width of the drawing beside the
+  # legend, as in 0.3.1. Before, it took at most two lines, and stayed on
+  # one when two were not enough, so the figure failed its size checks
+  # until 150 mm.
   label <- "Unmeasured determinants of selection into the study and continued participation"
   grouped <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y",
     node_groups = stats::setNames(list("S"), label), style = metro_style(legend_position = "right"))
-  expect_identical(.reflow_arrangement(grouped, 120)$labels, c("Exposure", "Outcome", "Observed", label))
-  wide <- .reflow_arrangement(grouped, 180)
-  expect_identical(gsub("\n", " ", wide$labels, fixed = TRUE), c("Exposure", "Outcome", "Observed", label))
-  expect_identical(lengths(strsplit(wide$labels, "\n", fixed = TRUE)), c(1L, 1L, 1L, 2L))
-  expect_lte(wide$width, wide$panel - 1)
+  for (width in c(120, 180)) {
+    drawn <- .reflow_arrangement(grouped, width)
+    expect_identical(gsub("\n", " ", drawn$labels, fixed = TRUE), c("Exposure", "Outcome", "Observed", label))
+    expect_gt(lengths(strsplit(drawn$labels[[4L]], "\n", fixed = TRUE)), 2L)
+    expect_lte(drawn$width, drawn$panel - 1)
+    expect_lte(drawn$legend_height, drawn$height)
+  }
+  expect_true(diagnose_metro_dag(grouped, width = 120)$ok)
+  # More lines never make the legend taller than the figure, where it would
+  # be cut off: at 85 mm the name stays as it was, and the figure fails its
+  # size checks.
+  short <- .reflow_arrangement(grouped, 85)
+  expect_identical(short$labels[[4L]], label)
+  expect_false(diagnose_metro_dag(grouped, width = 85)$ok)
+  flat <- metro_dag(metrodag_examples("chain"), style = metro_style(legend_position = "right"),
+    node_groups = list("Socioeconomic position measured at baseline" = "A",
+      "Health behaviours reported at follow-up" = "B",
+      "Clinical outcomes ascertained from registry records" = "C"))
+  for (width in c(85, 100, 120)) {
+    drawn <- .reflow_arrangement(flat, width)
+    expect_true(drawn$legend_height <= drawn$height || !diagnose_metro_dag(flat, width = width)$ok)
+  }
+  # The dense example, with three groups beside it, exports from 100 mm, as
+  # in 0.3.1; before, it failed until 115 mm.
+  dense <- metro_dag(metrodag_examples("dense"), style = metro_style(legend_position = "right"),
+    node_groups = list("Baseline covariates measured at enrolment" = c("A", "B"),
+      "Follow-up measures" = c("E", "F"), Outcomes = c("G", "H")))
+  expect_true(diagnose_metro_dag(dense, width = 100)$ok)
+  expect_true(diagnose_metro_dag(dense, width = 110)$ok)
 })
 
 test_that("a legend moved beside the drawing by a theme takes one column unless it fits as drawn", {
