@@ -49,6 +49,10 @@ for (example in examples) {
 gallery_metrics <- do.call(rbind, metrics)
 write.csv(gallery_metrics, file.path("inst", "benchmarks", "annotated_gallery_metrics.csv"),
   row.names = FALSE)
+# The gallery regression tests take these layout metrics as upper bounds, so a
+# regeneration updates the bounds too.
+write.csv(gallery_metrics[c("id", "crossings", "total_bends", "shared_track_length")],
+  file.path("tests", "testthat", "fixtures", "gallery-baselines.csv"), row.names = FALSE)
 # Write even when empty, so a later clean regeneration removes stale warnings.
 gallery_issues <- if (length(issues)) do.call(rbind, issues) else
   cbind(id = character(), device = character(), reports$svg$issues)

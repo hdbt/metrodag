@@ -23,7 +23,10 @@ Open an issue at <https://github.com/hdbt/metrodag/issues> and include:
    `R CMD check --as-cran` on the tarball. Set `NOT_CRAN=true` to run the full
    regression suite.
 4. If the change affects drawn geometry, regenerate the gallery with
-   `Rscript data-raw/annotated_gallery.R` and review the PNGs.
+   `Rscript data-raw/annotated_gallery.R` and review the PNGs. The script
+   also writes the gallery's crossings, bends and shared track to
+   `tests/testthat/fixtures/gallery-baselines.csv`, which the tests use as
+   upper bounds, so review that change too.
 5. Before merging, run the CRAN test selection against ggplot2 3.4.4 (see
    below).
 6. Add a bullet to `NEWS.md` and open a pull request.
