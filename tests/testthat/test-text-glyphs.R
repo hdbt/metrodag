@@ -37,25 +37,37 @@ test_that("text outside Latin-1 warns on a device without font fallback", {
 test_that("the warning says what the device does and what draws the text", {
   skip_if_not_installed("svglite")
   layout <- .glyph_chain()
-  glyph_issue <- function(device, labels, cairo = TRUE) {
+  glyph_issue <- function(device, labels, cairo = TRUE, pango = TRUE) {
     testthat::local_mocked_bindings(.metro_device_without_fallback = function(...) device,
-      .metro_font_glyphs = function(...) NULL, .metro_cairo_available = function() cairo, .package = "metrodag")
+      .metro_font_glyphs = function(...) NULL, .metro_cairo_available = function() cairo,
+      .metro_cairo_pango = function() pango, .package = "metrodag")
     report <- diagnose_metro_dag(plot_metro_dag(layout, labels = labels, legend = FALSE), width = 160,
       device = "svg")
     as.list(report$issues[report$issues$type == "text_glyph", c("message", "suggestion")])
   }
   # The base devices draw every such character as a dot or a similar one.
+  # LaTeX cannot include the SVG files of R Markdown's "svglite" device.
   base <- glyph_issue("pdf", c(A = "X\u2081", B = "\u672a\u6765"))
   expect_match(base$message, paste("The pdf() device draws characters outside its single-byte encoding as",
     "dots or similar characters: \"\u2081\" (U+2081), \"\u672a\" (U+672A) and \"\u6765\" (U+6765)."),
     fixed = TRUE)
+  markdown <- "in R Markdown, use a device such as \"ragg_png\", or \"svglite\" for HTML output."
   remedy <- paste("Save with save_metro_dag(), which uses Cairo, or as SVG with svglite or as PNG with ragg;",
-    "in R Markdown, use a device such as \"ragg_png\" or \"svglite\".")
+    markdown)
   expect_match(base$message, remedy, fixed = TRUE)
   expect_identical(base$suggestion, remedy)
+  # Where Cairo has no Pango, save_metro_dag() draws such characters only in
+  # a family whose font has them, and draws right-to-left text reversed.
+  remedy <- paste("Save with save_metro_dag(), which uses Cairo, in a `family` whose font has them, or as SVG",
+    "with svglite or as PNG with ragg;", markdown)
+  base <- glyph_issue("pdf", c(A = "X\u2081", B = "\u672a\u6765"), pango = FALSE)
+  expect_match(base$message, remedy, fixed = TRUE)
+  expect_identical(base$suggestion, gsub("`", "", remedy, fixed = TRUE))
+  expect_match(glyph_issue("pdf", c(A = "X\u2081", B = "\u05e9\u05dc\u05d5\u05dd"), pango = FALSE)$message,
+    paste("(U+2081). Save as SVG with svglite or as PNG with ragg;", markdown), fixed = TRUE)
   # Without Cairo, save_metro_dag() would use the same device.
-  expect_false(grepl("save_metro_dag", glyph_issue("postscript", c(A = "X\u2081"), cairo = FALSE)$message,
-    fixed = TRUE))
+  expect_match(glyph_issue("postscript", c(A = "X\u2081"), cairo = FALSE)$message,
+    paste("(U+2081). Save as SVG with svglite or as PNG with ragg;", markdown), fixed = TRUE)
   # Cairo devices without Pango reverse right-to-left text and do not shape
   # scripts such as Devanagari, whatever the font; only SVG and PNG help.
   cairo <- glyph_issue("cairo_pdf", c(A = "X\u2081", B = "\u05e9\u05dc\u05d5\u05dd", C = "\u0915\u093f"))

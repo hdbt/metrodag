@@ -533,9 +533,10 @@
 #'   `postscript()` devices convert text to a single-byte encoding and draw
 #'   other characters as dots or similar characters: on Windows, "X"
 #'   followed by a subscript one becomes "X1", and R does not warn. Save with
-#'   [save_metro_dag()], which uses Cairo, or as SVG with svglite or as PNG
-#'   with ragg; in R Markdown, use a device such as `"ragg_png"` or
-#'   `"svglite"`. The Cairo devices `cairo_pdf()`, `cairo_ps()` and `svg()`
+#'   [save_metro_dag()], which uses Cairo, with the limits below in R for
+#'   Windows and macOS, or as SVG with svglite or as PNG with ragg; in R
+#'   Markdown, use a device such as `"ragg_png"`, or `"svglite"` for HTML
+#'   output. The Cairo devices `cairo_pdf()`, `cairo_ps()` and `svg()`
 #'   draw text without Pango in R for Windows and macOS, and so draw a
 #'   character that the font lacks as an empty box: choose a `family` whose
 #'   font has it. Whatever the font, they draw right-to-left text, such as

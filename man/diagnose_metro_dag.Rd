@@ -158,9 +158,10 @@ them and says what the device does with them. The base \code{pdf()} and
 \code{postscript()} devices convert text to a single-byte encoding and draw
 other characters as dots or similar characters: on Windows, "X"
 followed by a subscript one becomes "X1", and R does not warn. Save with
-\code{\link[=save_metro_dag]{save_metro_dag()}}, which uses Cairo, or as SVG with svglite or as PNG
-with ragg; in R Markdown, use a device such as \code{"ragg_png"} or
-\code{"svglite"}. The Cairo devices \code{cairo_pdf()}, \code{cairo_ps()} and \code{svg()}
+\code{\link[=save_metro_dag]{save_metro_dag()}}, which uses Cairo, with the limits below in R for
+Windows and macOS, or as SVG with svglite or as PNG with ragg; in R
+Markdown, use a device such as \code{"ragg_png"}, or \code{"svglite"} for HTML
+output. The Cairo devices \code{cairo_pdf()}, \code{cairo_ps()} and \code{svg()}
 draw text without Pango in R for Windows and macOS, and so draw a
 character that the font lacks as an empty box: choose a \code{family} whose
 font has it. Whatever the font, they draw right-to-left text, such as

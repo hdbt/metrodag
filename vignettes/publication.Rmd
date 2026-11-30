@@ -244,9 +244,9 @@ wrongly without an error:
   R Markdown's PDF documents use, convert text to a single-byte encoding and
   draw other characters as dots or similar characters: on Windows, "X"
   followed by a subscript one becomes "X1", and R does not warn.
-  `save_metro_dag()` uses R's Cairo devices instead, where R has Cairo. In R
-  Markdown, set a device such as `dev = "ragg_png"`, or `dev = "svglite"`
-  for HTML output.
+  `save_metro_dag()` uses R's Cairo devices instead, where R has Cairo, with
+  the limits below on Windows and macOS. In R Markdown, set a device such as
+  `dev = "ragg_png"`, or `dev = "svglite"` for HTML output.
 - R's Cairo devices draw text without Pango on Windows and macOS, so they
   have no font fallback: a character that the font lacks is drawn as an
   empty box. Choose a `family` whose font has the characters. Whatever the

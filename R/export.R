@@ -254,13 +254,22 @@
     .metro_quote_list(sprintf("\"%s\" (U+%04X)", vapply(found[[kind]], intToUtf8, character(1)), found[[kind]]),
       max = 6L, quote = "")), character(1)), collapse = "; it ")
   svg_png <- "as SVG with svglite or as PNG with ragg"
-  # Without Cairo, save_metro_dag() uses the same base devices. A family helps
-  # only with characters that need no shaping.
+  # A family helps only with characters that need no shaping.
   family <- if (any(c("lacks", "unknown") %in% kinds))
     "; for the other characters, a `family` whose font has them also works"
-  remedy <- if ("encoding" %in% kinds)
-    paste0("Save ", if (.metro_cairo_available()) "with save_metro_dag(), which uses Cairo, or ", svg_png,
-      "; in R Markdown, use a device such as \"ragg_png\" or \"svglite\".") else
+  remedy <- if ("encoding" %in% kinds) {
+    # save_metro_dag() uses Cairo where R has it, and the same base devices
+    # otherwise. Cairo without Pango draws only characters that need no
+    # shaping, and only in a family whose font has them. LaTeX cannot
+    # include the SVG files of R Markdown's "svglite" device.
+    cairo <- if (.metro_cairo_available()) {
+      if (.metro_cairo_pango()) "with save_metro_dag(), which uses Cairo, or " else
+      if (all(.metro_in_blocks(found$encoding, .metro_unshaped_blocks)))
+        "with save_metro_dag(), which uses Cairo, in a `family` whose font has them, or "
+    }
+    paste0("Save ", cairo, svg_png, "; in R Markdown, use a device such as \"ragg_png\", or \"svglite\" for",
+      " HTML output.")
+  } else
     if (any(c("rtl", "shaped") %in% kinds)) paste0("Save ", svg_png, family, ".") else
     paste0("Choose a `family` whose font has them, or save ", svg_png, ".")
   list(message = sprintf("The %s() device %s. %s", found$device, problem, remedy),
