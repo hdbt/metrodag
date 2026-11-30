@@ -295,6 +295,15 @@ test_that("a legend below the figure breaks a word only when the page has no roo
   expect_gte(centre - drawn$width / 2, 0)
   expect_lte(centre + drawn$width / 2, 85)
   expect_identical(gsub("\n", "", drawn$labels[[4L]], fixed = TRUE), word)
+  # An edge legend widens the keys of the role legend too, which leaves the
+  # word less room. Before, the broken word was filled to the room of the
+  # narrower keys, and the legend was wider than the page.
+  edged <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y",
+    node_groups = stats::setNames(list("S"), word),
+    edge_style = list("U -> C" = list(linetype = "dashed")), edge_legend = c(dashed = "Assumed path"))
+  drawn <- .reflow_arrangement(edged, 60)
+  expect_lte(drawn$width, 60 - 1)
+  expect_identical(gsub("\n", "", drawn$labels[[4L]], fixed = TRUE), word)
 })
 
 test_that("a comparison's shared legend reflows as a single plot's does", {

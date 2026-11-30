@@ -551,14 +551,18 @@
     # A label wider than its room goes on two balanced lines when they fit,
     # and otherwise on as many lines as it needs. Its room is a single
     # column's above or below the panel, and beside the panel the width of
-    # the panel left beside the legend as drawn, less the key and its gap,
-    # which take less than 8 mm. Lines break at spaces and are filled up to
-    # the room, or up to the width of the label's widest word when that is
-    # wider. A word is broken only when it is wider than the room the page
-    # gives a label beside its key. Beside the panel, labels that would take
-    # the legend off the page stay as they were.
-    limit <- max(1, (if (beside) drawn$room else available) - 8)
-    most <- max(1, (if (beside) width - 1 else page) - 8)
+    # the panel left beside the legend as drawn, less the key and its gap:
+    # the key's width and less than 4 mm, so 8 mm for the role legend's own
+    # keys and more for the wider keys of an edge legend. Lines break at
+    # spaces and are filled up to the room, or up to the width of the
+    # label's widest word when that is wider. A word is broken only when it
+    # is wider than the room the page gives a label beside its key. Beside
+    # the panel, labels that would take the legend off the page stay as they
+    # were.
+    key <- ggplot2::calc_element("legend.key.width", theme)
+    key <- if (grid::is.unit(key)) grid::convertWidth(key, "mm", valueOnly = TRUE) else 4
+    limit <- max(1, (if (beside) drawn$room else available) - key - 4)
+    most <- max(1, (if (beside) width - 1 else page) - key - 4)
     plain <- vapply(labels, function(label) {
       if (measure(label) <= limit) return(label)
       lines <- .metro_two_lines(label, measure)
