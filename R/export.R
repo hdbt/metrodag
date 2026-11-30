@@ -281,7 +281,9 @@
 # A comparison draws the legend of its legend plot below its panels, centred
 # on the whole figure, whatever side the style names: with `below`, the
 # legend is fitted there, in the room that the drawing has below it.
-.metro_prepare_plot <- function(plot, width, keep_table = TRUE, below = FALSE) {
+# `height` is the height of the page in mm, when it is known; otherwise the
+# plot is prepared for the height at which save_metro_dag() exports it.
+.metro_prepare_plot <- function(plot, width, keep_table = TRUE, below = FALSE, height = NULL) {
   last <- ggplot2::last_plot()
   on.exit(ggplot2::set_last_plot(last), add = TRUE)
   theme <- ggplot2::theme_get() + plot$theme
@@ -307,7 +309,7 @@
       grid::convertWidth(sum(ggplot2::ggplotGrob(plot + ggplot2::theme(legend.position = "none"))$widths),
         "mm", valueOnly = TRUE))
   }
-  fitted <- .metro_fit_legend(plot, theme, width, room, page, below, titles)
+  fitted <- .metro_fit_legend(plot, theme, width, room, page, below, titles, height)
   plot <- fitted$plot
   table <- fitted$table
   if (keep_table && is.null(table)) table <- ggplot2::ggplotGrob(plot)
@@ -323,6 +325,18 @@
   if (nrow(panel) != 1L) return(width - 1)
   widths <- grid::convertWidth(table$widths, "mm", valueOnly = TRUE)
   width - abs(sum(widths[seq_len(panel$l - 1L)]) - sum(widths[-seq_len(panel$r)])) - 1
+}
+
+# The tallest a legend beside the panel of `table` can be and still lie on a
+# page `height` mm tall. ggplot2 centres such a legend on the panel, which
+# takes the height that the rows above and below it leave, so this is the
+# page height less the difference between the heights above and below the
+# panel: a title above the drawing leaves the legend less room below it.
+.metro_side_legend_room <- function(table, height) {
+  panel <- table$layout[table$layout$name == "panel", , drop = FALSE]
+  if (nrow(panel) != 1L) return(height)
+  heights <- grid::convertHeight(table$heights, "mm", valueOnly = TRUE)
+  height - abs(sum(heights[seq_len(panel$t - 1L)]) - sum(heights[-seq_len(panel$b)]))
 }
 
 # `text` broken at spaces into lines no wider than `width` mm, or than its
@@ -412,7 +426,8 @@
 # the panel can be `page` mm wide (.metro_legend_page()). With `below`, the
 # legend is fitted as one below the panel wherever the plot places it, as
 # the shared legend of a comparison is drawn. `titles` holds the plot's
-# title, subtitle and caption as given (.metro_wrap_titles()).
+# title, subtitle and caption as given (.metro_wrap_titles()), and `height`
+# the height of the page, if it is known (.metro_prepare_plot()).
 # A legend above or below the panel fits when it is no wider than
 # `available`; there, its title goes above the keys and is wrapped to that
 # width, and every label is first wrapped to fit a single column. A legend
@@ -420,23 +435,25 @@
 # wider than the panel left beside it; each of its arrangements is drawn
 # with the plot's titles wrapped to that panel. One that fits as the plot
 # arranges it is kept; otherwise it takes one column, and every label is
-# first wrapped to the width of the panel left beside it, as 0.3.1 wrapped
-# the names of node groups there, unless that makes the legend taller than
-# the figure. Nor does any other line break make it so. A legend still too
-# wide keeps as many keys per row as it can: first its longest labels are
-# broken onto two balanced lines, widest first and only as many as needed;
-# then, from ggplot2 3.5.0, its columns are moved closer together; and only
-# then do keys move to another row. Labels break only at spaces, unless a
-# word is wider than the room the page gives a label beside its key. A shape
-# scale added to the plot with labels of its own keeps them, but its keys
-# may still move. Each number of rows is drawn once as it is.
+# first wrapped to the width of the panel left beside it, unless the legend
+# would then reach past the top or bottom of the page
+# (.metro_side_legend_room()). Nor does any other line break take it there.
+# A legend still too wide keeps as many keys per row as it can: first its
+# longest labels are broken onto two balanced lines, widest first and only
+# as many as needed; then, from ggplot2 3.5.0, its columns are moved closer
+# together; and only then do keys move to another row. Labels break only at
+# spaces, unless a word is wider than the room the page gives a label beside
+# its key. A shape scale added to the plot with labels of its own keeps
+# them, but its keys may still move. Each number of rows is drawn once as
+# it is.
 # Since each column is as wide as its widest label, the width with some
 # labels on two lines or the columns closer is predicted from the widths of
 # the labels; the first arrangement predicted to fit is drawn, and kept if it
 # fits. When nothing fits, the plain arrangement with the most rows is kept,
 # and a figure too narrow for it fails its size checks. Returns the plot and
 # its gtable, or a NULL gtable when the plot has no role legend.
-.metro_fit_legend <- function(plot, theme, width, available, page, below = FALSE, titles = list()) {
+.metro_fit_legend <- function(plot, theme, width, available, page, below = FALSE, titles = list(),
+  height = NULL) {
   labels <- attr(plot, "metrodag_legend_labels")
   if (is.null(attr(plot, "metrodag_legend_values")) || is.null(labels))
     return(list(plot = plot, table = NULL))
@@ -480,11 +497,17 @@
   # legend beside the panel that is narrower than that one leaves the panel
   # as much more room.
   fits <- function(drawn, w = drawn$width) w <= drawn$room + beside * (drawn$width - w)
-  # Whether the legend of `drawn` is no taller than the figure at its
-  # automatic height. A legend beside the panel taller than that is cut off
-  # at the edges of the page, so its labels take more lines only when they
-  # keep it this short.
-  short <- function(drawn) !beside || drawn$height <= .metro_plot_height(drawn$plot, width, drawn$table)
+  # Whether the legend of `drawn` lies on the page: on a page `height` mm
+  # tall or, when that is not known, as tall as save_metro_dag() exports the
+  # figure. A legend beside the panel that reaches past the top or bottom of
+  # the page is cut off there, and nothing reports it, so its labels take
+  # more lines only when they keep it on the page.
+  short <- function(drawn) {
+    if (!beside) return(TRUE)
+    page_height <- if (is.null(height))
+      .metro_automatic_height(.metro_plot_height(drawn$plot, width, drawn$table)) else height
+    drawn$height <= .metro_side_legend_room(drawn$table, page_height)
+  }
   # The title of a legend above or below the panel goes above its keys, so
   # it has the width of the whole legend, less the legend's margins. Before
   # ggplot2 3.5.0, `top` asks each role guide to put it there.
@@ -532,8 +555,8 @@
     # which take less than 8 mm. Lines break at spaces and are filled up to
     # the room, or up to the width of the label's widest word when that is
     # wider. A word is broken only when it is wider than the room the page
-    # gives a label beside its key. Beside the panel, labels that make the
-    # legend taller than the figure stay as they were.
+    # gives a label beside its key. Beside the panel, labels that would take
+    # the legend off the page stay as they were.
     limit <- max(1, (if (beside) drawn$room else available) - 8)
     most <- max(1, (if (beside) width - 1 else page) - 8)
     plain <- vapply(labels, function(label) {
@@ -616,6 +639,11 @@
   max(1, width - fixed_width) * .metro_panel_aspect(plot, table) + fixed_height
 }
 
+# The height (mm) at which save_metro_dag() exports a figure without a given
+# `height`: its natural height, from .metro_plot_height(), kept within 45 to
+# 220 mm.
+.metro_automatic_height <- function(natural) max(45, min(220, natural))
+
 # Carry the final theme into the device-space layer, including themes added
 # after metro_dag(). A bare ggplotGrob() uses the conservative panel bounds.
 # Given the figure size (mm) when the plot is the whole figure, also record
@@ -683,7 +711,7 @@ makeContent.metrodag_plot_grob <- function(x) {
     .metro_reset_text_metrics()
     width <- grid::convertWidth(grid::unit(1, "npc"), "mm", valueOnly = TRUE)
     height <- grid::convertHeight(grid::unit(1, "npc"), "mm", valueOnly = TRUE)
-    prepared <- .metro_prepared(x$plot, width, function() .metro_prepare_plot(x$plot, width))
+    prepared <- .metro_prepared(x$plot, width, function() .metro_prepare_plot(x$plot, width, height = height))
     # Size advice applies only when this plot is the whole figure, not a
     # cell of a composition or a user viewport.
     device <- grDevices::dev.size("in") * 25.4

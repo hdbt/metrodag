@@ -142,34 +142,20 @@ test_that("a legend beside a narrow figure breaks labels only between words", {
 
 test_that("a long group name beside the drawing takes as many lines as its room needs", {
   # A long name is wrapped at spaces to the width of the drawing beside the
-  # legend, as in 0.3.1. Before, it took at most two lines, and stayed on
-  # one when two were not enough, so the figure failed its size checks
-  # until 150 mm.
+  # legend. Before, it took at most two lines, and stayed on one when two
+  # were not enough, so the figure failed its size checks until 150 mm.
   label <- "Unmeasured determinants of selection into the study and continued participation"
   grouped <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y",
     node_groups = stats::setNames(list("S"), label), style = metro_style(legend_position = "right"))
-  for (width in c(120, 180)) {
+  for (width in c(85, 120, 180)) {
     drawn <- .reflow_arrangement(grouped, width)
     expect_identical(gsub("\n", " ", drawn$labels, fixed = TRUE), c("Exposure", "Outcome", "Observed", label))
     expect_gt(lengths(strsplit(drawn$labels[[4L]], "\n", fixed = TRUE)), 2L)
     expect_lte(drawn$width, drawn$panel - 1)
-    expect_lte(drawn$legend_height, drawn$height)
   }
+  # The legend stays on the page (see the next test).
+  expect_true(diagnose_metro_dag(grouped, width = 85)$ok)
   expect_true(diagnose_metro_dag(grouped, width = 120)$ok)
-  # More lines never make the legend taller than the figure, where it would
-  # be cut off: at 85 mm the name stays as it was, and the figure fails its
-  # size checks.
-  short <- .reflow_arrangement(grouped, 85)
-  expect_identical(short$labels[[4L]], label)
-  expect_false(diagnose_metro_dag(grouped, width = 85)$ok)
-  flat <- metro_dag(metrodag_examples("chain"), style = metro_style(legend_position = "right"),
-    node_groups = list("Socioeconomic position measured at baseline" = "A",
-      "Health behaviours reported at follow-up" = "B",
-      "Clinical outcomes ascertained from registry records" = "C"))
-  for (width in c(85, 100, 120)) {
-    drawn <- .reflow_arrangement(flat, width)
-    expect_true(drawn$legend_height <= drawn$height || !diagnose_metro_dag(flat, width = width)$ok)
-  }
   # The dense example, with three groups beside it, exports from 100 mm, as
   # in 0.3.1; before, it failed until 115 mm.
   dense <- metro_dag(metrodag_examples("dense"), style = metro_style(legend_position = "right"),
@@ -177,6 +163,54 @@ test_that("a long group name beside the drawing takes as many lines as its room 
       "Follow-up measures" = c("E", "F"), Outcomes = c("G", "H")))
   expect_true(diagnose_metro_dag(dense, width = 100)$ok)
   expect_true(diagnose_metro_dag(dense, width = 110)$ok)
+})
+
+test_that("labels beside the drawing take more lines only while the legend stays on the page", {
+  skip_if_not_installed("svglite")
+  label <- "Unmeasured determinants of selection into the study and continued participation"
+  right <- metro_style(legend_position = "right")
+  # The subtitle of an adjusted view, or a title, sits above the drawing.
+  # The legend is centred on the drawing, so it has less room below it.
+  adjusted <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y", adjusted = "C",
+    node_groups = stats::setNames(list("S"), label), style = right)
+  chain <- metro_dag(metrodag_examples("chain"), style = right,
+    node_groups = list("Socioeconomic position measured at baseline" = "A",
+      "Health behaviours reported at follow-up" = "B",
+      "Clinical outcomes ascertained from registry records" = "C"))
+  titled <- chain + ggplot2::labs(title = "Chain example")
+  untitled <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y",
+    node_groups = stats::setNames(list("S"), label), style = right)
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  # Whether `p` is written `width` mm wide: if it is, no text may reach off
+  # the page; if not, it must fail its size checks.
+  written <- function(width, p, height = NULL) {
+    saved <- tryCatch({
+      # Crowded labels at the smaller widths are warned about, and not checked here.
+      suppressWarnings(save_metro_dag(file, p, width = width, height = height))
+      TRUE
+    }, error = function(e) {
+      expect_match(conditionMessage(e), "at least about|drawing problems")
+      FALSE
+    })
+    if (saved) expect_identical(.svg_text_off_page(file), character())
+    saved
+  }
+  # Before, lines of the legend were written below the page at 85 to 110 mm,
+  # with nothing reported. A figure is now written with its legend on the
+  # page, or fails its size checks.
+  saved <- c(vapply(c(85, 100, 110, 120), written, logical(1), p = adjusted),
+    vapply(c(85, 100, 110, 115), written, logical(1), p = titled),
+    vapply(c(85, 100), written, logical(1), p = chain))
+  expect_gte(sum(saved), 3L)
+  # Without a title, the legend has as much room above the drawing as below
+  # it, on a page at least 45 mm tall: at 85 mm the long name takes seven
+  # lines, and the figure is written. A lower page, given as the height,
+  # leaves it less room. Before, the legend was fitted to the automatic
+  # height there too, and ran off a page 30 mm tall.
+  expect_true(written(85, untitled))
+  expect_true(written(140, untitled, height = 30))
+  expect_false(written(120, untitled, height = 30))
 })
 
 test_that("a legend moved beside the drawing by a theme takes one column unless it fits as drawn", {

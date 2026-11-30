@@ -237,7 +237,7 @@ save_metro_dag <- function(filename, plot, width = 180, height = NULL,
     natural <- if (is.finite(state$height)) state$height else 100
     if (natural > 220.5) limited <<- list(height = natural, scale = scale,
       factor = factor, columns = kind == "comparison" && isTRUE(state$rows > 1))
-    height <<- max(45, min(220, natural)) / factor / scale
+    height <<- .metro_automatic_height(natural) / factor / scale
   }
   # diagnose_metro_dag() collects the problems itself and reads the limit.
   collecting <- .metro_collecting_state(plot)
