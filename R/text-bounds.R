@@ -79,6 +79,25 @@
     top = pmax(0, ymax - page[2L]), bottom = pmax(0, -ymin))
 }
 
+# How far (mm) the labels drawn by metrodag reach past each edge of the page
+# (.metro_page_crossing()): the text grobs `texts`, centred at `centres` in
+# the current viewport, with the widths and heights `sizes` that grid gives
+# them (mm), from the baseline of their last line to the ascent of their
+# first. Below that baseline each reaches by the descent of its own last
+# line. Placement keeps a label 0.4 mm inside its bounds, which can reach the
+# edge of the page; a label without descenders, such as "NOX", then stays on
+# the page, while the descenders of "gypsy" run past it.
+.metro_label_crossing <- function(texts, centres, sizes) {
+  descent <- vapply(texts, function(g) grid::convertHeight(grid::grobDescent(g), "mm", valueOnly = TRUE),
+    numeric(1))
+  x0 <- centres[, 1L] - sizes[, 1L] / 2; x1 <- centres[, 1L] + sizes[, 1L] / 2
+  y0 <- centres[, 2L] - sizes[, 2L] / 2 - descent; y1 <- centres[, 2L] + sizes[, 2L] / 2
+  corners <- grid::deviceLoc(grid::unit(c(x0, x1, x0, x1), "mm"), grid::unit(c(y0, y0, y1, y1), "mm"),
+    valueOnly = TRUE)
+  cx <- matrix(corners$x * 25.4, length(texts)); cy <- matrix(corners$y * 25.4, length(texts))
+  .metro_page_crossing(apply(cx, 1L, min), apply(cx, 1L, max), apply(cy, 1L, min), apply(cy, 1L, max))
+}
+
 # Where the text `what` ("The legend", "The label of X") reaches past the
 # page by `crossing` (mm, named by edge), as a sentence.
 .metro_text_crossing <- function(what, crossing) {

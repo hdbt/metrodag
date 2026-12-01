@@ -167,6 +167,36 @@ test_that("a label off the page is text_bounds, and one past the margin but on t
   expect_identical(report$issues$node[report$issues$type == "label_bounds"], "Y")
 })
 
+test_that("a label reaches below its last baseline by the descent of its own glyphs", {
+  # Placement keeps a label 0.4 mm inside its bounds, which reach the bottom
+  # edge of the page where no legend or caption takes the room. There, the
+  # label of A has no descenders in "NOX", and stays on the page, while those
+  # of "gypsy" run past it.
+  g <- metrodag_examples("collider")
+  node <- igraph::V(g)$name
+  drawn <- function(suffix) metro_dag(layout_metro_dag(g), legend = FALSE,
+    labels = stats::setNames(paste("Variable", node, suffix), node))
+  report <- diagnose_metro_dag(drawn("NOX"), width = 85, height = 35)
+  expect_true(report$ok)
+  expect_identical(nrow(report$issues), 0L)
+  issue <- .text_issues(diagnose_metro_dag(drawn("gypsy"), width = 85, height = 35))
+  expect_identical(issue$node, "A")
+  expect_match(issue$message, "^The label of A runs 0\\.[0-9] mm past the bottom edge of the page\\.")
+  # Labels 0.4 mm above the bottom edge of the page, as placement leaves
+  # them; the descent is that of the last line.
+  grDevices::pdf(NULL, width = 3, height = 1)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  grid::grid.newpage()
+  texts <- lapply(c("NOX", "gypsy", "gypsy\nNOX", "NOX\ngypsy"), grid::textGrob,
+    gp = grid::gpar(fontsize = 3.2 * 72.27 / 25.4))
+  sizes <- t(vapply(texts, function(g) c(grid::convertWidth(grid::grobWidth(g), "mm", valueOnly = TRUE),
+    grid::convertHeight(grid::grobHeight(g), "mm", valueOnly = TRUE)), numeric(2)))
+  crossing <- .metro_label_crossing(texts, cbind(c(10, 25, 40, 55), 0.4 + sizes[, 2L] / 2), sizes)
+  expect_equal(unname(crossing[c(1L, 3L), ]), matrix(0, 2L, 4L))
+  expect_true(all(crossing[c(2L, 4L), "bottom"] > .metro_text_tolerance))
+  expect_true(all(crossing[c(2L, 4L), "bottom"] < 0.4))
+})
+
 test_that("text is measured by its box as grid justifies and turns it", {
   skip_if_not_installed("svglite")
   file <- tempfile(fileext = ".svg")

@@ -1868,22 +1868,13 @@ makeContent.metrodag_grob <- function(x)
     sprintf("The label of %s crosses arrow %s", obscured$node[1L],
       .metro_arrow_text(obscured$from[1L], obscured$to[1L])), obscured$node),
     node = obscured$node, from = obscured$from, to = obscured$to)
-  # A label whose text runs off the page, as drawn: centred on its centre,
-  # with the font's descent below its last line. One that reaches only past
-  # the margin around the panel, and stays on the page, is reported as
-  # label_bounds instead.
+  # A label whose text runs off the page, as drawn (.metro_label_crossing()).
+  # One that reaches only past the margin around the panel, and stays on the
+  # page, is reported as label_bounds instead.
   off <- logical(length(active))
   if (length(active)) {
-    descent <- grid::convertHeight(grid::grobDescent(grid::textGrob("gjpqyQ", gp = gp_text)), "mm",
-      valueOnly = TRUE)
-    centre <- placement$centers[active, , drop = FALSE]
-    size <- sizes[active, , drop = FALSE]
-    x0 <- centre[, 1L] - size[, 1L] / 2; x1 <- centre[, 1L] + size[, 1L] / 2
-    y0 <- centre[, 2L] - size[, 2L] / 2 - descent; y1 <- centre[, 2L] + size[, 2L] / 2
-    corners <- grid::deviceLoc(mm(c(x0, x1, x0, x1)), mm(c(y0, y0, y1, y1)), valueOnly = TRUE)
-    cx <- matrix(corners$x * 25.4, length(active)); cy <- matrix(corners$y * 25.4, length(active))
-    crossing <- .metro_page_crossing(apply(cx, 1L, min), apply(cx, 1L, max), apply(cy, 1L, min),
-      apply(cy, 1L, max))
+    crossing <- .metro_label_crossing(texts[active], placement$centers[active, , drop = FALSE],
+      sizes[active, , drop = FALSE])
     off <- apply(crossing > .metro_text_tolerance, 1L, any)
   }
   if (any(off)) {
