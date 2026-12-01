@@ -254,39 +254,67 @@
   FALSE
 }
 
+# Whether `grob` is the table of a patchwork composition, whose cells
+# patchwork names after the plots that they belong to (see
+# .metro_probe_composition()): each plot k has a background, "background-k".
+.metro_composition_table <- function(grob)
+  inherits(grob, "gtable") && any(grepl("^background-[0-9]+$", grob$layout$name))
+
+# The owner of the text of a plot whose first MetroDAG panel has the
+# configuration `config`, in a gtable whose cells `layout` hold `grobs`:
+# that configuration, the cell of the panel's rank headers (`header`) and
+# whether its legend is beside its drawing (`beside`); `otherwise` when
+# `config` is NULL.
+.metro_text_owner <- function(config, layout, grobs, otherwise) {
+  if (is.null(config)) return(otherwise)
+  list(config = config, header = .metro_header_cell(config, isTRUE(config$flipped)),
+    beside = .metro_legend_beside(layout, grobs))
+}
+
 # The gtable `table` of a patchwork composition, as patchwork::patchworkGrob()
 # builds it, with its text measured as it is drawn, as items of `record`.
 # patchwork names the cells of the k-th plot of a composition as ggplot2 does,
 # followed by "-k". It puts the axes of a panel that keeps its aspect ratio in
-# a table in the panel's cell, and a nested composition in a table of its
-# own; both are searched. The titles, legends and axes of every plot are
-# checked, as are the composition's own titles and the legends that it
-# collects, beside the plots or in a guide area. The
-# text of a MetroDAG plot belongs to its panel. Other text belongs to the
-# plot `owner` that holds the table: its configuration (`config`), the cell
-# of its rank headers (`header`) and whether its legend is beside its
-# drawing (`beside`). For the composition itself, that is no panel, as for
-# the shared legend of a comparison.
-.metro_probe_composition <- function(table, record, owner) {
+# a table in the panel's cell, a nested composition in a table of its own,
+# the plot or composition of patchwork::wrap_elements() in a table in its
+# "full", "plot" or "panel" cell, and an inset of patchwork::inset_element()
+# in a table "inset_i" among the cells of the plot that it is placed on; all
+# are searched. The titles, legends and axes of every plot are checked, as
+# are the composition's own titles and the legends that it collects, beside
+# the plots or in a guide area. The text of a MetroDAG plot belongs to its
+# panel, the first among its cells, insets and nested compositions left out.
+# Other text belongs to the plot `owner` that holds the table
+# (.metro_text_owner()). For the composition itself, that is `top`, which
+# has no panel, as the shared legend of a comparison has none; it is the
+# owner of a nested composition's own text too, and of the text of an inset
+# or a wrapped plot without a MetroDAG panel.
+.metro_probe_composition <- function(table, record, owner, top = owner) {
   name <- table$layout$name
   base <- sub("-[0-9]+$", "", name)
   plot <- ifelse(base == name, "", sub("^.*-", "", name))
+  nested <- vapply(table$grobs, .metro_composition_table, logical(1))
+  inset <- grepl("^inset_[0-9]+$", base)
   owners <- list()
   for (k in setdiff(unique(plot), "")) {
-    cells <- which(plot == k & base != "patchwork-table")
+    cells <- which(plot == k & !nested & !inset)
     config <- NULL
     for (i in cells) if (is.null(config)) config <- .metro_panel_config(table$grobs[[i]])
-    owners[[k]] <- if (is.null(config)) owner else list(config = config,
-      header = .metro_header_cell(config, isTRUE(config$flipped)),
-      beside = .metro_legend_beside(table$layout[cells, , drop = FALSE], table$grobs[cells]))
+    owners[[k]] <- .metro_text_owner(config, table$layout[cells, , drop = FALSE], table$grobs[cells], owner)
   }
   for (i in seq_along(table$grobs)) {
+    grob <- table$grobs[[i]]
     own <- if (nzchar(plot[i])) owners[[plot[i]]] else owner
     kind <- .metro_text_kind(base[i], own$header)
-    if (!is.na(kind)) table$grobs[[i]] <- .metro_measure_text(table$grobs[[i]], record,
-      .metro_text_item(record, kind, own$config, own$beside)) else
-      if (inherits(table$grobs[[i]], "gtable"))
-        table$grobs[[i]] <- .metro_probe_composition(table$grobs[[i]], record, own)
+    if (!is.na(kind)) {
+      table$grobs[[i]] <- .metro_measure_text(grob, record, .metro_text_item(record, kind, own$config,
+        own$beside))
+      next
+    }
+    if (!inherits(grob, "gtable")) next
+    # An inset or a wrapped plot has the owner of its own MetroDAG panel.
+    if (nested[i]) own <- top else if (inset[i] || base[i] %in% c("full", "plot", "panel"))
+      own <- .metro_text_owner(.metro_panel_config(grob), grob$layout, grob$grobs, top)
+    table$grobs[[i]] <- .metro_probe_composition(grob, record, own, top)
   }
   table
 }

@@ -564,3 +564,42 @@ test_that("the text of cells that patchwork joins is checked cell by cell", {
   expect_identical(issue$panel, c("1", "1"))
   expect_identical(sort(sub(" runs.*", "", issue$message)), c("The caption", "The legend"))
 })
+
+test_that("the text of an inset or a wrapped plot belongs to its own panel, or to none", {
+  skip_if_not_installed("patchwork")
+  skip_if(utils::packageVersion("ggplot2") < "3.5.2", "patchwork needs ggplot2 3.5.2 or later")
+  long <- "Effect of the exposure on the outcome among people followed up over five waves of the study"
+  host <- metro_dag(.text_causal(), exposure = "X", outcome = "Y", legend = FALSE)
+  inset <- metro_dag(.text_causal(), exposure = "M", outcome = "Y", legend = FALSE)
+  ordinary <- ggplot2::ggplot(datasets::mtcars, ggplot2::aes(mpg, wt)) + ggplot2::geom_point() +
+    ggplot2::labs(title = long)
+  # The panel of the one title that runs off the page at 160 x 90 mm.
+  panel <- function(composition) {
+    issue <- .text_issues(diagnose_metro_dag(composition, width = 160, height = 90, device = "svg"))
+    expect_identical(nrow(issue), 1L)
+    expect_match(issue$message, "^The title runs [0-9.]+ mm past the right edge of the page\\.")
+    issue$panel
+  }
+  # A MetroDAG inset is panel 2, after the plot that it is placed on, and
+  # each has its own title.
+  titled <- inset + ggplot2::labs(title = long)
+  expect_identical(panel(host + patchwork::inset_element(titled, 0.4, 0.05, 0.95, 0.6, clip = FALSE)), "2")
+  expect_identical(panel(host + ggplot2::labs(title = long) +
+    patchwork::inset_element(inset, 0.4, 0.05, 0.95, 0.6, clip = FALSE)), "1")
+  # So are the rank headers of a MetroDAG inset, here past the left edge.
+  headed <- metro_dag(.text_causal(), exposure = "M", outcome = "Y", legend = FALSE,
+    rank_labels = .text_headers)
+  issue <- .text_issues(diagnose_metro_dag(host + patchwork::inset_element(headed, -0.05, 0, 0.4, 0.6,
+    align_to = "full", clip = FALSE), width = 120, height = 60, device = "svg"))
+  expect_identical(issue$panel, "2")
+  expect_match(issue$message, "^The rank header \"Baseline assessment\" runs [0-9.]+ mm past the left edge")
+  # An ordinary plot has no MetroDAG panel, as an inset or with one.
+  expect_identical(panel(host + patchwork::inset_element(ordinary, 0.45, 0.5, 0.95, 0.95, clip = FALSE)),
+    NA_character_)
+  expect_identical(panel(ordinary + patchwork::inset_element(host, 0.05, 0.05, 0.5, 0.6)), NA_character_)
+  # A composition placed with wrap_elements() has its own title, as the
+  # whole composition has; a plot placed so keeps its panel.
+  wrapped <- (host | host) + patchwork::plot_annotation(title = long)
+  expect_identical(panel(patchwork::wrap_elements(full = wrapped) + host), NA_character_)
+  expect_identical(panel(patchwork::wrap_elements(full = titled) + host), "1")
+})
