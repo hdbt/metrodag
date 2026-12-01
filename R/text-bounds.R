@@ -7,13 +7,18 @@
 # measured against the whole page, not its cell.
 
 # How far (mm) text may reach past the edge of the page before it is
-# reported. The width of text is the advance that the device gives it, the
-# width svglite writes; its height runs from the font's descent to the
-# ascent of "M", about 0.1 mm less at the sizes of figure text than a line
-# taken as three quarters of the font size above the baseline and a quarter
-# below. A quarter of a millimetre absorbs that difference and rounding, and
-# text that reaches less far past the edge loses at most a sliver of its
-# first or last letter, or the tips of its descenders.
+# reported; text that reaches less far loses at most a sliver of its first
+# or last letter, or the tips of its descenders. Text is as wide as the
+# advance that the device gives it, the width svglite writes. It reaches
+# from the ascent of "M" above its first baseline (accents above capitals
+# reach higher) to the descent of the font below its last, or for a label
+# to the descent of its own glyphs (.metro_label_crossing()). The line that
+# .svg_text_off_page() takes in the tests, three quarters of the font size
+# above the baseline and a quarter below, reaches further: by about 0.1 mm
+# on each side at the sizes of figure text, and below a label without
+# descenders by up to a quarter of the font size. Text that such a line
+# puts past the top or bottom edge by less than the tolerance plus that
+# difference is not reported.
 .metro_text_tolerance <- 0.25
 
 # The horizontal and vertical justification of the text grob `g`, as grid
