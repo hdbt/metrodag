@@ -557,11 +557,13 @@
 #'   checked: every such character is named, and the warning remains after a
 #'   suitable family is chosen. A knitr chunk is checked for the devices that
 #'   its `dev` option names. Dashes, curly quotes and the euro sign, which
-#'   common text fonts have, are not reported. In a patchwork composition,
-#'   only labels and rank headers are checked, and the font of rank headers
-#'   is not, as metrodag does not know the theme that patchwork draws them
-#'   with: their characters are named whatever the font. A plot placed with
-#'   `patchwork::wrap_elements(full = as_metro_grob(p))` has its titles and
+#'   common text fonts have, are not reported. In a composition made with
+#'   patchwork, `gridExtra::grid.arrange()` or `cowplot::plot_grid()`, and in
+#'   a plot drawn from `ggplot2::ggplotGrob()`, only labels and rank headers
+#'   are checked, and the font of rank headers is not, as metrodag does not
+#'   know the theme that draws them: their characters are named whatever the
+#'   font. A plot placed with [as_metro_grob()], as in
+#'   `patchwork::wrap_elements(full = as_metro_grob(p))`, has its titles and
 #'   legend entries checked too, and its rank headers in their own font.
 #' * `render_warning` (warning): the device or ggplot2 warned while drawing;
 #'   `message` gives the warning. Check the plot scales, device options and
