@@ -235,12 +235,83 @@ test_that("a legend moved beside the drawing by a theme takes one column unless 
   }
 })
 
+test_that("a legend moved beside the drawing by a theme takes no column taller than the page", {
+  skip_if_not_installed("svglite")
+  waves <- stats::setNames(as.list(c("C", "U", "S", "M", "X", "Y")), paste("Wave", 1:6))
+  twelve <- .reflow_six(node_groups = waves) + ggplot2::theme(legend.position = "right")
+  edged <- .reflow_six(node_groups = waves[1:4], edge_style = list("U -> C" = list(linetype = "dashed"),
+    "S -> Y" = list(linetype = "dotted")), edge_legend = c(dashed = "Assumed", dotted = "Weak")) +
+    ggplot2::theme(legend.position = "left")
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  # Whether `p` is written `width` mm wide: if it is, no text may reach off
+  # the page; if not, it must fail its size checks.
+  written <- function(p, width) {
+    saved <- tryCatch({
+      suppressWarnings(save_metro_dag(file, p, width = width))
+      TRUE
+    }, error = function(e) {
+      expect_match(conditionMessage(e), "at least about|drawing problems")
+      FALSE
+    })
+    if (saved) expect_identical(.svg_text_off_page(file), character())
+    saved
+  }
+  # Before, the legend took one column taller than the page whenever the
+  # plot's own arrangement was too wide, and was written cut off at these
+  # widths, with nothing reported: its last keys, or the edge legend below
+  # them.
+  saved <- c(vapply(c(110, 130, 140), written, logical(1), p = twelve),
+    vapply(c(130, 150), written, logical(1), p = edged))
+  expect_true(any(saved))
+  # Where it is written, it keeps more keys in a row, with labels on at most
+  # two lines.
+  drawn <- .reflow_arrangement(twelve, 140)
+  expect_gt(drawn$columns, 1L)
+  expect_identical(gsub("\n", " ", drawn$labels, fixed = TRUE), c(.reflow_keys, names(waves)))
+  expect_lte(max(lengths(strsplit(drawn$labels, "\n", fixed = TRUE))), 2L)
+})
+
+test_that("a legend moved beside the drawing by a theme is judged in one column with its labels wrapped", {
+  skip_if_not_installed("svglite")
+  label <- "Unmeasured determinants of selection into the study and continued participation"
+  grouped <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y", adjusted = "C",
+    node_groups = stats::setNames(list("S"), label)) + ggplot2::theme(legend.position = "right")
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  # With the long name on one line, the column leaves the drawing beside it
+  # a few millimetres, and the titles wrapped to that drawing push the column
+  # off the page. With the name wrapped to that width, the column is
+  # narrower, the drawing wider and the page taller, and the column lies on
+  # the page. Before, the column was judged with the name on one line and was
+  # not taken: the legend kept three keys per row and the figure failed its
+  # size checks, or, with ggplot2 3.4, the name took only two lines. The
+  # legends of ggplot2 3.4 are taller, so the figure is wider there.
+  width <- if (utils::packageVersion("ggplot2") >= "3.5.0") 130 else 150
+  for (p in list(grouped, grouped + ggplot2::labs(title = "Selection"))) {
+    drawn <- .reflow_arrangement(p, width)
+    expect_identical(c(drawn$rows, drawn$columns), c(5L, 1L))
+    expect_identical(gsub("\n", " ", drawn$labels, fixed = TRUE),
+      c("Exposure", "Outcome", "Adjusted", "Observed, not adjusted", label))
+    expect_gt(lengths(strsplit(drawn$labels[[5L]], "\n", fixed = TRUE)), 2L)
+    expect_lte(drawn$width, drawn$panel - 1)
+    # Crowded labels are warned about, and not checked here.
+    suppressWarnings(save_metro_dag(file, p, width = width))
+    expect_identical(.svg_text_off_page(file), character())
+  }
+})
+
 test_that("titles beside a legend that a theme moved are wrapped to the panel the legend leaves", {
   estimand <- "Total effect of X on Y"
   for (side in c("left", "right")) {
     themed <- .reflow_six(estimand = estimand) + ggplot2::theme(legend.position = side)
     styled <- .reflow_six(estimand = estimand, style = metro_style(legend_position = side))
-    for (width in c(100, 120)) {
+    # The legend takes one column only where the column lies on the page.
+    # The legends of ggplot2 3.4 are taller: there it does at 120 mm, but not
+    # at 100 mm, where the legend keeps its rows and the figure fails its
+    # size checks.
+    widths <- if (utils::packageVersion("ggplot2") >= "3.5.0") c(100, 120) else c(120, 130)
+    for (width in widths) {
       drawn <- .reflow_arrangement(themed, width)
       expected <- .reflow_arrangement(styled, width)
       # Before, the title and subtitle were wrapped to the narrow drawing that
@@ -304,6 +375,55 @@ test_that("a legend below the figure breaks a word only when the page has no roo
   drawn <- .reflow_arrangement(edged, 60)
   expect_lte(drawn$width, 60 - 1)
   expect_identical(gsub("\n", "", drawn$labels[[4L]], fixed = TRUE), word)
+})
+
+test_that("a legend below a vertical drawing is fitted to the room its rank headers leave", {
+  skip_if_not_installed("svglite")
+  word <- "Hospitalisation-associated-selection-mechanisms"
+  down <- function(...) metro_dag(metrodag_examples("causal"), direction = "down", exposure = "X",
+    outcome = "Y", rank_labels = c("Baseline assessment", "Wave 1", "Wave 2", "Wave 3", "End of study"), ...)
+  margin <- ggplot2::theme(plot.margin = ggplot2::margin(10, 10, 10, 10, "mm"))
+  figures <- list(
+    # A plot margin wider than 5 mm widens the headers' margin beside the
+    # panel.
+    down(style = metro_style(legend_title = word)) + margin,
+    down(node_groups = stats::setNames(list("S"), word)) + margin,
+    # An added y scale draws numbers where the headers go, until they are put
+    # back.
+    suppressMessages(down(estimand = "Effect of the exposure on the outcome among people followed up") +
+      ggplot2::labs(shape = "Role of each variable in the analysis of selection into the cohort") +
+      ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = 0.05))))
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  for (p in figures) {
+    # Before, the room was measured before either change, and the legend, and
+    # the title above the drawing, were written past the right edge of the
+    # page, with nothing reported.
+    save_metro_dag(file, p, width = 85)
+    expect_identical(.svg_text_off_page(file), character())
+    drawn <- .reflow_arrangement(p, 85)
+    centre <- drawn$sides[[1L]] + (85 - sum(drawn$sides)) / 2
+    expect_gte(centre - drawn$width / 2, 0)
+    expect_lte(centre + drawn$width / 2, 85)
+  }
+})
+
+test_that("the plot is built again for its room only when its widths may change", {
+  before <- ggplot2::theme(legend.margin = ggplot2::margin(t = 3, unit = "mm"),
+    plot.subtitle = ggplot2::element_text(margin = ggplot2::margin(b = 8)))
+  changed <- function(...) metrodag:::.metro_widths_changed(before, before + ggplot2::theme(...))
+  # Titles take rows of the gtable, and the top and bottom margins of a
+  # legend set only the height of its box.
+  expect_false(changed(plot.subtitle = ggplot2::element_text(margin = ggplot2::margin(b = 5.5, unit = "mm"))))
+  expect_false(changed(legend.margin = ggplot2::margin(3.5, 0, 0, 0, unit = "mm")))
+  # The left and right margins of a legend, and the rank headers, set widths.
+  expect_true(changed(legend.margin = ggplot2::margin(3, 0, 0, 3.5, unit = "mm")))
+  expect_true(changed(axis.text.y.left = ggplot2::element_text(margin = ggplot2::margin(r = 6, unit = "mm"))))
+  expect_true(changed(axis.text.x.bottom = ggplot2::element_blank()))
+  # A figure with its legend below and a subtitle, for which the plot is not
+  # built again, has the same widths beside its panel as drawn.
+  drawn <- .reflow_arrangement(.reflow_six(estimand = "Total effect of X on Y"), 85)
+  expect_equal(drawn$available, drawn$panel - 1)
 })
 
 test_that("a comparison's shared legend reflows as a single plot's does", {

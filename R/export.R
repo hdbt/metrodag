@@ -504,6 +504,26 @@
   plot
 }
 
+# Whether the theme `after`, which .metro_annotation_room() made from the
+# theme `before` of a plot, can give the plot's gtable other widths. Titles,
+# subtitles and captions take rows of the gtable, and the top and bottom
+# margins of a legend set only the height of its box, so changes to them
+# cannot.
+.metro_widths_changed <- function(before, after) {
+  rows <- c("plot.title", "plot.subtitle", "plot.caption")
+  for (name in setdiff(union(names(before), names(after)), rows)) {
+    old <- before[[name]]
+    new <- after[[name]]
+    if (identical(old, new)) next
+    if (name != "legend.margin" || !grid::is.unit(old) || !grid::is.unit(new) ||
+        length(old) != 4L || length(new) != 4L) return(TRUE)
+    sides <- c(2L, 4L)
+    if (!identical(grid::unitType(old)[sides], grid::unitType(new)[sides]) ||
+        !identical(as.numeric(old)[sides], as.numeric(new)[sides])) return(TRUE)
+  }
+  FALSE
+}
+
 # The plot with its annotations wrapped for `width` mm, as
 # .metro_wrap_annotations() returns it, and its gtable. Fitting the legend
 # builds that gtable already, which is then kept rather than built again.
@@ -516,17 +536,30 @@
   last <- ggplot2::last_plot()
   on.exit(ggplot2::set_last_plot(last), add = TRUE)
   theme <- ggplot2::theme_get() + plot$theme
+  # Judged from the theme as given: the steps below convert some of its units.
+  relative <- .metro_theme_relative(theme)
+  titles <- lapply(c(title = "title", subtitle = "subtitle", caption = "caption"),
+    function(key) plot$labels[[key]])
+  # The room for the titles and the legend is measured on the plot as it
+  # will be drawn. Restoring the rank headers and keeping room around the
+  # panel can change the widths beside the panel: an added scale draws
+  # numbers where the headers go, and a wide plot margin widens the headers'
+  # margin. The plot is then built again, unless these steps changed nothing
+  # that sets widths (.metro_widths_changed()). The first gtable shows on
+  # which sides a legend is drawn.
   table <- ggplot2::ggplotGrob(plot)
+  restored <- .metro_restore_headers(plot)
+  annotated <- .metro_annotation_room(restored, theme, table)
+  if (!identical(restored, plot) || .metro_widths_changed(plot$theme, annotated$theme))
+    table <- ggplot2::ggplotGrob(annotated)
+  plot <- annotated
+  theme <- ggplot2::theme_get() + plot$theme
   fixed <- grid::convertWidth(sum(table$widths), "mm", valueOnly = TRUE)
   available <- max(1, width - fixed - 1)
   # The titles span the panel. A legend beside it may still be narrowed,
   # which widens the panel; the titles are then wrapped again
   # (.metro_fit_legend()).
-  titles <- lapply(c(title = "title", subtitle = "subtitle", caption = "caption"),
-    function(key) plot$labels[[key]])
   plot <- .metro_wrap_titles(plot, theme, available, titles)
-  plot <- .metro_restore_headers(plot)
-  plot <- .metro_annotation_room(plot, theme, table)
   room <- available
   page <- .metro_legend_page(table, width)
   if (below) {
@@ -542,7 +575,7 @@
   plot <- fitted$plot
   table <- fitted$table
   if (keep_table && is.null(table)) table <- ggplot2::ggplotGrob(plot)
-  list(plot = plot, table = if (keep_table) table, relative = .metro_theme_relative(theme))
+  list(plot = plot, table = if (keep_table) table, relative = relative)
 }
 
 # The widest a legend above or below the panel of `table` can be and still
@@ -615,6 +648,21 @@
   if (inherits(name, "waiver")) plot$labels$shape else name
 }
 
+# `plot` without the title of its role legend where that title is empty
+# (.metro_legend_title()). ggplot2 draws an empty title as a blank line
+# above the keys: beside the drawing, and from ggplot2 3.5.0, where the
+# theme puts the title above the keys (.metro_role_legend()), above or below
+# it too. A title given to a shape guide added to the plot is left as it is.
+.metro_drop_empty_legend_title <- function(plot) {
+  if (!identical(.metro_legend_title(plot), "")) return(plot)
+  if (inherits(plot$scales$get_scales("shape")$name, "waiver")) return(plot + ggplot2::labs(shape = NULL))
+  # Scale objects are mutable ggproto objects: never rename the caller's copy.
+  plot$scales <- plot$scales$clone()
+  scale <- plot$scales$get_scales("shape")
+  scale$name <- NULL
+  plot
+}
+
 # `plot` with the title of its role legend wrapped to `width` mm where it is
 # set (.metro_legend_title()), unless it fits. Only a word wider than `most`
 # mm is broken.
@@ -657,6 +705,7 @@
 # the shared legend of a comparison is drawn. `titles` holds the plot's
 # title, subtitle and caption as given (.metro_wrap_titles()), and `height`
 # the height of the page, if it is known (.metro_prepare_plot()).
+# An empty legend title is first dropped (.metro_drop_empty_legend_title()).
 # A legend above or below the panel fits when it is no wider than
 # `available`; there, its title goes above the keys and is wrapped to that
 # width, and every label is first wrapped to fit a single column. A legend
@@ -666,7 +715,9 @@
 # arranges it is kept; otherwise it takes one column, and every label is
 # first wrapped to the width of the panel left beside it, unless the legend
 # would then reach past the top or bottom of the page
-# (.metro_side_legend_room()). Nor does any other line break take it there.
+# (.metro_side_legend_room()). A column that, so drawn, still reaches past
+# the page is not taken: the legend keeps the plot's arrangement and its
+# labels. Nor does any other line break, or another row, take it there.
 # A legend still too wide keeps as many keys per row as it can: first its
 # longest labels are broken onto two balanced lines, widest first and only
 # as many as needed; then, from ggplot2 3.5.0, its columns are moved closer
@@ -679,6 +730,7 @@
 # labels on two lines or the columns closer is predicted from the widths of
 # the labels; the first arrangement predicted to fit is drawn, and kept if it
 # fits. When nothing fits, the plain arrangement with the most rows is kept,
+# of those beside the panel that lie on the page, or else the plot's own;
 # and a figure too narrow for it fails its size checks. Returns the plot and
 # its gtable, or a NULL gtable when the plot has no role legend.
 .metro_fit_legend <- function(plot, theme, width, available, page, below = FALSE, titles = list(),
@@ -686,6 +738,7 @@
   labels <- attr(plot, "metrodag_legend_labels")
   if (is.null(attr(plot, "metrodag_legend_values")) || is.null(labels))
     return(list(plot = plot, table = NULL))
+  plot <- .metro_drop_empty_legend_title(plot)
   keys <- names(labels)
   n <- length(keys)
   element <- ggplot2::calc_element("legend.text", theme)
@@ -729,8 +782,9 @@
   # Whether the legend of `drawn` lies on the page: on a page `height` mm
   # tall or, when that is not known, as tall as save_metro_dag() exports the
   # figure. A legend beside the panel that reaches past the top or bottom of
-  # the page is cut off there, and nothing reports it, so its labels take
-  # more lines only when they keep it on the page.
+  # the page is cut off there, and nothing reports it, so it takes one
+  # column, its labels more lines and its keys more rows only when it stays
+  # on the page.
   short <- function(drawn) {
     if (!beside) return(TRUE)
     page_height <- if (is.null(height))
@@ -764,13 +818,20 @@
   relabelled <- own || inherits(scale$labels, "waiver")
   if (relabelled) plot <- relabel(plot, labels)
   drawn <- NULL
+  # The plot's own arrangement of a legend beside the panel, while one
+  # column is tried.
+  arrangement <- NULL
   if (beside) {
     # A legend beside the panel that does not fit as the plot arranges it
     # takes one column, as metro_style() arranges a legend there: a theme
     # that moved it beside the panel leaves the rows of a legend below it.
+    # The column is judged as drawn once its labels are wrapped below: they
+    # make it taller, but also narrower, and the wider drawing beside it
+    # makes the page taller.
     drawn <- draw(plot)
     if (fits(drawn)) return(drawn)
     if (start < n) {
+      arrangement <- list(plot = plot, drawn = drawn, start = start)
       start <- n
       plot <- plot + ggplot2::guides(shape = .metro_role_guide(n, keys))
       drawn <- draw(plot)
@@ -805,8 +866,17 @@
         drawn <- relaid
       } else plain <- labels
     }
-    two <- vapply(plain, .metro_two_lines, character(1), measure = measure)
   }
+  # A column that still reaches past the top or bottom of the page is not
+  # taken. The legend keeps the plot's arrangement, and its labels are left
+  # to the search over rows below.
+  if (!is.null(arrangement) && !short(drawn)) {
+    plot <- arrangement$plot
+    drawn <- arrangement$drawn
+    start <- arrangement$start
+    plain <- labels
+  }
+  if (relabelled) two <- vapply(plain, .metro_two_lines, character(1), measure = measure)
   if (is.null(drawn)) drawn <- draw(plot)
   if (fits(drawn)) return(drawn)
   # The labels that two lines make narrower, widest first. Choice i puts the
@@ -822,11 +892,17 @@
   rows <- seq.int(start, n)
   # Of the row counts that give the same number of columns, the fewest.
   rows <- rows[!duplicated(ceiling(n / rows))]
+  # More rows make a legend beside the panel taller: an arrangement is kept
+  # only if it lies on the page.
+  kept <- NULL
   for (r in rows) {
     columns <- ceiling(n / r)
     arranged <- plot + ggplot2::guides(shape = .metro_role_guide(r, keys, top))
     trial <- if (r == rows[[1L]]) drawn else draw(arranged)
-    if (fits(trial)) return(trial)
+    if (short(trial)) {
+      if (fits(trial)) return(trial)
+      kept <- trial
+    }
     # ggplot2 fills the rows in turn, so key i is in column (i - 1) %% columns + 1.
     column <- (seq_len(n) - 1L) %% columns + 1L
     total <- vapply(widths, function(w) sum(tapply(w, column, max)), numeric(1))
@@ -846,8 +922,9 @@
       if (fits(tried) && short(tried)) return(tried)
     }
   }
-  # Nothing fits: keep the plain arrangement with the most rows.
-  trial
+  # Nothing fits: keep the plain arrangement with the most rows that lies on
+  # the page, or else the first one, as the plot arranges it.
+  if (is.null(kept)) drawn else kept
 }
 
 # The gtable's null-unit ratio already includes coord_fixed(), transformed
