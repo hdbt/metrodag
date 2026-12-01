@@ -182,10 +182,14 @@ families such as \code{"Cooper Black"}, which Windows knows as a weight of
 checked: every such character is named, and the warning remains after a
 suitable family is chosen. A knitr chunk is checked for the devices that
 its \code{dev} option names. Dashes, curly quotes and the euro sign, which
-common text fonts have, are not reported. In a patchwork composition,
-only labels and rank headers are checked, unless a plot is placed with
-\code{patchwork::wrap_elements(full = as_metro_grob(p))}, which checks its
-titles and legend entries too.
+common text fonts have, are not reported. In a composition made with
+patchwork, \code{gridExtra::grid.arrange()} or \code{cowplot::plot_grid()}, and in
+a plot drawn from \code{ggplot2::ggplotGrob()}, only labels and rank headers
+are checked, and the font of rank headers is not, as metrodag does not
+know the theme that draws them: their characters are named whatever the
+font. A plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}}, as in
+\code{patchwork::wrap_elements(full = as_metro_grob(p))}, has its titles and
+legend entries checked too, and its rank headers in their own font.
 \item \code{render_warning} (warning): the device or ggplot2 warned while drawing;
 \code{message} gives the warning. Check the plot scales, device options and
 dimensions.

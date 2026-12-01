@@ -288,13 +288,15 @@
 # runs (.metro_text_runs()): the titles, legend entries and axis text (rank
 # headers) that ggplot2 builds. A grob without a font family or face of its
 # own is drawn in those of the grob holding it. MetroDAG labels are made only
-# when their panel is drawn.
+# when their panel is drawn. gpar() objects have no `$` method, so `$font`
+# would match `fontfamily` or `fontsize` partially; `[[` matches exactly.
 .metro_grob_text <- function(grob) {
   text <- family <- character()
   face <- integer()
   visit <- function(grob, inherited_family, inherited_face) {
-    if (!is.null(grob$gp$fontfamily)) inherited_family <- as.character(grob$gp$fontfamily)[1L]
-    if (!is.null(grob$gp$font)) inherited_face <- as.integer(grob$gp$font)[1L]
+    gp <- grob$gp
+    if (!is.null(gp[["fontfamily"]])) inherited_family <- as.character(gp[["fontfamily"]])[1L]
+    if (!is.null(gp[["font"]])) inherited_face <- as.integer(gp[["font"]])[1L]
     if (inherits(grob, "text")) {
       if (!is.character(grob$label)) return(invisible())
       text <<- c(text, grob$label)
@@ -983,7 +985,8 @@
     limiting <- if (available[1L] * .metro_panel_aspect(plot, table) <=
       available[2L] + 0.5) "width" else "height"
   }
-  # The text that actually draws the rank headers, for the overlap check.
+  # The text that actually draws the rank headers, for the overlap and glyph
+  # checks. A panel drawn without this function does not know it.
   final <- ggplot2::theme_get() + plot$theme
   header_text <- function(config) {
     if (is.null(config$rank_header)) return(NULL)

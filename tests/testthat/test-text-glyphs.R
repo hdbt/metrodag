@@ -130,6 +130,46 @@ test_that("each text is checked in its own font for characters that need no shap
   expect_setequal(calls, c("Full 3", "Full 2"))
 })
 
+test_that("the font of a text grob is read by the full names of its fields", {
+  # gpar() objects have no `$` method, so `$font` matched `fontfamily` or
+  # `fontsize` partially: a family gave the face NA, with a warning about
+  # NAs from coercion, and a size gave a face.
+  read <- function(gp) .metro_grob_text(grid::gTree(children = grid::gList(grid::textGrob("a", gp = gp)),
+    gp = grid::gpar(fontfamily = "Outer", fontface = "italic")))
+  run <- function(family, face) data.frame(text = "a", family = family, face = face, stringsAsFactors = FALSE)
+  expect_no_warning(serif <- read(grid::gpar(fontfamily = "serif")))
+  expect_identical(serif, run("serif", 3L))
+  expect_identical(read(grid::gpar(fontsize = 8)), run("Outer", 3L))
+  expect_identical(read(grid::gpar(fontsize = 8, fontface = "bold")), run("Outer", 2L))
+})
+
+test_that("an annotation with a font family of its own is checked in it, without warnings", {
+  skip_if_not_installed("svglite")
+  layout <- .glyph_chain()
+  note <- function(text, family) ggplot2::annotation_custom(grid::textGrob(text, y = grid::unit(0.15, "npc"),
+    gp = grid::gpar(fontfamily = family)))
+  # Nothing is reported for SVG files from svglite or for PNG files (from
+  # ragg where it is installed), and reading the annotation's font does not
+  # warn.
+  p <- plot_metro_dag(layout, legend = FALSE) + note("Note", "serif")
+  for (ext in c(".svg", ".png")) {
+    file <- tempfile(fileext = ext)
+    expect_no_warning(save_metro_dag(file, p, width = 140, dpi = 72))
+    expect_true(file.exists(file))
+    unlink(file)
+  }
+  expect_identical(diagnose_metro_dag(p, width = 140, device = "svg")$issues$type, character())
+  # On a device without font fallback, a character that the annotation's font
+  # lacks is named, although the font of the labels has it.
+  .without_fallback(glyphs = function(codes, family, face = 1L)
+    switch(family, Full = rep(TRUE, length(codes)), Latin = rep(FALSE, length(codes)), NULL))
+  testthat::local_mocked_bindings(.metro_check_family = function(...) invisible(TRUE), .package = "metrodag")
+  p <- plot_metro_dag(layout, labels = c(A = "X\u2081"), legend = FALSE, family = "Full") + note("T\u2081", "Latin")
+  report <- diagnose_metro_dag(p, width = 140, device = "svg")
+  expect_identical(report$issues$type, "text_glyph")
+  expect_match(report$issues$message, "lacks as empty boxes: \"\u2081\" (U+2081). Choose", fixed = TRUE)
+})
+
 test_that("Latin-1 text and typographic punctuation do not warn", {
   skip_if_not_installed("svglite")
   .without_fallback()
@@ -204,6 +244,51 @@ test_that("a composition checks the titles of plots placed with as_metro_grob()"
   wrapped <- glyphs(patchwork::wrap_plots(patchwork::wrap_elements(full = as_metro_grob(titled)), other))
   expect_match(wrapped, "(U+2080)", fixed = TRUE)
   expect_match(wrapped, "(U+672A)", fixed = TRUE)
+})
+
+test_that("rank headers drawn without the final theme are taken as text of an unknown font", {
+  skip_if_not_installed("svglite")
+  # The font of "Full" has every character, that of "Latin" none outside
+  # Latin-1, and others are not known.
+  families <- character()
+  .without_fallback(glyphs = function(codes, family, face = 1L) {
+    families <<- c(families, family)
+    switch(family, Full = rep(TRUE, length(codes)), Latin = rep(FALSE, length(codes)), NULL)
+  })
+  testthat::local_mocked_bindings(.metro_check_family = function(...) invisible(TRUE), .package = "metrodag")
+  layout <- .glyph_chain()
+  # ggplot2 draws the headers with the axis text of the plot's final theme,
+  # here in "Latin", which lacks the numeral, not in metrodag's family.
+  p <- plot_metro_dag(layout, rank_labels = c("Wave \u2160", "W2", "W3", "W4"), legend = FALSE, family = "Full") +
+    ggplot2::theme(axis.text.x.top = ggplot2::element_text(family = "Latin"))
+  lacks <- "lacks as empty boxes: \"\u2160\" (U+2160). Choose"
+  unknown <- "cannot check the font for these: \"\u2160\" (U+2160). Choose"
+  glyphs <- function(plot, width = 160, height = NULL) {
+    report <- diagnose_metro_dag(plot, width = width, height = height, device = "svg")
+    report$issues$message[report$issues$type == "text_glyph"]
+  }
+  # metrodag lays out the plot, and so knows its final theme.
+  expect_match(glyphs(p), lacks, fixed = TRUE)
+  # A bare ggplotGrob(), which gridExtra and cowplot draw, holds the panel
+  # without that theme: the headers are taken as text of an unknown font
+  # (family ""), not as text in metrodag's family.
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  svglite::svglite(file, width = 7, height = 3)
+  families <- warnings <- character()
+  tryCatch(withCallingHandlers(grid::grid.draw(ggplot2::ggplotGrob(p)), metrodag_render_warning = function(w) {
+    warnings <<- c(warnings, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  }), finally = grDevices::dev.off())
+  expect_length(warnings, 1L)
+  expect_match(warnings, unknown, fixed = TRUE)
+  expect_identical(families, "")
+  # So does patchwork, unless the plot is placed with as_metro_grob().
+  skip_if_not_installed("patchwork")
+  other <- plot_metro_dag(layout, legend = FALSE, family = "Full")
+  expect_match(glyphs(patchwork::wrap_plots(p, other), 200, 80), unknown, fixed = TRUE)
+  expect_match(glyphs(patchwork::wrap_plots(patchwork::wrap_elements(full = as_metro_grob(p)), other), 200, 80),
+    lacks, fixed = TRUE)
 })
 
 test_that("the base pdf() device reports text outside Latin-1", {
