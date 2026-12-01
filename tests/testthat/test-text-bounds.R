@@ -499,6 +499,38 @@ test_that("an export refuses the text of a composition that runs off the page, a
   expect_match(issue$message, "^The legend runs past the left and right edges of the page")
 })
 
+test_that("printing a composition checks only the labels of its MetroDAG plots", {
+  skip_if_not_installed("patchwork")
+  skip_if_not_installed("svglite")
+  skip_if(utils::packageVersion("ggplot2") < "3.5.2", "patchwork needs ggplot2 3.5.2 or later")
+  # patchwork's print() method draws a composition, also when knitr prints
+  # it, and metrodag cannot take its place without masking it. The help of
+  # diagnose_metro_dag() and the publication vignette say so.
+  long <- "Effect of the exposure on the outcome among people followed up over five waves of the study"
+  plain <- metro_dag(.text_causal(), exposure = "X", outcome = "Y", legend = FALSE)
+  titled <- metro_dag(.text_causal(), exposure = "M", outcome = "Y", legend = FALSE) +
+    ggplot2::labs(title = long)
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  drawn <- function(code) {
+    svglite::svglite(file, width = 120 / 25.4, height = 60 / 25.4)
+    on.exit(grDevices::dev.off())
+    .text_warned(code)
+  }
+  # At 120 x 60 mm, the title of the second plot runs off the page.
+  printed <- drawn(print(plain + titled))
+  expect_false("text_bounds" %in% printed$type)
+  expect_identical(.text_off_page(file), long)
+  shown <- drawn(grid::grid.draw(plain + titled))
+  expect_match(shown$message[shown$type == "text_bounds"], "^The title runs [0-9.]+ mm past the right edge")
+  # A label is checked by its panel, where patchwork draws it.
+  nudged <- metro_dag(.text_causal(), exposure = "X", outcome = "Y", legend = FALSE,
+    label_nudge = list(C = c(-25, 0)))
+  printed <- drawn(print(nudged + plain))
+  expect_identical(printed$node[printed$type == "text_bounds"], "C")
+  expect_identical(unique(printed$severity[printed$type == "text_bounds"]), "warning")
+})
+
 test_that("the legends that a composition collects into a guide area are checked as one legend", {
   skip_if_not_installed("patchwork")
   skip_if_not_installed("svglite")

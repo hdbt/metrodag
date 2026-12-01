@@ -131,7 +131,8 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #'   rank header or label runs off the page; `"warn"` writes what fits,
 #'   marked in one corner (for example "Incomplete: 2 arrows not drawn"),
 #'   and warns. Text that runs off the page is written as it is drawn and is
-#'   not marked.
+#'   not marked. Printing only warns about such text, and printing a
+#'   patchwork composition checks only the labels of its MetroDAG plots.
 #' @param ... Extra device arguments passed to [ggplot2::ggsave()]. `device`,
 #'   `res` and `family` are refused with an error: the extension of
 #'   `filename` chooses the device, `dpi` sets the resolution, and fonts are

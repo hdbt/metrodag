@@ -218,7 +218,9 @@ drawn", so that it cannot pass for the complete figure.
 Text that runs off the page, such as a legend wider than a small
 preview, is drawn as it is: printing only warns about it, whatever
 \code{on_error}, and \code{\link[=save_metro_dag]{save_metro_dag()}} stops for it unless given
-\code{on_error = "warn"}, which writes it unmarked.}
+\code{on_error = "warn"}, which writes it unmarked. Printing a patchwork
+composition checks only the labels of its MetroDAG plots; check its
+other text with \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} (see \code{text_bounds} there).}
 
 \item{...}{Text options: \code{fontface} (\code{"plain"}, \code{"bold"}, \code{"italic"} or
 \code{"bold.italic"}, or a number from 1 to 4), \code{lineheight} (a positive

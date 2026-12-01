@@ -64,7 +64,8 @@ fit every arrow and station, or whose title, subtitle, caption, legend,
 rank header or label runs off the page; \code{"warn"} writes what fits,
 marked in one corner (for example "Incomplete: 2 arrows not drawn"),
 and warns. Text that runs off the page is written as it is drawn and is
-not marked.}
+not marked. Printing only warns about such text, and printing a
+patchwork composition checks only the labels of its MetroDAG plots.}
 }
 \value{
 Invisibly, the output filename.

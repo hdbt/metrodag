@@ -132,11 +132,17 @@ the text, as \code{suggestion} says: a wider figure for text that runs off
 the left or right edge, a taller one for a legend beside the drawing
 that runs off the top or bottom, shorter text, the legend below the
 drawing with \code{metro_style(legend_position = "bottom")}, or a label
-moved inwards with \code{label_nudge}. In a composition, the titles, legends
-and axes of every plot are checked, and the composition's own titles
-and collected legend; \code{panel} is missing for text of no MetroDAG
-panel, such as the title of \code{patchwork::plot_annotation()} or the
-shared legend of a comparison.
+moved inwards with \code{label_nudge}. In a patchwork composition,
+\code{\link[=save_metro_dag]{save_metro_dag()}} and \code{diagnose_metro_dag()} check the titles, legends
+and axes of every plot, and the composition's own titles and collected
+legend, as do \code{grid::grid.draw()} and \code{ggplot2::ggsave()} of a
+composition whose last plot is a MetroDAG plot; \code{panel} is missing for
+text of no MetroDAG panel, such as the title of
+\code{patchwork::plot_annotation()} or the shared legend of a comparison.
+Printing or knitting a composition, which patchwork's \code{print()} method
+draws, checks only the labels of its MetroDAG plots, each panel warning
+on its own, as do \code{grid.draw()} and \code{ggsave()} of a composition whose
+last plot is another plot.
 \item \code{arrowhead_overlap} (warning): the arrowheads of \code{from} -> \code{node} and
 \code{other_node} -> \code{node} overlap, outlines included. Arrivals are spread
 up to one arrowhead width apart around a station as far as their routes
