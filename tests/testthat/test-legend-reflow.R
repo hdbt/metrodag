@@ -235,6 +235,43 @@ test_that("a legend moved beside the drawing by a theme takes one column unless 
   }
 })
 
+test_that("a legend moved beside the drawing by a theme takes no column taller than the page", {
+  skip_if_not_installed("svglite")
+  waves <- stats::setNames(as.list(c("C", "U", "S", "M", "X", "Y")), paste("Wave", 1:6))
+  twelve <- .reflow_six(node_groups = waves) + ggplot2::theme(legend.position = "right")
+  edged <- .reflow_six(node_groups = waves[1:4], edge_style = list("U -> C" = list(linetype = "dashed"),
+    "S -> Y" = list(linetype = "dotted")), edge_legend = c(dashed = "Assumed", dotted = "Weak")) +
+    ggplot2::theme(legend.position = "left")
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  # Whether `p` is written `width` mm wide: if it is, no text may reach off
+  # the page; if not, it must fail its size checks.
+  written <- function(p, width) {
+    saved <- tryCatch({
+      suppressWarnings(save_metro_dag(file, p, width = width))
+      TRUE
+    }, error = function(e) {
+      expect_match(conditionMessage(e), "at least about|drawing problems")
+      FALSE
+    })
+    if (saved) expect_identical(.svg_text_off_page(file), character())
+    saved
+  }
+  # Before, the legend took one column taller than the page whenever the
+  # plot's own arrangement was too wide, and was written cut off at these
+  # widths, with nothing reported: its last keys, or the edge legend below
+  # them.
+  saved <- c(vapply(c(110, 130, 140), written, logical(1), p = twelve),
+    vapply(c(130, 150), written, logical(1), p = edged))
+  expect_true(any(saved))
+  # Where it is written, it keeps more keys in a row, with labels on at most
+  # two lines.
+  drawn <- .reflow_arrangement(twelve, 140)
+  expect_gt(drawn$columns, 1L)
+  expect_identical(gsub("\n", " ", drawn$labels, fixed = TRUE), c(.reflow_keys, names(waves)))
+  expect_lte(max(lengths(strsplit(drawn$labels, "\n", fixed = TRUE))), 2L)
+})
+
 test_that("titles beside a legend that a theme moved are wrapped to the panel the legend leaves", {
   estimand <- "Total effect of X on Y"
   for (side in c("left", "right")) {

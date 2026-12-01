@@ -712,10 +712,11 @@
 # beside the panel takes its width from the drawing, and fits when it is no
 # wider than the panel left beside it; each of its arrangements is drawn
 # with the plot's titles wrapped to that panel. One that fits as the plot
-# arranges it is kept; otherwise it takes one column, and every label is
-# first wrapped to the width of the panel left beside it, unless the legend
-# would then reach past the top or bottom of the page
-# (.metro_side_legend_room()). Nor does any other line break take it there.
+# arranges it is kept; otherwise it takes one column if that column lies on
+# the page. The labels of a legend there in one column are first wrapped to
+# the width of the panel left beside it, unless the legend would then reach
+# past the top or bottom of the page (.metro_side_legend_room()). Nor does
+# any other line break, or another row, take it there.
 # A legend still too wide keeps as many keys per row as it can: first its
 # longest labels are broken onto two balanced lines, widest first and only
 # as many as needed; then, from ggplot2 3.5.0, its columns are moved closer
@@ -728,6 +729,7 @@
 # labels on two lines or the columns closer is predicted from the widths of
 # the labels; the first arrangement predicted to fit is drawn, and kept if it
 # fits. When nothing fits, the plain arrangement with the most rows is kept,
+# of those beside the panel that lie on the page, or else the plot's own;
 # and a figure too narrow for it fails its size checks. Returns the plot and
 # its gtable, or a NULL gtable when the plot has no role legend.
 .metro_fit_legend <- function(plot, theme, width, available, page, below = FALSE, titles = list(),
@@ -780,7 +782,7 @@
   # tall or, when that is not known, as tall as save_metro_dag() exports the
   # figure. A legend beside the panel that reaches past the top or bottom of
   # the page is cut off there, and nothing reports it, so its labels take
-  # more lines only when they keep it on the page.
+  # more lines, and its keys more rows, only when it stays on the page.
   short <- function(drawn) {
     if (!beside) return(TRUE)
     page_height <- if (is.null(height))
@@ -818,15 +820,24 @@
     # A legend beside the panel that does not fit as the plot arranges it
     # takes one column, as metro_style() arranges a legend there: a theme
     # that moved it beside the panel leaves the rows of a legend below it.
+    # A column that would reach past the top or bottom of the page is not
+    # taken; the legend then keeps the plot's arrangement.
     drawn <- draw(plot)
     if (fits(drawn)) return(drawn)
     if (start < n) {
-      start <- n
-      plot <- plot + ggplot2::guides(shape = .metro_role_guide(n, keys))
-      drawn <- draw(plot)
+      single <- plot + ggplot2::guides(shape = .metro_role_guide(n, keys))
+      trial <- draw(single)
+      if (short(trial)) {
+        start <- n
+        plot <- single
+        drawn <- trial
+      }
     }
   }
-  if (relabelled) {
+  # Beside the panel, only a legend in one column has its labels wrapped to
+  # the width of the panel: the labels of a legend that keeps several
+  # columns are left to the search over rows below.
+  if (relabelled && !(beside && start < n)) {
     # A label wider than its room goes on two balanced lines when they fit,
     # and otherwise on as many lines as it needs. Its room is a single
     # column's above or below the panel, and beside the panel the width of
@@ -855,8 +866,8 @@
         drawn <- relaid
       } else plain <- labels
     }
-    two <- vapply(plain, .metro_two_lines, character(1), measure = measure)
   }
+  if (relabelled) two <- vapply(plain, .metro_two_lines, character(1), measure = measure)
   if (is.null(drawn)) drawn <- draw(plot)
   if (fits(drawn)) return(drawn)
   # The labels that two lines make narrower, widest first. Choice i puts the
@@ -872,11 +883,17 @@
   rows <- seq.int(start, n)
   # Of the row counts that give the same number of columns, the fewest.
   rows <- rows[!duplicated(ceiling(n / rows))]
+  # More rows make a legend beside the panel taller: an arrangement is kept
+  # only if it lies on the page.
+  kept <- NULL
   for (r in rows) {
     columns <- ceiling(n / r)
     arranged <- plot + ggplot2::guides(shape = .metro_role_guide(r, keys, top))
     trial <- if (r == rows[[1L]]) drawn else draw(arranged)
-    if (fits(trial)) return(trial)
+    if (short(trial)) {
+      if (fits(trial)) return(trial)
+      kept <- trial
+    }
     # ggplot2 fills the rows in turn, so key i is in column (i - 1) %% columns + 1.
     column <- (seq_len(n) - 1L) %% columns + 1L
     total <- vapply(widths, function(w) sum(tapply(w, column, max)), numeric(1))
@@ -896,8 +913,9 @@
       if (fits(tried) && short(tried)) return(tried)
     }
   }
-  # Nothing fits: keep the plain arrangement with the most rows.
-  trial
+  # Nothing fits: keep the plain arrangement with the most rows that lies on
+  # the page, or else the first one, as the plot arranges it.
+  if (is.null(kept)) drawn else kept
 }
 
 # The gtable's null-unit ratio already includes coord_fixed(), transformed
