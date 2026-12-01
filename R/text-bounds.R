@@ -183,10 +183,12 @@
 
 # The kind of text that the cell `name` of a plot's gtable holds, or NA: its
 # titles, legends, axes (`header` names the axis of the rank headers),
-# axis titles and tag. The panel draws its own labels.
+# axis titles and tag. The panel draws its own labels. A guide area of a
+# patchwork composition, patchwork::guide_area(), holds the legends that it
+# collects, each in a table of its own, as one legend.
 .metro_text_kind <- function(name, header = "") {
   if (name %in% c("title", "subtitle", "caption", "tag")) return(name)
-  if (startsWith(name, "guide-box")) return("legend")
+  if (startsWith(name, "guide-box") || identical(name, "panel-guide_area")) return("legend")
   if (identical(name, header)) return("header")
   if (startsWith(name, "axis-")) return("axis")
   if (grepl("^(xlab|ylab)-", name)) return("axis_title")
@@ -254,7 +256,8 @@
 # followed by "-k". It puts the axes of a panel that keeps its aspect ratio in
 # a table in the panel's cell, and a nested composition in a table of its
 # own; both are searched. The titles, legends and axes of every plot are
-# checked, as are the composition's own titles and collected legends. The
+# checked, as are the composition's own titles and the legends that it
+# collects, beside the plots or in a guide area. The
 # text of a MetroDAG plot belongs to its panel. Other text belongs to the
 # plot `owner` that holds the table: its configuration (`config`), the cell
 # of its rank headers (`header`) and whether its legend is beside its

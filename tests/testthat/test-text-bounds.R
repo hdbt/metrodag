@@ -498,3 +498,41 @@ test_that("an export refuses the text of a composition that runs off the page, a
   expect_true(is.na(issue$panel))
   expect_match(issue$message, "^The legend runs past the left and right edges of the page")
 })
+
+test_that("the legends that a composition collects into a guide area are checked as one legend", {
+  skip_if_not_installed("patchwork")
+  skip_if_not_installed("svglite")
+  skip_if(utils::packageVersion("ggplot2") < "3.5.2", "patchwork needs ggplot2 3.5.2 or later")
+  # patchwork puts each legend in a table of its own in the guide area. At
+  # 120 mm, both entries of the dotted arrow's legend run past the right
+  # edge of the page, and are reported once, as the legend.
+  legend <- do.call(metro_dag, c(list(.text_causal(), exposure = "X", outcome = "Y"), .text_edge))
+  area <- legend + patchwork::guide_area() + patchwork::plot_layout(guides = "collect")
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  error <- tryCatch(save_metro_dag(file, area, width = 120, height = 60), error = function(e) e)
+  expect_s3_class(error, "metrodag_render_error")
+  expect_match(conditionMessage(error), "^The legend runs [0-9.]+ mm past the right edge of the page\\.")
+  expect_identical(error$issues$type, "text_bounds")
+  expect_true(is.na(error$issues$panel))
+  expect_false(file.exists(file))
+  expect_warning(save_metro_dag(file, area, width = 120, height = 60, on_error = "warn"), "off the page",
+    fixed = TRUE)
+  expect_identical(.text_off_page(file),
+    c("Observed", "Assumed, uncertain, from earlier work in another cohort"))
+  # The title of an ordinary plot's legend is part of the legend, not a title
+  # of the plot.
+  cylinders <- ggplot2::ggplot(datasets::mtcars, ggplot2::aes(mpg, wt, colour = factor(cyl))) +
+    ggplot2::geom_point() + ggplot2::labs(colour = "Number of cylinders in the engine block of each car")
+  both <- cylinders + legend + patchwork::guide_area() +
+    patchwork::plot_layout(guides = "collect", widths = c(2, 2, 1))
+  issue <- .text_issues(diagnose_metro_dag(both, width = 160, height = 90, device = "svg"))
+  expect_identical(nrow(issue), 1L)
+  expect_true(is.na(issue$panel))
+  expect_match(issue$message, "^The legend runs [0-9.]+ mm past the right edge of the page\\.")
+  # Without legends to collect, the guide area is empty.
+  plain <- metro_dag(.text_causal(), exposure = "X", outcome = "Y", legend = FALSE) +
+    patchwork::guide_area() + patchwork::plot_layout(guides = "collect")
+  expect_identical(nrow(.text_issues(diagnose_metro_dag(plain, width = 120, height = 60, device = "svg"))),
+    0L)
+})
