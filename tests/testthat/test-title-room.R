@@ -132,6 +132,26 @@ test_that("titles too long for a drawing on a short page take the room the page 
   expect_identical(.svg_text_off_page(file), character())
 })
 
+test_that("titles of comparison panels are wrapped to the panels their cells leave", {
+  skip_if_not_installed("svglite")
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  views <- list(
+    `Unadjusted effect of the exposure on the outcome among people followed up over five waves` =
+      list(exposure = "X", outcome = "Y", unadjusted = TRUE),
+    `Adjusted for the confounder measured at the baseline assessment of the cohort` =
+      list(exposure = "X", outcome = "Y", adjusted = "C"))
+  # Two rows of panels, each over 190 mm tall, are exported 220 mm tall, or
+  # as tall as given. Before, the titles ran past the page at every width.
+  comparison <- compare_metro_dags(.titles_down(), views, ncol = 1, rank_labels = .titles_headers)
+  for (width in c(120, 180, 240)) {
+    save_metro_dag(file, comparison, width = width)
+    expect_identical(.svg_text_off_page(file), character())
+  }
+  save_metro_dag(file, comparison, width = 180, height = 300)
+  expect_identical(.svg_text_off_page(file), character())
+})
+
 test_that("a titled panel placed with as_metro_grob() keeps its titles in its cell", {
   skip_if_not_installed("patchwork")
   skip_if_not_installed("svglite")
