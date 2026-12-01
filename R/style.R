@@ -176,7 +176,10 @@ metro_style <- function(preset = "publication", edge_colour = NULL,
   if (!is.null(legend_title)) {
     if (!is.character(legend_title) || length(legend_title) != 1L || is.na(legend_title))
       stop("`legend_title` must be NULL or a single string.", call. = FALSE)
-    style$legend_title <- legend_title
+    # An empty title is kept as none: ggplot2 draws "" as a blank line above
+    # the keys, also where it draws the plot itself, as in a patchwork
+    # composition.
+    if (nzchar(legend_title)) style$legend_title <- legend_title
   }
   if (!is.null(palette)) {
     if (!is.character(palette) || !length(palette) || anyNA(palette))

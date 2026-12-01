@@ -157,6 +157,23 @@ test_that("an empty legend title draws none", {
   guided <- metro_dag(layout, exposure = "X", outcome = "Y", style = metro_style(legend_position = "right")) +
     ggplot2::guides(shape = ggplot2::guide_legend(title = ""))
   expect_identical(drawn(guided, 180)$title, "")
+  # The style keeps an empty title as none, so the legend has no title also
+  # where ggplot2 draws the plot alone, as patchwork draws each plot of a
+  # composition. Before, it took a blank line above the keys there: beside
+  # the drawing, and from ggplot2 3.5.0 above or below it too.
+  expect_null(metro_style(legend_title = "")$legend_title)
+  plain <- function(q) {
+    grDevices::pdf(NULL, width = 180 / 25.4, height = 4)
+    on.exit(grDevices::dev.off(), add = TRUE)
+    box <- metrodag:::.metro_legend_grob(ggplot2::ggplotGrob(q))
+    c(grid::convertWidth(grid::grobWidth(box), "mm", valueOnly = TRUE),
+      grid::convertHeight(grid::grobHeight(box), "mm", valueOnly = TRUE))
+  }
+  for (position in c("bottom", "right")) {
+    styled <- function(...) metro_dag(layout, exposure = "X", outcome = "Y", adjusted = "C",
+      style = metro_style(legend_position = position, ...))
+    expect_equal(plain(styled(legend_title = "")), plain(styled()))
+  }
 })
 
 test_that("a shape scale or guide added to the plot keeps each key's symbol with its role", {
