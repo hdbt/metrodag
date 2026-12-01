@@ -339,9 +339,12 @@
     "; the figure was drawn without the affected elements, and with the text off the page (on_error = \"warn\")" else
     "; the figure was drawn without the affected elements (on_error = \"warn\")")
   # The note on a limited automatic height gives the whole figure's need.
+  # The panels estimate the size that their arrows and stations need, which
+  # need not bring back text that runs off the page.
   note <- !is.null(limited) && .metro_height_helps(errors, state)
   if (!note && !is.null(state$min_size) && nrow(errors) > 1L) message <- paste0(message,
-    " Altogether the figure needs about ", .metro_size_text(state$min_size, units), " at these sizes.")
+    if (any(text)) " Altogether its arrows and stations need about " else " Altogether the figure needs about ",
+    .metro_size_text(state$min_size, units), " at these sizes.")
   if (note) message <- paste(message, .metro_height_note(limited, state$min_size))
   if (any(errors$type %in% .metro_size_issue_types)) message <- paste0(message, hint)
   condition <- structure(list(message = message, call = NULL, issues = errors),
@@ -355,10 +358,12 @@
 # it were taller: its panels estimated a taller figure, or every error is one
 # that more room fixes. Collapsed routes, stations drawn at one point, render
 # errors and coordinate limits that cut the graph are not fixed by any size.
-# Nor is text that runs off the left or right edge of the page fixed by a
-# taller figure, so text off the page does not count as fixed either.
+# Nor is text off the page: a taller figure does not bring back text that
+# runs off the left or right edge, and the height that the panels estimate
+# is the one their arrows and stations need, not the one their text needs.
 .metro_height_helps <- function(issues, state) {
   errors <- issues$type[issues$severity == "error"]
+  if ("text_bounds" %in% errors) return(FALSE)
   "height" %in% names(state$min_size) || (length(errors) > 0L && !isTRUE(state$coincident) &&
     all(errors %in% c("edge_short", "edge_station", "edge_endpoint", "station_overlap")))
 }

@@ -303,6 +303,50 @@ test_that("text off the page is a size problem for the millimetre hint but not f
   issues <- data.frame(type = c("edge_short", "text_bounds"), severity = "error")
   expect_false(.metro_height_helps(issues, new.env()))
   expect_true(.metro_height_helps(issues[1L, , drop = FALSE], new.env()))
+  # Nor does the height that the panels estimate for their arrows and
+  # stations bring it back.
+  state <- new.env(parent = emptyenv())
+  state$min_size <- c(height = 300)
+  expect_false(.metro_height_helps(issues, state))
+  expect_true(.metro_height_helps(issues[1L, , drop = FALSE], state))
+})
+
+test_that("the size that arrows and stations need is not given as the figure's when text is off the page", {
+  p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE)
+  # Report problems of `types` from a panel that estimates `size`, as an
+  # export does, with an automatic height limited to 220 mm when `limited`.
+  collected <- function(types, size, limited = NULL) {
+    draw <- function(plot) {
+      layer <- Find(function(l) inherits(l$geom, "GeomMetroDag"), plot$layers)
+      config <- layer$geom_params$config
+      config$diagnostic_state$min_size <- size
+      for (type in types) .metro_render_report(config, type, "error", "A drawing problem.")
+    }
+    tryCatch(.metro_draw_collected(p, draw, limited), error = conditionMessage)
+  }
+  expect_identical(collected(c("edge_short", "edge_station"), c(width = 50)), paste("2 drawing problems",
+    "at this size. First: A drawing problem. Altogether the figure needs about 50 mm width at these sizes."))
+  expect_identical(collected(c("edge_short", "text_bounds"), c(width = 50)), paste("2 drawing problems",
+    "at this size. First: A drawing problem. Altogether its arrows and stations need about 50 mm width",
+    "at these sizes."))
+  # The note on an automatic height limited to 220 mm names the height that
+  # the figure needs only when no text is off the page.
+  limited <- list(height = 300, scale = 1, factor = 1, columns = FALSE)
+  expect_match(collected(c("edge_short", "edge_station"), c(height = 300), limited),
+    "Automatic height was limited to 220 mm; this figure needs about 300 mm. Pass `height = 300`.", fixed = TRUE)
+  stated <- collected(c("edge_short", "text_bounds"), c(height = 300), limited)
+  expect_false(grepl("Automatic height", stated, fixed = TRUE))
+  expect_match(stated, "Altogether its arrows and stations need about 300 mm height at these sizes.", fixed = TRUE)
+  # An export whose arrows need 50 mm and whose legend is wider than that.
+  long <- "Assumed, uncertain, from earlier work in another cohort, with a longer text still"
+  wide <- metro_dag(.text_down(), exposure = "X", outcome = "Y", node_size = 9,
+    edge_style = list("C->Y" = list(linetype = "dotted")), edge_legend = c(dotted = long))
+  file <- tempfile(fileext = ".pdf")
+  on.exit(unlink(file), add = TRUE)
+  error <- tryCatch(save_metro_dag(file, wide, width = 40), error = function(e) e)
+  expect_true(all(c("edge_short", "text_bounds") %in% error$issues$type))
+  expect_match(conditionMessage(error), "Altogether its arrows and stations need about [0-9]+ mm width")
+  expect_false(file.exists(file))
 })
 
 test_that("a plot placed in a composition is measured against the page, not its cell", {
