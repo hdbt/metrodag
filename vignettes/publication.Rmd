@@ -336,6 +336,15 @@ to write such a figure unless it is also given `on_error = "warn"`. Either way,
 the figure is then marked in one corner, for example "Incomplete: 2 arrows not
 drawn", so that it cannot pass for the complete one.
 
+`save_metro_dag()` also refuses a figure whose title, legend, rank header or
+label runs off the page, as a long legend entry or rank header can in a
+single column. The error names the text, the edge it crosses and by how much,
+and `diagnose_metro_dag()` lists it as `text_bounds`. Text is measured where
+the device draws it, so a figure placed in a composition with
+`as_metro_grob()` is measured against the whole page. Printing only warns
+about such text, so that a small preview pane still shows the figure, and
+`on_error = "warn"` writes it as it is drawn, without a mark.
+
 ## Diagnose problems systematically
 
 `diagnose_metro_dag()` renders privately using the requested output format. Its
@@ -347,6 +356,7 @@ numbers. Use the same width, height, font, and format as the final export.
 | Labels overlap | Increase the width, use concise labels, or allow automatic wrapping |
 | One label touches an arrow | Inspect a small `label_nudge` at the final size |
 | Arrow or station clearance fails | Give the complete graph more physical space |
+| A legend, rank header or label runs off the page | Widen the figure, shorten the text, or move a side legend below the drawing |
 | A long comparison title squeezes a panel | Use `ncol = 1`, shorten the title, or increase dimensions |
 | A temporal rank is rejected | Check that every arrow goes to a strictly higher rank |
 | A custom layout has a collapsed or incomplete route | Recompute the layout from the graph |

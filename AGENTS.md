@@ -33,7 +33,8 @@ new test file there only if it is fast and covers a public workflow.
 - **Nothing causal is inferred.** Roles come only from the caller; plotting
   never runs dagitty checks implicitly.
 - **Fail loudly on export.** `save_metro_dag()` refuses to write a figure that
-  cannot fit every arrow and station unless `on_error = "warn"`.
+  cannot fit every arrow and station, or whose text runs off the page, unless
+  `on_error = "warn"`.
 - **ggplot2 >= 3.4.0 is supported.** Run the CRAN selection against ggplot2
   3.4.4 before merging (see `CONTRIBUTING.md`).
 - **Layout tests assert invariants** (crossings, bends, clearances,

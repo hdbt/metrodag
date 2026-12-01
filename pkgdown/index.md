@@ -124,8 +124,9 @@ measured variables that meets the adjustment criterion for the total effect.
   `ggplot2::labs()` still work.
 - **Text is measured on the output device.** `ggplot2::ggsave()` works, but
   `save_metro_dag()` adds journal column widths and automatic height, and
-  refuses to write a figure that cannot fit every arrow. Check the figure with
-  `diagnose_metro_dag()` at its final width and format.
+  refuses to write a figure that cannot fit every arrow or keep its text on
+  the page. Check the figure with `diagnose_metro_dag()` at its final width
+  and format.
 
 ## Cite metrodag
 
