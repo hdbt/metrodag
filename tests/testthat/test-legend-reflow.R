@@ -277,7 +277,12 @@ test_that("titles beside a legend that a theme moved are wrapped to the panel th
   for (side in c("left", "right")) {
     themed <- .reflow_six(estimand = estimand) + ggplot2::theme(legend.position = side)
     styled <- .reflow_six(estimand = estimand, style = metro_style(legend_position = side))
-    for (width in c(100, 120)) {
+    # The legend takes one column only where the column lies on the page.
+    # The legends of ggplot2 3.4 are taller: there it does at 120 mm, but not
+    # at 100 mm, where the legend keeps its rows and the figure fails its
+    # size checks.
+    widths <- if (utils::packageVersion("ggplot2") >= "3.5.0") c(100, 120) else c(120, 130)
+    for (width in widths) {
       drawn <- .reflow_arrangement(themed, width)
       expected <- .reflow_arrangement(styled, width)
       # Before, the title and subtitle were wrapped to the narrow drawing that
