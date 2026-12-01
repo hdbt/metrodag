@@ -511,9 +511,10 @@
 #' * `text_bounds` (error): a title, subtitle, caption, legend, rank header
 #'   or the label of `node` runs off the page, as the device draws it, by
 #'   more than 0.25 mm; `message` names the text, the edge it crosses and by
-#'   how much. The page is the whole device: a plot placed with
-#'   [as_metro_grob()] in a composition is measured against the page, not
-#'   its cell. Nothing is left out of the drawing, so with
+#'   how much. The page is the whole device: a plot in a patchwork
+#'   composition, added directly or placed with [as_metro_grob()], is
+#'   measured against the page, not its cell. Nothing is left out of the
+#'   drawing, so with
 #'   `on_error = "warn"` [save_metro_dag()] writes the figure as drawn,
 #'   without marking it. A plot that is printed, or drawn in any other way
 #'   than by an export, reports this as a warning. What helps depends on
@@ -521,10 +522,11 @@
 #'   the left or right edge, a taller one for a legend beside the drawing
 #'   that runs off the top or bottom, shorter text, the legend below the
 #'   drawing with `metro_style(legend_position = "bottom")`, or a label
-#'   moved inwards with `label_nudge`. In a composition, the titles, legend
-#'   and rank headers of a MetroDAG plot added directly, rather than with
-#'   [as_metro_grob()], are drawn by patchwork and are not checked; its
-#'   labels are.
+#'   moved inwards with `label_nudge`. In a composition, the titles, legends
+#'   and axes of every plot are checked, and the composition's own titles
+#'   and collected legend; `panel` is missing for text of no MetroDAG
+#'   panel, such as the title of `patchwork::plot_annotation()` or the
+#'   shared legend of a comparison.
 #' * `arrowhead_overlap` (warning): the arrowheads of `from` -> `node` and
 #'   `other_node` -> `node` overlap, outlines included. Arrivals are spread
 #'   up to one arrowhead width apart around a station as far as their routes

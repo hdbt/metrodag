@@ -340,10 +340,10 @@ drawn", so that it cannot pass for the complete one.
 label runs off the page, as a long legend entry or rank header can in a
 single column. The error names the text, the edge it crosses and by how much,
 and `diagnose_metro_dag()` lists it as `text_bounds`. Text is measured where
-the device draws it, so a figure placed in a composition with
-`as_metro_grob()` is measured against the whole page. Printing only warns
-about such text, so that a small preview pane still shows the figure, and
-`on_error = "warn"` writes it as it is drawn, without a mark.
+the device draws it, so the text of every plot in a composition, and the
+composition's own titles, are measured against the whole page. Printing only
+warns about such text, so that a small preview pane still shows the figure,
+and `on_error = "warn"` writes it as it is drawn, without a mark.
 
 ## Diagnose problems systematically
 

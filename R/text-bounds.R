@@ -1,5 +1,6 @@
 # Text off the page. The titles, legends and rank headers that ggplot2 draws
-# around a MetroDAG panel, and the labels that metrodag draws in it, are
+# around a MetroDAG panel, those of the other plots of a composition and of
+# the composition itself, and the labels that metrodag draws in a panel, are
 # measured where grid draws them, in device coordinates, and reported as
 # `text_bounds` when they reach past an edge of the device. The page is the
 # device: a plot drawn in part of the page, as a cell of a composition, is
@@ -165,15 +166,20 @@
   NA_character_
 }
 
+# The cell of a plot's gtable that holds the rank headers of its MetroDAG
+# panel, which has the configuration `config` and is drawn with flipped
+# coordinates when `flipped`; "" when it has none.
+.metro_header_cell <- function(config, flipped) {
+  if (is.null(config$rank_header)) return("")
+  element <- .metro_header_element(config$rank_header$side, flipped)[1L]
+  paste0("axis-", c(axis.text.x.top = "t", axis.text.y.right = "r", axis.text.y.left = "l",
+    axis.text.x.bottom = "b")[[element]])
+}
+
 # The gtable `table` of `plot`, whose MetroDAG panel has the configuration
 # `config`, with its text measured as it is drawn, as items of `record`.
 .metro_probe_table <- function(table, plot, config, record) {
-  header <- ""
-  if (!is.null(config$rank_header)) {
-    element <- .metro_header_element(config$rank_header$side, inherits(plot$coordinates, "CoordFlip"))[1L]
-    header <- paste0("axis-", c(axis.text.x.top = "t", axis.text.y.right = "r", axis.text.y.left = "l",
-      axis.text.x.bottom = "b")[[element]])
-  }
+  header <- .metro_header_cell(config, inherits(plot$coordinates, "CoordFlip"))
   # Whether a legend is drawn beside the drawing. ggplot2 before 3.5 names
   # every legend box "guide-box"; its side is then the theme's position.
   boxes <- grepl("^guide-box", table$layout$name) & !vapply(table$grobs, inherits, logical(1), "zeroGrob")
@@ -186,6 +192,67 @@
     if (is.na(kind)) next
     item <- .metro_text_item(record, kind, config, beside)
     table$grobs[[i]] <- .metro_measure_text(table$grobs[[i]], record, item)
+  }
+  table
+}
+
+# The configuration of the first MetroDAG panel in `grob`, or NULL. A plot
+# placed with as_metro_grob() and a comparison measure their own text.
+.metro_panel_config <- function(grob) {
+  if (inherits(grob, "metrodag_grob")) return(grob$config)
+  if (inherits(grob, c("metrodag_plot_grob", "metrodag_comparison_grob"))) return(NULL)
+  children <- if (inherits(grob, "gtable")) grob$grobs else if (inherits(grob, "gTree")) grob$children
+  for (child in children) {
+    config <- .metro_panel_config(child)
+    if (!is.null(config)) return(config)
+  }
+  NULL
+}
+
+# Whether a plot's legend is beside its drawing: whether a legend box among
+# the cells `layout` of a gtable, which hold `grobs`, shares rows with the
+# plot's panel but not its columns.
+.metro_legend_beside <- function(layout, grobs) {
+  base <- sub("-[0-9]+$", "", layout$name)
+  boxes <- which(startsWith(base, "guide-box") & !vapply(grobs, inherits, logical(1), "zeroGrob"))
+  panels <- which(startsWith(base, "panel"))
+  for (b in boxes) for (p in panels) if (layout$t[b] <= layout$b[p] && layout$b[b] >= layout$t[p] &&
+    (layout$r[b] < layout$l[p] || layout$l[b] > layout$r[p])) return(TRUE)
+  FALSE
+}
+
+# The gtable `table` of a patchwork composition, as patchwork::patchworkGrob()
+# builds it, with its text measured as it is drawn, as items of `record`.
+# patchwork names the cells of the k-th plot of a composition as ggplot2 does,
+# followed by "-k". It puts the axes of a panel that keeps its aspect ratio in
+# a table in the panel's cell, and a nested composition in a table of its
+# own; both are searched. The titles, legends and axes of every plot are
+# checked, as are the composition's own titles and collected legends. The
+# text of a MetroDAG plot belongs to its panel. Other text belongs to the
+# plot `owner` that holds the table: its configuration (`config`), the cell
+# of its rank headers (`header`) and whether its legend is beside its
+# drawing (`beside`). For the composition itself, that is no panel, as for
+# the shared legend of a comparison.
+.metro_probe_composition <- function(table, record, owner) {
+  name <- table$layout$name
+  base <- sub("-[0-9]+$", "", name)
+  plot <- ifelse(base == name, "", sub("^.*-", "", name))
+  owners <- list()
+  for (k in setdiff(unique(plot), "")) {
+    cells <- which(plot == k & base != "patchwork-table")
+    config <- NULL
+    for (i in cells) if (is.null(config)) config <- .metro_panel_config(table$grobs[[i]])
+    owners[[k]] <- if (is.null(config)) owner else list(config = config,
+      header = .metro_header_cell(config, isTRUE(config$flipped)),
+      beside = .metro_legend_beside(table$layout[cells, , drop = FALSE], table$grobs[cells]))
+  }
+  for (i in seq_along(table$grobs)) {
+    own <- if (nzchar(plot[i])) owners[[plot[i]]] else owner
+    kind <- .metro_text_kind(base[i], own$header)
+    if (!is.na(kind)) table$grobs[[i]] <- .metro_measure_text(table$grobs[[i]], record,
+      .metro_text_item(record, kind, own$config, own$beside)) else
+      if (inherits(table$grobs[[i]], "gtable"))
+        table$grobs[[i]] <- .metro_probe_composition(table$grobs[[i]], record, own)
   }
   table
 }

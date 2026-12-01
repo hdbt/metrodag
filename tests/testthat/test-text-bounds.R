@@ -371,3 +371,57 @@ test_that("a plot placed in a composition is measured against the page, not its 
   expect_identical(issue$node, "C")
   expect_match(issue$message, "past the left edge of the page", fixed = TRUE)
 })
+
+test_that("an export refuses the text of a composition that runs off the page, as patchwork draws it", {
+  skip_if_not_installed("patchwork")
+  skip_if_not_installed("svglite")
+  skip_if(utils::packageVersion("ggplot2") < "3.5.2", "patchwork needs ggplot2 3.5.2 or later")
+  piece <- metro_dag(.text_causal(), exposure = "X", outcome = "Y", rank_labels = .text_headers,
+    style = metro_style(legend_position = "right"))
+  other <- metro_dag(.text_causal(), exposure = "M", outcome = "Y", legend = FALSE)
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  # Added directly and stacked at 85 mm, the piece has its first header off
+  # the page, as on its own. Its headers also overlap there, which is a
+  # warning.
+  stacked <- piece / other
+  error <- tryCatch(suppressWarnings(save_metro_dag(file, stacked, width = 85, height = 120)),
+    error = function(e) e)
+  expect_s3_class(error, "metrodag_render_error")
+  expect_match(conditionMessage(error),
+    "^The rank header \"Baseline assessment\" runs [0-9.]+ mm past the left edge of the page\\.")
+  expect_identical(error$issues$panel[error$issues$type == "text_bounds"], "1")
+  expect_false(file.exists(file))
+  warned <- character()
+  withCallingHandlers(save_metro_dag(file, stacked, width = 85, height = 120, on_error = "warn"),
+    warning = function(w) {
+      warned <<- c(warned, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+  expect_true(any(grepl("the figure was drawn with that text off the page", warned, fixed = TRUE)))
+  expect_identical(.text_off_page(file), "Baseline assessment")
+  expect_identical(nrow(.text_issues(diagnose_metro_dag(stacked, width = 100, height = 120, device = "svg"))),
+    0L)
+  # A plot's own title belongs to its panel, the caption of the composition
+  # to none, and the export writes them as drawn on request.
+  long <- "Effect of the exposure on the outcome among people followed up over five waves of the study"
+  titled <- metro_dag(.text_causal(), exposure = "X", outcome = "Y") + ggplot2::labs(title = long) + other +
+    patchwork::plot_annotation(caption = long)
+  report <- diagnose_metro_dag(titled, width = 120, height = 50, device = "svg")
+  expect_false(report$ok)
+  issue <- .text_issues(report)
+  expect_identical(nrow(issue), 2L)
+  expect_match(issue$message[issue$panel %in% "1"], "^The title runs [0-9.]+ mm past the right edge")
+  expect_match(issue$message[is.na(issue$panel)], "^The caption runs [0-9.]+ mm past the left edge")
+  expect_warning(save_metro_dag(file, titled, width = 120, height = 50, on_error = "warn"), "off the page",
+    fixed = TRUE)
+  expect_identical(.text_off_page(file), c(long, long))
+  # A legend that patchwork collects from the plots belongs to no panel.
+  legend <- do.call(metro_dag, c(list(.text_causal(), exposure = "X", outcome = "Y"), .text_edge))
+  collected <- legend / other + patchwork::plot_layout(guides = "collect") +
+    patchwork::plot_annotation(theme = ggplot2::theme(legend.position = "bottom"))
+  issue <- .text_issues(diagnose_metro_dag(collected, width = 85, height = 120, device = "svg"))
+  expect_identical(nrow(issue), 1L)
+  expect_true(is.na(issue$panel))
+  expect_match(issue$message, "^The legend runs past the left and right edges of the page")
+})
