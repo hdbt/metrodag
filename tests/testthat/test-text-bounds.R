@@ -536,3 +536,31 @@ test_that("the legends that a composition collects into a guide area are checked
   expect_identical(nrow(.text_issues(diagnose_metro_dag(plain, width = 120, height = 60, device = "svg"))),
     0L)
 })
+
+test_that("the text of cells that patchwork joins is checked cell by cell", {
+  skip_if_not_installed("patchwork")
+  skip_if(utils::packageVersion("ggplot2") < "3.5.2", "patchwork needs ggplot2 3.5.2 or later")
+  skip_if(utils::packageVersion("patchwork") < "1.3.0", "free(type = ) needs patchwork 1.3.0 or later")
+  # free(type = "space") joins the cells on each side of a plot's drawing
+  # into one, named after them, such as "guide-box-bottom; caption".
+  long <- "Effect of the exposure on the outcome among people followed up over five waves of the study"
+  plain <- metro_dag(.text_causal(), exposure = "X", outcome = "Y", legend = FALSE)
+  captioned <- plain + ggplot2::labs(caption = long)
+  report <- diagnose_metro_dag(patchwork::free(captioned, type = "space") + plain, width = 120, height = 60,
+    device = "svg")
+  issue <- .text_issues(report)
+  expect_identical(nrow(issue), 1L)
+  expect_identical(issue$panel, "1")
+  expect_identical(issue$suggestion, "Make the figure wider, or shorten the text.")
+  expect_match(issue$message, "^The caption runs [0-9.]+ mm past the left edge of the page\\.")
+  # A legend below the drawing, which shares that cell, is a legend.
+  edge <- .text_edge
+  edge$edge_legend[["dotted"]] <- paste(edge$edge_legend[["dotted"]], "and more words to make it wider still")
+  legended <- do.call(metro_dag, c(list(.text_causal(), exposure = "X", outcome = "Y",
+    style = metro_style(legend_position = "bottom")), edge)) + ggplot2::labs(caption = long)
+  report <- diagnose_metro_dag(patchwork::free(legended, type = "space") + plain, width = 120, height = 80,
+    device = "svg")
+  issue <- .text_issues(report)
+  expect_identical(issue$panel, c("1", "1"))
+  expect_identical(sort(sub(" runs.*", "", issue$message)), c("The caption", "The legend"))
+})

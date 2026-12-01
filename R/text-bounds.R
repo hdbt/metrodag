@@ -185,8 +185,12 @@
 # titles, legends, axes (`header` names the axis of the rank headers),
 # axis titles and tag. The panel draws its own labels. A guide area of a
 # patchwork composition, patchwork::guide_area(), holds the legends that it
-# collects, each in a table of its own, as one legend.
+# collects, each in a table of its own, as one legend. patchwork names a
+# table that joins several cells after them, as "guide-box-bottom;
+# caption" for patchwork::free(type = "space"); such a table holds no one
+# kind, and its cells are taken one by one.
 .metro_text_kind <- function(name, header = "") {
+  if (grepl(";", name, fixed = TRUE)) return(NA_character_)
   if (name %in% c("title", "subtitle", "caption", "tag")) return(name)
   if (startsWith(name, "guide-box") || identical(name, "panel-guide_area")) return("legend")
   if (identical(name, header)) return("header")
