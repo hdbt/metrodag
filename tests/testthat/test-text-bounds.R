@@ -180,6 +180,30 @@ test_that("a label off the page is text_bounds, and one past the margin but on t
   expect_identical(report$issues$node[report$issues$type == "label_bounds"], "Y")
 })
 
+test_that("a tag, an axis title or an axis label off the page is text_bounds too", {
+  # The help of save_metro_dag() and diagnose_metro_dag() names them.
+  p <- metro_dag(.text_causal(), exposure = "X", outcome = "Y", legend = FALSE)
+  tagged <- p + ggplot2::labs(tag = "Figure 2: assumed causal structure") +
+    ggplot2::theme(plot.tag.position = c(0.9, 0.95))
+  issue <- .text_issues(diagnose_metro_dag(tagged, width = 85))
+  expect_identical(issue$severity, "error")
+  expect_match(issue$message, "^The tag runs [0-9.]+ mm past the right edge of the page\\.")
+  titled <- p + ggplot2::labs(x = "Calendar time since the start of the cohort study in years") +
+    ggplot2::theme(axis.title.x = ggplot2::element_text(hjust = 0.9))
+  issue <- .text_issues(diagnose_metro_dag(titled, width = 60))
+  expect_identical(issue$severity, "error")
+  expect_match(issue$message, "^The axis title runs [0-9.]+ mm past the left edge of the page\\.")
+  skip_if_not_installed("patchwork")
+  skip_if(utils::packageVersion("ggplot2") < "3.5.2", "patchwork needs ggplot2 3.5.2 or later")
+  ordinary <- ggplot2::ggplot(data.frame(x = c("A", "A category whose name is long"), y = 1:2),
+    ggplot2::aes(x, y)) + ggplot2::geom_point() + ggplot2::theme(axis.text.x = ggplot2::element_text(hjust = 0))
+  issue <- .text_issues(diagnose_metro_dag(p + ordinary, width = 120, height = 50))
+  expect_identical(issue$severity, "error")
+  expect_true(is.na(issue$panel))
+  expect_match(issue$message,
+    "^The axis label \"A category whose name is long\" runs [0-9.]+ mm past the right edge of the page\\.")
+})
+
 test_that("a label reaches below its last baseline by the descent of its own glyphs", {
   # Placement keeps a label 0.4 mm inside its bounds, which reach the bottom
   # edge of the page where no legend or caption takes the room. There, the

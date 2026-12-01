@@ -118,8 +118,9 @@ less, so none is drawn. Increase the width or reduce \code{ncol} in
 \item \code{render_error} (error): drawing stopped with an error, for example from
 an added layer or scale; \code{message} gives it. Check the plot, its layers
 and scales, the device options and the figure size.
-\item \code{text_bounds} (error): a title, subtitle, caption, legend, rank header
-or the label of \code{node} runs off the page, as the device draws it, by
+\item \code{text_bounds} (error): a title, subtitle, caption, legend, rank header,
+axis title, axis label or tag, or the label of \code{node}, runs off the
+page, as the device draws it, by
 more than 0.25 mm; \code{message} names the text, the edge it crosses and by
 how much. The page is the whole device: a plot in a patchwork
 composition, added directly or placed with \code{\link[=as_metro_grob]{as_metro_grob()}}, is

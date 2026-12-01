@@ -508,8 +508,9 @@
 #' * `render_error` (error): drawing stopped with an error, for example from
 #'   an added layer or scale; `message` gives it. Check the plot, its layers
 #'   and scales, the device options and the figure size.
-#' * `text_bounds` (error): a title, subtitle, caption, legend, rank header
-#'   or the label of `node` runs off the page, as the device draws it, by
+#' * `text_bounds` (error): a title, subtitle, caption, legend, rank header,
+#'   axis title, axis label or tag, or the label of `node`, runs off the
+#'   page, as the device draws it, by
 #'   more than 0.25 mm; `message` names the text, the edge it crosses and by
 #'   how much. The page is the whole device: a plot in a patchwork
 #'   composition, added directly or placed with [as_metro_grob()], is
