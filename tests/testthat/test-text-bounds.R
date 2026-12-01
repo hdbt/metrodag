@@ -1,0 +1,427 @@
+# Text that runs off the page is reported as text_bounds: an error when the
+# figure is exported, so that save_metro_dag() refuses to write it, and a
+# warning when it is printed. Titles, legends and rank headers are measured
+# where grid draws them, and labels where metrodag places them, on the
+# device: the page is the whole device.
+
+.text_headers <- c("Baseline assessment", "Wave 1", "Wave 2", "Wave 3", "End of study")
+.text_causal <- .test_once(function() layout_metro_dag(metrodag_examples("causal")))
+.text_down <- .test_once(function() layout_metro_dag(metrodag_examples("causal"), direction = "down"))
+.text_edge <- list(edge_style = list("C->Y" = list(linetype = "dotted")),
+  edge_legend = c(dotted = "Assumed, uncertain, from earlier work in another cohort"))
+.text_views <- list(
+  A = list(exposure = "X", outcome = "Y", unadjusted = TRUE),
+  B = list(exposure = "X", outcome = "Y", adjusted = "C"),
+  C = list(exposure = "X", outcome = "Y", selected = "S"),
+  D = list(exposure = "X", outcome = "Y", unobserved = "U"))
+
+# The text_bounds rows of a diagnostics report.
+.text_issues <- function(report) report$issues[report$issues$type == "text_bounds", , drop = FALSE]
+
+# The strings that an SVG file has off the page by more than 0.25 mm.
+.text_off_page <- function(file) .svg_text_off_page(file, slack = 0.25 * 72 / 25.4)
+
+# The issues of the drawing warnings given while `code` runs.
+.text_warned <- function(code) {
+  issues <- NULL
+  withCallingHandlers(code, warning = function(w) {
+    if (!is.null(w$issues)) issues <<- rbind(issues, w$issues)
+    invokeRestart("muffleWarning")
+  })
+  issues
+}
+
+test_that("an export refuses a legend that runs off the page, and writes it as drawn on request", {
+  skip_if_not_installed("svglite")
+  # At 85 mm the dotted arrow's legend entry is wider than the page, at any
+  # height.
+  p <- do.call(metro_dag, c(list(.text_down(), exposure = "X", outcome = "Y",
+    rank_labels = .text_headers), .text_edge))
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  for (height in list(NULL, 150, 400)) {
+    error <- tryCatch(save_metro_dag(file, p, width = 85, height = height), error = function(e) e)
+    expect_s3_class(error, "metrodag_render_error")
+    expect_match(conditionMessage(error),
+      "^The legend runs [0-9.]+ mm past the right edge of the page\\. Make the figure wider")
+    expect_identical(error$issues$type, "text_bounds")
+    expect_false(file.exists(file))
+  }
+  report <- diagnose_metro_dag(p, width = 85, device = "svg")
+  expect_false(report$ok)
+  issue <- .text_issues(report)
+  expect_identical(nrow(issue), 1L)
+  expect_identical(issue$severity, "error")
+  expect_identical(issue$panel, "1")
+  expect_true(is.na(issue$node))
+  expect_match(issue$suggestion, "Make the figure wider, or shorten the legend's entries", fixed = TRUE)
+  # Nothing is left out, so on_error = "warn" writes the figure as drawn,
+  # without the stamp of an incomplete drawing. The text that the export
+  # reported is the text that the file has off the page.
+  expect_warning(save_metro_dag(file, p, width = 85, on_error = "warn"),
+    "the figure was drawn with that text off the page (on_error = \"warn\")", fixed = TRUE)
+  expect_identical(.text_off_page(file), "Assumed, uncertain, from earlier work in another cohort")
+  expect_false(any(grepl("Incomplete", readLines(file, warn = FALSE), fixed = TRUE)))
+  # A wider figure has the legend on the page, and so has a legend whose
+  # text the theme leaves out.
+  expect_identical(nrow(.text_issues(diagnose_metro_dag(p, width = 120, device = "svg"))), 0L)
+  blank <- p + ggplot2::theme(legend.text = ggplot2::element_blank())
+  expect_identical(nrow(.text_issues(diagnose_metro_dag(blank, width = 85, device = "svg"))), 0L)
+})
+
+test_that("a rank header off the page stops an export but only warns when the plot is printed", {
+  skip_if_not_installed("svglite")
+  # The first header is centred on the first rank, near the edge of a
+  # drawing that the legend beside it narrows.
+  p <- metro_dag(.text_causal(), exposure = "X", outcome = "Y", rank_labels = .text_headers,
+    style = metro_style(legend_position = "right"))
+  report <- diagnose_metro_dag(p, width = 85, device = "svg")
+  issue <- .text_issues(report)
+  expect_identical(nrow(issue), 1L)
+  expect_match(issue$message,
+    "^The rank header \"Baseline assessment\" runs [0-9.]+ mm past the left edge of the page\\.")
+  expect_match(issue$suggestion, "Make the figure wider", fixed = TRUE)
+  expect_match(issue$suggestion, "metro_style(legend_position = \"bottom\")", fixed = TRUE)
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  expect_error(suppressWarnings(save_metro_dag(file, p, width = 85)), "The rank header \"Baseline assessment\"",
+    fixed = TRUE)
+  issues <- .text_warned(save_metro_dag(file, p, width = 85, on_error = "warn"))
+  expect_identical(issues$message[issues$type == "text_bounds"], issue$message)
+  expect_identical(.text_off_page(file), "Baseline assessment")
+  # Printed on a device of the same size, the header is a warning, whatever
+  # on_error, and the plot is drawn.
+  grDevices::pdf(NULL, width = report$dimensions[["width"]] / 25.4,
+    height = report$dimensions[["height"]] / 25.4)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  printed <- .text_warned(print(p))
+  expect_identical(printed$severity[printed$type == "text_bounds"], "warning")
+  expect_match(printed$message[printed$type == "text_bounds"], "The rank header \"Baseline assessment\"",
+    fixed = TRUE)
+  # Headers that the theme leaves out are not checked.
+  blank <- p + ggplot2::theme(axis.text.x.top = ggplot2::element_blank())
+  expect_identical(nrow(.text_issues(diagnose_metro_dag(blank, width = 85, device = "svg"))), 0L)
+})
+
+test_that("comparison panels and their shared legend report text off the page", {
+  # In a 2 x 2 comparison 120 mm wide, the first header of each panel in the
+  # left column starts off the page.
+  cmp <- compare_metro_dags(.text_causal(), .text_views, rank_labels = .text_headers)
+  issue <- .text_issues(diagnose_metro_dag(cmp, width = 120))
+  expect_setequal(issue$panel, c("1", "3"))
+  expect_true(all(grepl("^The rank header \"Baseline assessment\" runs [0-9.]+ mm past the left edge",
+    issue$message)))
+  # The shared legend belongs to no panel, and still stops the export.
+  long <- "Assumed,uncertain,from-earlier-work-in-another-cohort-with-another-design"
+  cmp <- compare_metro_dags(.text_causal(), .text_views[1:2], ncol = 1,
+    edge_style = .text_edge$edge_style, edge_legend = c(dotted = long))
+  issue <- .text_issues(diagnose_metro_dag(cmp, width = 85))
+  expect_identical(nrow(issue), 1L)
+  expect_true(is.na(issue$panel))
+  expect_match(issue$message, "^The legend runs [0-9.]+ mm past the right edge of the page")
+  file <- tempfile(fileext = ".pdf")
+  on.exit(unlink(file), add = TRUE)
+  expect_error(save_metro_dag(file, cmp, width = 85), "The legend runs", class = "metrodag_render_error")
+  expect_false(file.exists(file))
+})
+
+test_that("a legend beside the drawing that is taller than the page is reported", {
+  groups <- stats::setNames(as.list(c("C", "M", "S", "U")),
+    c("Confounders measured at baseline", "Mediators", "Selection variables", "Unmeasured"))
+  tall <- function(position) metro_dag(.text_causal(), exposure = "X", outcome = "Y", adjusted = "C",
+    unobserved = "U", selected = "S", node_groups = groups, style = metro_style(legend_position = position),
+    edge_style = list("C->Y" = list(linetype = "dotted")), edge_legend = c(dotted = "Assumed"))
+  p <- tall("right")
+  # The automatic height follows the drawing, not the legend beside it. The
+  # legend fits below the drawing, as that height makes room for it.
+  issue <- .text_issues(diagnose_metro_dag(p, width = 120))
+  expect_identical(nrow(issue), 1L)
+  expect_match(issue$message, "^The legend runs .*bottom edges? of the page")
+  expect_identical(issue$suggestion, paste("Make the figure taller, or put the legend below the drawing with",
+    "metro_style(legend_position = \"bottom\")."))
+  expect_true(diagnose_metro_dag(tall("bottom"), width = 120)$ok)
+  # A legend below the drawing would leave too little height for the
+  # drawing on a page given as 40 mm tall.
+  issue <- .text_issues(diagnose_metro_dag(p, width = 120, height = 40))
+  expect_identical(issue$suggestion, "Make the figure taller.")
+  expect_identical(nrow(.text_issues(diagnose_metro_dag(p, width = 120, height = 80))), 0L)
+})
+
+test_that("a label off the page is text_bounds, and one past the margin but on the page label_bounds", {
+  off <- metro_dag(.text_causal(), exposure = "X", outcome = "Y", legend = FALSE,
+    label_nudge = list(Y = c(30, 0)))
+  report <- diagnose_metro_dag(off, width = 85)
+  expect_false(report$ok)
+  issue <- .text_issues(report)
+  expect_identical(issue$node, "Y")
+  expect_match(issue$message, "^The label of Y runs [0-9.]+ mm past the right edge of the page\\.")
+  expect_match(issue$suggestion, "label_nudge", fixed = TRUE)
+  expect_false("Y" %in% report$issues$node[report$issues$type == "label_bounds"])
+  # Over a legend beside the drawing, the label reaches past the figure
+  # margin but stays on the page.
+  over <- metro_dag(.text_causal(), exposure = "X", outcome = "Y",
+    style = metro_style(legend_position = "right"), label_nudge = list(Y = c(30, 0)))
+  report <- diagnose_metro_dag(over, width = 150)
+  expect_true(report$ok)
+  expect_identical(nrow(.text_issues(report)), 0L)
+  expect_identical(report$issues$node[report$issues$type == "label_bounds"], "Y")
+})
+
+test_that("a label reaches below its last baseline by the descent of its own glyphs", {
+  # Placement keeps a label 0.4 mm inside its bounds, which reach the bottom
+  # edge of the page where no legend or caption takes the room. There, the
+  # label of A has no descenders in "NOX", and stays on the page, while those
+  # of "gypsy" run past it.
+  g <- metrodag_examples("collider")
+  node <- igraph::V(g)$name
+  drawn <- function(suffix) metro_dag(layout_metro_dag(g), legend = FALSE,
+    labels = stats::setNames(paste("Variable", node, suffix), node))
+  report <- diagnose_metro_dag(drawn("NOX"), width = 85, height = 35)
+  expect_true(report$ok)
+  expect_identical(nrow(report$issues), 0L)
+  issue <- .text_issues(diagnose_metro_dag(drawn("gypsy"), width = 85, height = 35))
+  expect_identical(issue$node, "A")
+  expect_match(issue$message, "^The label of A runs 0\\.[0-9] mm past the bottom edge of the page\\.")
+  # Labels 0.4 mm above the bottom edge of the page, as placement leaves
+  # them; the descent is that of the last line.
+  grDevices::pdf(NULL, width = 3, height = 1)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  grid::grid.newpage()
+  texts <- lapply(c("NOX", "gypsy", "gypsy\nNOX", "NOX\ngypsy"), grid::textGrob,
+    gp = grid::gpar(fontsize = 3.2 * 72.27 / 25.4))
+  sizes <- t(vapply(texts, function(g) c(grid::convertWidth(grid::grobWidth(g), "mm", valueOnly = TRUE),
+    grid::convertHeight(grid::grobHeight(g), "mm", valueOnly = TRUE)), numeric(2)))
+  crossing <- .metro_label_crossing(texts, cbind(c(10, 25, 40, 55), 0.4 + sizes[, 2L] / 2), sizes)
+  expect_equal(unname(crossing[c(1L, 3L), ]), matrix(0, 2L, 4L))
+  expect_true(all(crossing[c(2L, 4L), "bottom"] > .metro_text_tolerance))
+  expect_true(all(crossing[c(2L, 4L), "bottom"] < 0.4))
+})
+
+test_that("text is measured by its box as grid justifies and turns it", {
+  skip_if_not_installed("svglite")
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  cases <- expand.grid(angle = c(0, 30, 90, 135, -45), hjust = c(0, 0.5, 1))
+  svglite::svglite(file, width = 6, height = 6)
+  grid::grid.newpage()
+  grid::pushViewport(grid::viewport(gp = grid::gpar(fontsize = 12)))
+  measured <- do.call(rbind, lapply(seq_len(nrow(cases)), function(i) {
+    g <- grid::textGrob(sprintf("Turned text %d", i), x = 0.2 + 0.15 * ((i - 1L) %% 5L),
+      y = 0.2 + 0.3 * ((i - 1L) %/% 5L), rot = cases$angle[i], hjust = cases$hjust[i], vjust = 0.3)
+    grid::grid.draw(g)
+    .metro_text_extents(g)
+  }))
+  grid::popViewport()
+  grDevices::dev.off()
+  # svglite writes each text at its anchor, at x and y or turned with
+  # transform(), its baseline through the anchor; a line reaches 0.75 of its
+  # size above the baseline and a quarter below, as .svg_text_off_page()
+  # takes it. Points are 1/72 inch, with y down from the top of the page.
+  svg <- grep("<text", readLines(file, warn = FALSE), value = TRUE)
+  number <- function(pattern) vapply(svg, function(line) {
+    found <- regmatches(line, regexec(pattern, line))[[1L]]
+    if (length(found) < 2L) NA_real_ else as.numeric(found[2L])
+  }, numeric(1), USE.NAMES = FALSE)
+  x <- number("translate\\(([-0-9.]+),")
+  x[is.na(x)] <- number(" x='([-0-9.]+)'")[is.na(x)]
+  y <- number("translate\\([-0-9.]+,([-0-9.]+)\\)")
+  y[is.na(y)] <- number(" y='([-0-9.]+)'")[is.na(y)]
+  turn <- number("rotate\\(([-0-9.]+)\\)")
+  turn[is.na(turn)] <- 0
+  turn <- turn * pi / 180
+  width <- number("textLength='([0-9.]+)px'")
+  size <- number("font-size: ([0-9.]+)px")
+  anchor <- ifelse(grepl("text-anchor='middle'", svg, fixed = TRUE), 0.5,
+    ifelse(grepl("text-anchor='end'", svg, fixed = TRUE), 1, 0))
+  expect_identical(length(svg), nrow(cases))
+  for (i in seq_along(svg)) {
+    along <- c(-anchor[i], 1 - anchor[i], -anchor[i], 1 - anchor[i]) * width[i]
+    across <- c(-0.75, -0.75, 0.25, 0.25) * size[i]
+    px <- (x[i] + along * cos(turn[i]) - across * sin(turn[i])) * 25.4 / 72
+    py <- (6 * 72 - (y[i] + along * sin(turn[i]) + across * cos(turn[i]))) * 25.4 / 72
+    row <- measured[measured$label == sub(".*>([^<]*)</text>.*", "\\1", svg[i]), ]
+    expect_identical(nrow(row), 1L)
+    # Within the tolerance of the check: grid's box differs from the line
+    # above by the font's ascent and descent.
+    expect_lt(max(abs(unlist(row[, c("xmin", "xmax", "ymin", "ymax")]) -
+      c(min(px), max(px), min(py), max(py)))), 0.25, label = row$label)
+  }
+})
+
+test_that("text off the page is reported once, with the panels it belongs to", {
+  cmp <- compare_metro_dags(metrodag_examples("chain"), list(list(), list()), labels = FALSE)
+  # Report the title of panel 2 and the shared legend, which belongs to no
+  # panel, as an export collects them.
+  collected <- function(on_error) {
+    plot <- .metro_with_config(cmp, list(on_error = on_error))
+    draw <- function(plot) {
+      configs <- list()
+      .metro_map_panels(plot, function(params, panel) {
+        configs[[panel]] <<- params$config
+        params
+      })
+      legend <- configs[[1L]]
+      legend$diagnostic_panel <- NA_character_
+      .metro_render_report(configs[[2L]], "text_bounds", "error", "The title runs off the page.")
+      .metro_render_report(legend, "text_bounds", "error", "The legend runs off the page.")
+    }
+    tryCatch(.metro_draw_collected(plot, draw), error = function(e) e, warning = function(w) w)
+  }
+  stopped <- collected("stop")
+  expect_s3_class(stopped, "metrodag_render_error")
+  expect_identical(conditionMessage(stopped), "2 drawing problems in panel 2. First: The title runs off the page.")
+  expect_identical(stopped$issues$panel, c("2", NA))
+  warned <- collected("warn")
+  expect_s3_class(warned, "metrodag_render_warning")
+  expect_match(conditionMessage(warned),
+    "in panel 2; the figure was drawn with that text off the page (on_error = \"warn\")", fixed = TRUE)
+  # The legend alone stops a strict export too.
+  plot <- .metro_with_config(cmp, list(on_error = "stop"))
+  only <- tryCatch(.metro_draw_collected(plot, function(plot) {
+    config <- NULL
+    .metro_map_panels(plot, function(params, panel) {
+      if (is.null(config)) config <<- params$config
+      params
+    })
+    config$diagnostic_panel <- NA_character_
+    .metro_render_report(config, "text_bounds", "error", "The legend runs off the page.")
+  }), error = function(e) e, warning = function(w) w)
+  expect_s3_class(only, "metrodag_render_error")
+})
+
+test_that("text off the page is a size problem for the millimetre hint but not for a taller figure", {
+  p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE)
+  hint <- .metro_units_hint(7, "mm")
+  draw <- function(plot) {
+    layer <- Find(function(l) inherits(l$geom, "GeomMetroDag"), plot$layers)
+    .metro_render_report(layer$geom_params$config, "text_bounds", "error", "The title runs off the page.")
+  }
+  expect_identical(tryCatch(.metro_draw_collected(p, draw, hint = hint), error = conditionMessage),
+    paste0("The title runs off the page.", hint))
+  # A taller figure does not bring back text that runs off the left or right
+  # edge, so an automatic height limited to 220 mm is not blamed for it.
+  issues <- data.frame(type = c("edge_short", "text_bounds"), severity = "error")
+  expect_false(.metro_height_helps(issues, new.env()))
+  expect_true(.metro_height_helps(issues[1L, , drop = FALSE], new.env()))
+  # Nor does the height that the panels estimate for their arrows and
+  # stations bring it back.
+  state <- new.env(parent = emptyenv())
+  state$min_size <- c(height = 300)
+  expect_false(.metro_height_helps(issues, state))
+  expect_true(.metro_height_helps(issues[1L, , drop = FALSE], state))
+})
+
+test_that("the size that arrows and stations need is not given as the figure's when text is off the page", {
+  p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE)
+  # Report problems of `types` from a panel that estimates `size`, as an
+  # export does, with an automatic height limited to 220 mm when `limited`.
+  collected <- function(types, size, limited = NULL) {
+    draw <- function(plot) {
+      layer <- Find(function(l) inherits(l$geom, "GeomMetroDag"), plot$layers)
+      config <- layer$geom_params$config
+      config$diagnostic_state$min_size <- size
+      for (type in types) .metro_render_report(config, type, "error", "A drawing problem.")
+    }
+    tryCatch(.metro_draw_collected(p, draw, limited), error = conditionMessage)
+  }
+  expect_identical(collected(c("edge_short", "edge_station"), c(width = 50)), paste("2 drawing problems",
+    "at this size. First: A drawing problem. Altogether the figure needs about 50 mm width at these sizes."))
+  expect_identical(collected(c("edge_short", "text_bounds"), c(width = 50)), paste("2 drawing problems",
+    "at this size. First: A drawing problem. Altogether its arrows and stations need about 50 mm width",
+    "at these sizes."))
+  # The note on an automatic height limited to 220 mm names the height that
+  # the figure needs only when no text is off the page.
+  limited <- list(height = 300, scale = 1, factor = 1, columns = FALSE)
+  expect_match(collected(c("edge_short", "edge_station"), c(height = 300), limited),
+    "Automatic height was limited to 220 mm; this figure needs about 300 mm. Pass `height = 300`.", fixed = TRUE)
+  stated <- collected(c("edge_short", "text_bounds"), c(height = 300), limited)
+  expect_false(grepl("Automatic height", stated, fixed = TRUE))
+  expect_match(stated, "Altogether its arrows and stations need about 300 mm height at these sizes.", fixed = TRUE)
+  # An export whose arrows need 50 mm and whose legend is wider than that.
+  long <- "Assumed, uncertain, from earlier work in another cohort, with a longer text still"
+  wide <- metro_dag(.text_down(), exposure = "X", outcome = "Y", node_size = 9,
+    edge_style = list("C->Y" = list(linetype = "dotted")), edge_legend = c(dotted = long))
+  file <- tempfile(fileext = ".pdf")
+  on.exit(unlink(file), add = TRUE)
+  error <- tryCatch(save_metro_dag(file, wide, width = 40), error = function(e) e)
+  expect_true(all(c("edge_short", "text_bounds") %in% error$issues$type))
+  expect_match(conditionMessage(error), "Altogether its arrows and stations need about [0-9]+ mm width")
+  expect_false(file.exists(file))
+})
+
+test_that("a plot placed in a composition is measured against the page, not its cell", {
+  skip_if_not_installed("patchwork")
+  skip_if(utils::packageVersion("ggplot2") < "3.5.2", "patchwork needs ggplot2 3.5.2 or later")
+  piece <- metro_dag(.text_causal(), exposure = "X", outcome = "Y", rank_labels = .text_headers,
+    style = metro_style(legend_position = "right"))
+  other <- metro_dag(.text_causal(), exposure = "M", outcome = "Y", legend = FALSE)
+  # On the left of the page, the first header of the piece runs off the
+  # page; on the right, it runs into the left cell but stays on the page.
+  left <- patchwork::wrap_elements(full = as_metro_grob(piece)) + other
+  issue <- .text_issues(diagnose_metro_dag(left, width = 120, height = 50))
+  expect_identical(nrow(issue), 1L)
+  expect_identical(issue$panel, "1")
+  expect_match(issue$message, "^The rank header \"Baseline assessment\" runs [0-9.]+ mm past the left edge")
+  right <- other + patchwork::wrap_elements(full = as_metro_grob(piece))
+  expect_identical(nrow(.text_issues(diagnose_metro_dag(right, width = 120, height = 50))), 0L)
+  # The labels of a MetroDAG plot added directly are checked too.
+  nudged <- metro_dag(.text_causal(), exposure = "X", outcome = "Y", legend = FALSE,
+    label_nudge = list(C = c(-25, 0)))
+  issue <- .text_issues(diagnose_metro_dag(nudged + other, width = 120, height = 50))
+  expect_identical(issue$node, "C")
+  expect_match(issue$message, "past the left edge of the page", fixed = TRUE)
+})
+
+test_that("an export refuses the text of a composition that runs off the page, as patchwork draws it", {
+  skip_if_not_installed("patchwork")
+  skip_if_not_installed("svglite")
+  skip_if(utils::packageVersion("ggplot2") < "3.5.2", "patchwork needs ggplot2 3.5.2 or later")
+  piece <- metro_dag(.text_causal(), exposure = "X", outcome = "Y", rank_labels = .text_headers,
+    style = metro_style(legend_position = "right"))
+  other <- metro_dag(.text_causal(), exposure = "M", outcome = "Y", legend = FALSE)
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  # Added directly and stacked at 85 mm, the piece has its first header off
+  # the page, as on its own. Its headers also overlap there, which is a
+  # warning.
+  stacked <- piece / other
+  error <- tryCatch(suppressWarnings(save_metro_dag(file, stacked, width = 85, height = 120)),
+    error = function(e) e)
+  expect_s3_class(error, "metrodag_render_error")
+  expect_match(conditionMessage(error),
+    "^The rank header \"Baseline assessment\" runs [0-9.]+ mm past the left edge of the page\\.")
+  expect_identical(error$issues$panel[error$issues$type == "text_bounds"], "1")
+  expect_false(file.exists(file))
+  warned <- character()
+  withCallingHandlers(save_metro_dag(file, stacked, width = 85, height = 120, on_error = "warn"),
+    warning = function(w) {
+      warned <<- c(warned, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+  expect_true(any(grepl("the figure was drawn with that text off the page", warned, fixed = TRUE)))
+  expect_identical(.text_off_page(file), "Baseline assessment")
+  expect_identical(nrow(.text_issues(diagnose_metro_dag(stacked, width = 100, height = 120, device = "svg"))),
+    0L)
+  # A plot's own title belongs to its panel, the caption of the composition
+  # to none, and the export writes them as drawn on request.
+  long <- "Effect of the exposure on the outcome among people followed up over five waves of the study"
+  titled <- metro_dag(.text_causal(), exposure = "X", outcome = "Y") + ggplot2::labs(title = long) + other +
+    patchwork::plot_annotation(caption = long)
+  report <- diagnose_metro_dag(titled, width = 120, height = 50, device = "svg")
+  expect_false(report$ok)
+  issue <- .text_issues(report)
+  expect_identical(nrow(issue), 2L)
+  expect_match(issue$message[issue$panel %in% "1"], "^The title runs [0-9.]+ mm past the right edge")
+  expect_match(issue$message[is.na(issue$panel)], "^The caption runs [0-9.]+ mm past the left edge")
+  expect_warning(save_metro_dag(file, titled, width = 120, height = 50, on_error = "warn"), "off the page",
+    fixed = TRUE)
+  expect_identical(.text_off_page(file), c(long, long))
+  # A legend that patchwork collects from the plots belongs to no panel.
+  legend <- do.call(metro_dag, c(list(.text_causal(), exposure = "X", outcome = "Y"), .text_edge))
+  collected <- legend / other + patchwork::plot_layout(guides = "collect") +
+    patchwork::plot_annotation(theme = ggplot2::theme(legend.position = "bottom"))
+  issue <- .text_issues(diagnose_metro_dag(collected, width = 85, height = 120, device = "svg"))
+  expect_identical(nrow(issue), 1L)
+  expect_true(is.na(issue$panel))
+  expect_match(issue$message, "^The legend runs past the left and right edges of the page")
+})

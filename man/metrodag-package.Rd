@@ -60,7 +60,7 @@ input, but metrodag draws its own layers: restyle with \code{\link[=metro_style]
 \item Text is measured on the output device. \code{\link[ggplot2:ggsave]{ggplot2::ggsave()}} works, but
 \code{\link[=save_metro_dag]{save_metro_dag()}} adds journal column widths (\code{"single"}, \code{"1.5"},
 \code{"double"}) and automatic height, and refuses to write a figure that
-cannot fit every arrow.
+cannot fit every arrow or keep its text on the page.
 }
 }
 

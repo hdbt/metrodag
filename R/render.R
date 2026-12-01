@@ -1868,8 +1868,24 @@ makeContent.metrodag_grob <- function(x)
     sprintf("The label of %s crosses arrow %s", obscured$node[1L],
       .metro_arrow_text(obscured$from[1L], obscured$to[1L])), obscured$node),
     node = obscured$node, from = obscured$from, to = obscured$to)
-  outside <- boxes[, 1L] < bounds[1L] - 1e-8 | boxes[, 2L] > bounds[2L] + 1e-8 |
-    boxes[, 3L] < bounds[3L] - 1e-8 | boxes[, 4L] > bounds[4L] + 1e-8
+  # A label whose text runs off the page, as drawn (.metro_label_crossing()).
+  # One that reaches only past the margin around the panel, and stays on the
+  # page, is reported as label_bounds instead.
+  off <- logical(length(active))
+  if (length(active)) {
+    crossing <- .metro_label_crossing(texts[active], placement$centers[active, , drop = FALSE],
+      sizes[active, , drop = FALSE])
+    off <- apply(crossing > .metro_text_tolerance, 1L, any)
+  }
+  if (any(off)) {
+    advice <- .metro_text_advice("label")
+    report("text_bounds", .metro_text_severity(cfg), paste0(.metro_text_crossing(sprintf("The label of %s",
+      label_nodes[off][1L]), crossing[which(off)[1L], ]),
+      if (sum(off) > 1L) sprintf("; %d labels are affected", sum(off)) else "", ". ", advice),
+      node = label_nodes[off], suggestion = advice)
+  }
+  outside <- !off & (boxes[, 1L] < bounds[1L] - 1e-8 | boxes[, 2L] > bounds[2L] + 1e-8 |
+    boxes[, 3L] < bounds[3L] - 1e-8 | boxes[, 4L] > bounds[4L] + 1e-8)
   if (any(outside)) report("label_bounds", "warning", label_warning("extend beyond the figure margin",
     sprintf("The label of %s does not fit", label_nodes[outside][1L]), label_nodes[outside]),
     node = label_nodes[outside])

@@ -233,7 +233,10 @@ test_that("long labels fit zero and asymmetric margins, including ordinary ggsav
     expect_true(all(bounds$left >= -0.1))
     expect_true(all(bounds$right <= 85 / 25.4 * 72 + 0.1))
   }
-  p <- metro_dag(metrodag_examples("chain"), label_nudge = list(A = c(-40, 0))) +
+  # A label moved over the legend beside the drawing reaches past the zero
+  # margin but stays on the page, which only warns.
+  p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y",
+    style = metro_style(legend_position = "right"), label_nudge = list(Y = c(15, 0))) +
     ggplot2::theme(plot.margin = ggplot2::margin(0, 0, 0, 0))
   expect_warning(save_metro_dag(file, p, width = 85), "beyond the figure margin")
 })

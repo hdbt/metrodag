@@ -60,8 +60,11 @@ cannot be edited or searched, and a warning says so.}
 \item{path}{Optional existing directory in which to save \code{filename}.}
 
 \item{on_error}{\code{"stop"} (the default) refuses to write a figure that cannot
-fit every arrow and station; \code{"warn"} writes what fits, marked in one
-corner (for example "Incomplete: 2 arrows not drawn"), and warns.}
+fit every arrow and station, or whose title, subtitle, caption, legend,
+rank header or label runs off the page; \code{"warn"} writes what fits,
+marked in one corner (for example "Incomplete: 2 arrows not drawn"),
+and warns. Text that runs off the page is written as it is drawn and is
+not marked.}
 }
 \value{
 Invisibly, the output filename.
@@ -79,7 +82,9 @@ or keep routes clear of unrelated stations, stops with an informative error,
 which for single plots and comparisons estimates the size needed (a
 comparison whose panels are too narrow to draw at all asks for more width
 or fewer columns). The estimate is a first step; \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}
-gives a size checked by drawing in its \code{min_size}.
+gives a size checked by drawing in its \code{min_size}. An export whose title,
+legend, rank header or label runs off the page stops too, naming the text
+and the edge it crosses (\code{text_bounds} in \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}).
 Coordinate and scale limits must retain the complete graph.
 Fanned attachments that enter their own source or destination station are
 also rejected, with an \code{edge_endpoint} issue in \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}.

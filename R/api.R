@@ -92,7 +92,9 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #' which for single plots and comparisons estimates the size needed (a
 #' comparison whose panels are too narrow to draw at all asks for more width
 #' or fewer columns). The estimate is a first step; [diagnose_metro_dag()]
-#' gives a size checked by drawing in its `min_size`.
+#' gives a size checked by drawing in its `min_size`. An export whose title,
+#' legend, rank header or label runs off the page stops too, naming the text
+#' and the edge it crosses (`text_bounds` in [diagnose_metro_dag()]).
 #' Coordinate and scale limits must retain the complete graph.
 #' Fanned attachments that enter their own source or destination station are
 #' also rejected, with an `edge_endpoint` issue in [diagnose_metro_dag()].
@@ -125,8 +127,11 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #' @param dpi Raster resolution, default 600.
 #' @param path Optional existing directory in which to save `filename`.
 #' @param on_error `"stop"` (the default) refuses to write a figure that cannot
-#'   fit every arrow and station; `"warn"` writes what fits, marked in one
-#'   corner (for example "Incomplete: 2 arrows not drawn"), and warns.
+#'   fit every arrow and station, or whose title, subtitle, caption, legend,
+#'   rank header or label runs off the page; `"warn"` writes what fits,
+#'   marked in one corner (for example "Incomplete: 2 arrows not drawn"),
+#'   and warns. Text that runs off the page is written as it is drawn and is
+#'   not marked.
 #' @param ... Extra device arguments passed to [ggplot2::ggsave()]. `device`,
 #'   `res` and `family` are refused with an error: the extension of
 #'   `filename` chooses the device, `dpi` sets the resolution, and fonts are

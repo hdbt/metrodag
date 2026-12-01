@@ -954,9 +954,9 @@
   # Whether the legend of `drawn` lies on the page: on a page `height` mm
   # tall or, when that is not known, as tall as save_metro_dag() exports the
   # figure. A legend beside the panel that reaches past the top or bottom of
-  # the page is cut off there, and nothing reports it, so it takes one
-  # column, its labels more lines and its keys more rows only when it stays
-  # on the page.
+  # the page is cut off there, which only text_bounds reports, so it takes
+  # one column, its labels more lines and its keys more rows only when it
+  # stays on the page.
   short <- function(drawn) {
     if (!beside) return(TRUE)
     drawn$height <= .metro_side_legend_room(drawn$table,
@@ -1142,9 +1142,12 @@
 # be given for the whole figure, and the text of the whole figure as `text`
 # (text runs, from .metro_grob_text()). Each panel learns the text drawn
 # around it, which it checks for characters that the device may not draw
-# (.metro_missing_glyphs()).
+# (.metro_missing_glyphs()). Given a `record` (.metro_text_record()), the
+# titles, legends and rank headers are measured where they are drawn
+# (.metro_probe_table()), and the record keeps the configuration of the
+# first MetroDAG panel as `config`.
 .metro_configure_gtable <- function(table, plot, size = NULL, fixed = NULL, comparison = NULL,
-  text = NULL) {
+  text = NULL, record = NULL) {
   margin <- ggplot2::calc_element("plot.margin", ggplot2::theme_get() + plot$theme)
   limiting <- available <- NULL
   if (!is.null(size)) {
@@ -1168,6 +1171,7 @@
       lineheight = element$lineheight, angle = if (is.null(element$angle)) 0 else element$angle)
   }
   figure_text <- unique(rbind(.metro_grob_text(table), text))
+  config <- NULL
   set_margin <- function(grob) {
     if (inherits(grob, "metrodag_grob")) {
       grob$config$label_margin <- margin
@@ -1177,13 +1181,16 @@
       grob$config$comparison <- comparison
       grob$config$header_text <- header_text(grob$config)
       grob$config$figure_text <- figure_text
+      if (is.null(config)) config <<- grob$config
     }
     if (inherits(grob, "gTree"))
       grob$children <- do.call(grid::gList, lapply(grob$children, set_margin))
     grob
   }
   table$grobs <- lapply(table$grobs, set_margin)
-  table
+  if (is.null(record) || is.null(config)) return(table)
+  if (is.null(record$config)) record$config <- config
+  .metro_probe_table(table, plot, config, record)
 }
 
 # Wrap at draw time, not when the ggplot is constructed, so resizing, print(),
@@ -1201,8 +1208,12 @@ makeContent.metrodag_plot_grob <- function(x) {
     # cell of a composition or a user viewport.
     device <- grDevices::dev.size("in") * 25.4
     whole <- all(abs(c(width, height) - device) < 0.5)
+    # Its titles, legends and rank headers are measured as they are drawn,
+    # and those that run off the page are reported once the plot is drawn.
+    record <- .metro_text_record()
     grid::setChildren(x, if (is.null(prepared)) grid::gList() else grid::gList(
-      .metro_configure_gtable(prepared$table, prepared$plot, if (whole) c(width, height))))
+      .metro_configure_gtable(prepared$table, prepared$plot, if (whole) c(width, height), record = record),
+      .metro_text_reporter(record)))
   })
 }
 
@@ -1261,12 +1272,34 @@ grid.draw.metrodag_composition <- function(x, recording = TRUE) .metro_draw_comp
 
 # patchwork draws a composition, every panel of it, once the text metrics are
 # reset (see .metro_reset_text_metrics()) on the page that the reset starts.
+# It is drawn as print() draws it, from the table that patchworkGrob()
+# builds, with its text measured as it is drawn: the text that runs off the
+# page is reported once the composition has been drawn.
 .metro_draw_composition <- function(x) {
   # Drawing prints an internal copy; the caller's plot stays the last plot.
   on.exit(ggplot2::set_last_plot(x), add = TRUE)
   .metro_draw_collected(x, function(p) {
     .metro_reset_text_metrics()
-    print(p, newpage = FALSE)
+    if (!inherits(p, "patchwork")) return(print(p, newpage = FALSE))
+    owner <- NULL
+    .metro_map_panels(p, function(params, panel) {
+      if (is.null(owner)) owner <<- list(config = params$config, header = "", beside = FALSE)
+      params
+    })
+    owner$config$diagnostic_panel <- NA_character_
+    record <- .metro_text_record()
+    table <- .metro_probe_composition(patchwork::patchworkGrob(p), record, owner)
+    grDevices::recordGraphics(requireNamespace("patchwork", quietly = TRUE), list(),
+      getNamespace("patchwork"))
+    # As print() does, patchwork says when a viewport is too small, and
+    # other errors leave what was drawn.
+    tryCatch(grid::grid.draw(table), error = function(e) {
+      if (inherits(e, "simpleError") && identical(deparse(conditionCall(e)[[1L]]), "grid.Call"))
+        stop("The viewport may be too small to show this patchwork. Please make the window larger.",
+          call. = FALSE)
+    })
+    grid::grid.draw(.metro_text_reporter(record))
+    invisible(p)
   })
 }
 

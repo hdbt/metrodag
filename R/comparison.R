@@ -261,8 +261,10 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
 }
 
 # The second step: arrange the measured panels, given the figure `height`
-# when the comparison is the whole figure.
-.metro_assemble_comparison <- function(measured, height = NULL) {
+# when the comparison is the whole figure. Given a `record`
+# (.metro_text_record()), the text of the panels and the shared legend is
+# measured where it is drawn; the shared legend belongs to no panel.
+.metro_assemble_comparison <- function(measured, height = NULL, record = NULL) {
   columns <- measured$columns; rows <- measured$rows; gap <- measured$gap
   legend <- measured$legend; legend_height <- measured$legend_height
   widths <- measured$widths; heights <- measured$heights; plots <- measured$plots
@@ -274,8 +276,13 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
     list(.metro_grob_text(legend)))))
   tables <- lapply(seq_along(measured$tables), function(i) {
     g <- measured$tables[[i]]; g$widths <- widths; g$heights <- heights
-    .metro_configure_gtable(g, plots[[i]], size, measured$fixed, arrangement, text)
+    .metro_configure_gtable(g, plots[[i]], size, measured$fixed, arrangement, text, record)
   })
+  if (!is.null(legend) && !is.null(record$config)) {
+    config <- record$config
+    config$diagnostic_panel <- NA_character_
+    legend <- .metro_measure_text(legend, record, .metro_text_item(record, "legend", config))
+  }
   interleave <- function(n) {
     value <- grid::unit(rep(gap, 2L * n - 1L), "mm")
     value[seq.int(1L, length(value), by = 2L)] <- grid::unit(1, "null")
@@ -317,8 +324,13 @@ makeContent.metrodag_comparison_grob <- function(x) {
       .metro_record_fatal(state, "comparison_narrow", .metro_narrow_comparison,
         "Increase the export width or reduce `ncol`.")
       grid::setChildren(x, grid::gList())
-    } else grid::setChildren(x, grid::gList(grid::rectGrob(gp = grid::gpar(
-      col = NA, fill = x$comparison$background)), .metro_assemble_comparison(measured, if (whole) height)$grob))
+    } else {
+      # Text that runs off the page is reported once the comparison is drawn.
+      record <- .metro_text_record()
+      grid::setChildren(x, grid::gList(grid::rectGrob(gp = grid::gpar(col = NA,
+        fill = x$comparison$background)), .metro_assemble_comparison(measured, if (whole) height, record)$grob,
+        .metro_text_reporter(record)))
+    }
   })
 }
 

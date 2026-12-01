@@ -188,6 +188,10 @@
 #'   drawing is marked in one corner, for example "Incomplete: 2 arrows not
 #'   drawn", so that it cannot pass for the complete figure.
 #'   [save_metro_dag()] stops unless it is given `on_error = "warn"` too.
+#'   Text that runs off the page, such as a legend wider than a small
+#'   preview, is drawn as it is: printing only warns about it, whatever
+#'   `on_error`, and [save_metro_dag()] stops for it unless given
+#'   `on_error = "warn"`, which writes it unmarked.
 #' @param ... Text options: `fontface` (`"plain"`, `"bold"`, `"italic"` or
 #'   `"bold.italic"`, or a number from 1 to 4), `lineheight` (a positive
 #'   number, default 1.05) and `colour` (or `color`; default the style's

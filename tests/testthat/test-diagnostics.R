@@ -46,11 +46,14 @@ test_that("diagnostics collect all short edges and comparison panel identities",
 })
 
 test_that("diagnostics report warning identities and leave last_plot unchanged", {
-  p <- metro_dag(metrodag_examples("chain"), label_nudge = list(A = c(-40, 0)))
+  # The label of Y, moved over the legend beside the drawing, reaches past the
+  # figure margin but stays on the page (a label off the page is an error).
+  p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y",
+    style = metro_style(legend_position = "right"), label_nudge = list(Y = c(30, 0)))
   previous <- ggplot2::last_plot()
-  expect_no_warning(r <- diagnose_metro_dag(p, width = 85))
+  expect_no_warning(r <- diagnose_metro_dag(p, width = 150))
   expect_true(r$ok)
-  expect_true(any(r$issues$type == "label_bounds" & r$issues$node == "A"))
+  expect_true(any(r$issues$type == "label_bounds" & r$issues$node == "Y"))
   expect_identical(ggplot2::last_plot(), previous)
   expect_no_warning(diagnose_metro_dag(layout_metro_dag(direction = "down", metrodag_examples("chain")), width = 85))
   expect_identical(ggplot2::last_plot(), previous)
