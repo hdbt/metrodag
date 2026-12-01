@@ -346,9 +346,12 @@ drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$
 # right edge, nor a wider one a legend beside the drawing that runs off the
 # top or bottom. `beside` says whether the plot's legend is beside the
 # drawing. Below the drawing, a legend makes the drawing shorter: that helps
-# only where the height follows the figure (`fixed` is FALSE when an export
-# has an explicit height).
-.metro_text_advice <- function(kind, edges = character(), beside = FALSE, fixed = FALSE) {
+# only where the height follows the figure, in an export with an automatic
+# height. `fixed` is TRUE for any other page: an export with an explicit
+# height, and a plot that is printed or drawn in any other way, which has
+# the height of its device or viewport. There, a legend moved below the
+# drawing can leave the drawing too little height.
+.metro_text_advice <- function(kind, edges = character(), beside = FALSE, fixed = TRUE) {
   across <- any(edges %in% c("left", "right"))
   below <- "put the legend below the drawing with metro_style(legend_position = \"bottom\")"
   switch(kind,
@@ -356,7 +359,7 @@ drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$
       "lines with \"\\n\".") else if (beside && !fixed) paste0("Make the figure taller, or ", below, ".") else
       "Make the figure taller.",
     header = if (!across) "Make the figure taller." else paste0("Make the figure wider, or shorten",
-      " rank_labels or break them over lines with \"\\n\"", if (beside) paste0(", or ", below), "."),
+      " rank_labels or break them over lines with \"\\n\"", if (beside && !fixed) paste0(", or ", below), "."),
     label = "Make the figure larger, shorten the label, or move it inwards with label_nudge.",
     paste0(if (across) "Make the figure wider" else "Make the figure taller", ", or shorten the text."))
 }
@@ -389,7 +392,7 @@ drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$
       config <- info$config
       config$diagnostic_state <- .metro_live_state(config$diagnostic_state)
       advice <- .metro_text_advice(info$kind, names(crossing)[crossing > .metro_text_tolerance], info$beside,
-        isFALSE(config$export$automatic_height))
+        !isTRUE(config$export$automatic_height))
       .metro_render_report(config, "text_bounds", .metro_text_severity(config),
         paste0(.metro_text_crossing(what, crossing), ". ", advice), suggestion = advice)
     }

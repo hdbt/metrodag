@@ -89,8 +89,14 @@ test_that("a rank header off the page stops an export but only warns when the pl
   issues <- .text_warned(save_metro_dag(file, p, width = 85, on_error = "warn"))
   expect_identical(issues$message[issues$type == "text_bounds"], issue$message)
   expect_identical(.text_off_page(file), "Baseline assessment")
+  # A page of a given height has no room for the legend below the drawing:
+  # at 85 x 45 mm the drawing would be too small for its arrows.
+  wider <- "Make the figure wider, or shorten rank_labels or break them over lines with \"\\n\"."
+  error <- tryCatch(suppressWarnings(save_metro_dag(file, p, width = 85, height = 45)),
+    error = function(e) e)
+  expect_identical(error$issues$suggestion[error$issues$type == "text_bounds"], wider)
   # Printed on a device of the same size, the header is a warning, whatever
-  # on_error, and the plot is drawn.
+  # on_error, and the plot is drawn. The device's page has a given height.
   grDevices::pdf(NULL, width = report$dimensions[["width"]] / 25.4,
     height = report$dimensions[["height"]] / 25.4)
   on.exit(grDevices::dev.off(), add = TRUE)
@@ -98,6 +104,7 @@ test_that("a rank header off the page stops an export but only warns when the pl
   expect_identical(printed$severity[printed$type == "text_bounds"], "warning")
   expect_match(printed$message[printed$type == "text_bounds"], "The rank header \"Baseline assessment\"",
     fixed = TRUE)
+  expect_identical(printed$suggestion[printed$type == "text_bounds"], wider)
   # Headers that the theme leaves out are not checked.
   blank <- p + ggplot2::theme(axis.text.x.top = ggplot2::element_blank())
   expect_identical(nrow(.text_issues(diagnose_metro_dag(blank, width = 85, device = "svg"))), 0L)
@@ -145,6 +152,12 @@ test_that("a legend beside the drawing that is taller than the page is reported"
   issue <- .text_issues(diagnose_metro_dag(p, width = 120, height = 40))
   expect_identical(issue$suggestion, "Make the figure taller.")
   expect_identical(nrow(.text_issues(diagnose_metro_dag(p, width = 120, height = 80))), 0L)
+  # So would it on the page of a device 50 mm tall, where the plot is
+  # printed.
+  grDevices::pdf(NULL, width = 120 / 25.4, height = 50 / 25.4)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  printed <- .text_warned(print(p))
+  expect_identical(printed$suggestion[printed$type == "text_bounds"], "Make the figure taller.")
 })
 
 test_that("a label off the page is text_bounds, and one past the margin but on the page label_bounds", {
