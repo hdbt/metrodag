@@ -188,7 +188,8 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   columns <- x$ncol; rows <- ceiling(length(x$plots) / columns); gap <- 4
   cell_width <- (width - gap * (columns - 1L)) / columns
   if (cell_width <= 10) return(list(narrow = TRUE, height = NA_real_, rows = rows))
-  prepared <- lapply(x$plots, .metro_prepare_plot, width = cell_width)
+  # Each panel is prepared for a cell as tall as it needs (height = Inf).
+  prepared <- lapply(x$plots, .metro_prepare_plot, width = cell_width, height = Inf)
   plots <- lapply(prepared, `[[`, "plot")
   tables <- lapply(prepared, `[[`, "table")
   aspects <- vapply(seq_along(plots), function(i)
@@ -197,9 +198,9 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   heights <- do.call(grid::unit.pmax, lapply(tables, function(g) g$heights))
   # The shared legend is drawn below the panels, and is fitted there, also
   # when the style puts it beside a single plot: it keeps the single column
-  # and the look it has there.
+  # and the look it has there. Only its legend is drawn.
   legend_prepared <- if (is.null(x$legend_plot)) NULL else
-    .metro_prepare_plot(x$legend_plot, width, below = TRUE)
+    .metro_prepare_plot(x$legend_plot, width, below = TRUE, height = Inf)
   legend <- if (is.null(legend_prepared)) NULL else .metro_legend_grob(legend_prepared$table)
   legend_height <- if (is.null(legend)) 0 else grid::convertHeight(grid::grobHeight(legend), "mm", valueOnly = TRUE) + 2
   fixed_width <- grid::convertWidth(sum(widths), "mm", valueOnly = TRUE)
