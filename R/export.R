@@ -490,20 +490,178 @@
   invisible(heights)
 }
 
+# The title, subtitle and caption of `plot` as given, NULL where there is
+# none.
+.metro_plot_titles <- function(plot)
+  lapply(c(title = "title", subtitle = "subtitle", caption = "caption"), function(key) plot$labels[[key]])
+
+# The graphical parameters of the title `key` ("title", "subtitle" or
+# "caption") in the complete theme `theme`, or NULL when the theme leaves it
+# blank.
+.metro_title_gp <- function(theme, key) {
+  element <- ggplot2::calc_element(paste0("plot.", key), theme)
+  if (inherits(element, "element_blank")) return(NULL)
+  grid::gpar(fontsize = element$size, fontfamily = element$family,
+    fontface = element$face, lineheight = element$lineheight)
+}
+
 # `plot` with its title, subtitle and caption wrapped to `width` mm, from
-# `titles`, their text as the caller gave it (NULL where there is none). A
-# title that the theme leaves blank is left as it is.
-.metro_wrap_titles <- function(plot, theme, width, titles) {
+# `titles`, their text as the caller gave it (NULL where there is none).
+# `width` is one width for all of them, or a width for each, named by title.
+# With `most`, also one width or a width for each, lines break only at
+# spaces unless a word is wider than `most` (.metro_wrap_words()). A title
+# that the theme leaves blank is left as it is.
+.metro_wrap_titles <- function(plot, theme, width, titles, most = NULL) {
+  pick <- function(x, key) if (is.null(names(x))) x else x[[key]]
   for (key in names(titles)) {
-    element <- ggplot2::calc_element(paste0("plot.", key), theme)
-    if (inherits(element, "element_blank")) next
-    gp <- grid::gpar(fontsize = element$size, fontfamily = element$family,
-      fontface = element$face, lineheight = element$lineheight)
-    value <- .metro_wrap_text(titles[[key]], width, gp)
+    gp <- .metro_title_gp(theme, key)
+    if (is.null(gp)) next
+    text <- titles[[key]]
+    value <- if (is.null(most) || !is.character(text) || length(text) != 1L || is.na(text))
+      .metro_wrap_text(text, pick(width, key), gp) else
+      .metro_wrap_words(text, pick(width, key), pick(most, key), gp)
     if (!identical(value, plot$labels[[key]]))
       plot <- plot + do.call(ggplot2::labs, stats::setNames(list(value), key))
   }
   plot
+}
+
+# The widths (mm) that the title, subtitle and caption of `table` have when
+# the table is drawn on a page `width` mm wide and `height` mm tall, named
+# by title, or Inf for one that the table does not place. grid gives each
+# column its fixed width and the panel the rest. A table that keeps its
+# panel's aspect ratio `aspect` (height to width, .metro_panel_aspect()), as
+# coord_equal() does, gives the panel the smaller of the width and the
+# height left beside the fixed widths and heights, so on a page shorter than
+# the table's natural height the panel is narrower than the room beside it,
+# and grid centres the table on the page. A title spans the panel
+# (plot.title.position = "panel", the default) or the whole plot within its
+# margins ("plot"), and so does the caption, by plot.caption.position; its
+# room is the width it spans. Given the plot's complete `theme`, the room is
+# instead the widest the title can be and stay within the page's plot
+# margins, aligned on what it spans as the theme aligns it (hjust).
+.metro_title_room <- function(table, width, height, aspect, theme = NULL) {
+  rooms <- c(title = Inf, subtitle = Inf, caption = Inf)
+  panel <- table$layout[table$layout$name == "panel", , drop = FALSE]
+  if (nrow(panel) != 1L) return(rooms)
+  # The panel's null width and height count as nothing here.
+  drawn <- grid::convertWidth(table$widths, "mm", valueOnly = TRUE)
+  room <- max(0, width - sum(drawn))
+  if (any(table$respect) && is.finite(aspect) && aspect > 0) room <- min(room,
+    max(0, height - grid::convertHeight(sum(table$heights), "mm", valueOnly = TRUE)) / aspect)
+  drawn[panel$l] <- drawn[panel$l] + room
+  # The left edge of each column on the page, and the right edge of the last.
+  edges <- (width - sum(drawn)) / 2 + cumsum(c(0, drawn))
+  if (!is.null(theme))
+    margin <- grid::convertWidth(ggplot2::calc_element("plot.margin", theme), "mm", valueOnly = TRUE)
+  for (key in names(rooms)) {
+    entry <- table$layout[table$layout$name == key, , drop = FALSE]
+    if (nrow(entry) != 1L) next
+    span <- edges[c(entry$l, entry$r + 1L)]
+    rooms[[key]] <- span[2L] - span[1L]
+    if (is.null(theme)) next
+    element <- ggplot2::calc_element(paste0("plot.", key), theme)
+    hjust <- if (inherits(element, "element_blank")) NULL else element$hjust
+    hjust <- if (is.numeric(hjust) && length(hjust) == 1L && is.finite(hjust)) min(1, max(0, hjust)) else 0.5
+    anchor <- span[1L] + hjust * (span[2L] - span[1L])
+    rooms[[key]] <- min(if (hjust > 0) (anchor - margin[4L]) / hjust else Inf,
+      if (hjust < 1) (width - margin[2L] - anchor) / (1 - hjust) else Inf)
+  }
+  rooms
+}
+
+# The height (mm) of the page on which a plot `width` mm wide, with the
+# gtable `table`, is drawn: `height`, when it is known, or otherwise the
+# height at which save_metro_dag() exports the plot.
+.metro_page_height <- function(plot, width, table, height = NULL)
+  if (is.null(height)) .metro_automatic_height(.metro_plot_height(plot, width, table)) else height
+
+# One pass of .metro_fit_titles(): `plot` with the titles of `titles` (as
+# given) that are wrapped wider than their room `rooms` (.metro_title_room())
+# wrapped again to that room, less 1 mm as in .metro_prepare_plot(), and the
+# widths to which the titles are now wrapped. `wrapped` holds the widths to
+# which they were wrapped, and `most` the widths to which they were wrapped
+# for the room beside the panel, both named by title: lines break only at
+# spaces, unless a word is wider than that or than the room. A word wider
+# than the room, or unspaced text such as Chinese or Japanese, is broken at
+# the room, so that it stays on the page. NULL when every title is within
+# its room.
+.metro_narrow_titles <- function(plot, titles, wrapped, most, rooms) {
+  given <- names(titles)[!vapply(titles, is.null, logical(1))]
+  if (!length(given)) return(NULL)
+  room <- pmax(1, rooms[given] - 1)
+  narrower <- room < wrapped[given] - 1e-6
+  if (!any(narrower)) return(NULL)
+  wrapped[given[narrower]] <- room[narrower]
+  most[given] <- pmin(most[given], room)
+  list(plot = .metro_wrap_titles(plot, ggplot2::theme_get() + plot$theme, wrapped, titles, most),
+    wrapped = wrapped)
+}
+
+# `plot` with each of its titles `titles` (as given) that is wider than the
+# width it spans, `spans` (.metro_title_room() without a theme), wrapped to
+# that width instead, where it then takes as many lines as it does now. A
+# word is broken only where it is wider than `pages`, the room that the page
+# gives the title. With as many lines, the gtable keeps its heights and the
+# panel its size. A title that is not a single string is left as it is.
+# NULL when no title changes.
+.metro_span_titles <- function(plot, titles, spans, pages) {
+  theme <- ggplot2::theme_get() + plot$theme
+  breaks <- function(text) nchar(gsub("[^\n]", "", text))
+  changed <- FALSE
+  for (key in names(titles)) {
+    given <- titles[[key]]
+    text <- plot$labels[[key]]
+    gp <- .metro_title_gp(theme, key)
+    if (is.null(gp) || !is.character(given) || length(given) != 1L || is.na(given) ||
+        !is.character(text) || length(text) != 1L || is.na(text)) next
+    if (grid::convertWidth(grid::grobWidth(grid::textGrob(text, gp = gp)), "mm", valueOnly = TRUE) <=
+      spans[[key]] + 1e-6) next
+    value <- .metro_wrap_words(given, max(1, spans[[key]] - 1), max(1, pages[[key]] - 1), gp)
+    if (identical(value, text) || breaks(value) != breaks(text)) next
+    plot <- plot + do.call(ggplot2::labs, stats::setNames(list(value), key))
+    changed <- TRUE
+  }
+  if (changed) plot
+}
+
+# `plot`, whose titles `titles` (as given) are wrapped to the widths
+# `wrapped`, named by title, and its gtable `table`, with the titles fitted
+# to the room they have on a page `width` mm wide and `height` mm tall, or,
+# without `height`, as tall as save_metro_dag() exports it
+# (.metro_page_height()). The panel keeps its aspect ratio, so on a page
+# shorter than the plot's natural height it is narrower than the room beside
+# it, and grid centres the figure on the page. A title wrapped to that room
+# can then run off the page. Such a title is wrapped again to the room that
+# the page gives it, aligned on what it spans as the theme aligns it
+# (.metro_title_room()). More lines take height from the panel and narrow
+# it, which moves what the titles span, so this is repeated until the lines
+# no longer change, at most six times. A title that is then still wider than
+# what it spans, the drawing or the whole plot, is wrapped to that width
+# where it takes no more lines there (.metro_span_titles()). Wrapping every
+# title to the drawing could take many more lines, and each line narrows
+# the drawing further. A page as tall as the plot needs leaves the titles as
+# they are. Returns the plot, its gtable and the widths to which its titles
+# are wrapped.
+.metro_fit_titles <- function(plot, table, width, height, titles, wrapped) {
+  if (all(vapply(titles, is.null, logical(1)))) return(list(plot = plot, table = table, wrapped = wrapped))
+  rooms <- function(p, g, page = FALSE) .metro_title_room(g, width, .metro_page_height(p, width, g, height),
+    .metro_panel_aspect(p, g), if (page) ggplot2::theme_get() + p$theme)
+  most <- wrapped
+  for (pass in seq_len(6L)) {
+    step <- .metro_narrow_titles(plot, titles, wrapped, most, rooms(plot, table, page = TRUE))
+    if (is.null(step)) break
+    wrapped <- step$wrapped
+    if (identical(step$plot$labels, plot$labels)) break
+    plot <- step$plot
+    table <- ggplot2::ggplotGrob(plot)
+  }
+  spanned <- .metro_span_titles(plot, titles, rooms(plot, table), rooms(plot, table, page = TRUE))
+  if (!is.null(spanned)) {
+    plot <- spanned
+    table <- ggplot2::ggplotGrob(plot)
+  }
+  list(plot = plot, table = table, wrapped = wrapped)
 }
 
 # Whether the theme `after`, which .metro_annotation_room() made from the
@@ -533,15 +691,18 @@
 # on the whole figure, whatever side the style names: with `below`, the
 # legend is fitted there, in the room that the drawing has below it.
 # `height` is the height of the page in mm, when it is known; otherwise the
-# plot is prepared for the height at which save_metro_dag() exports it.
+# plot is prepared for the height at which save_metro_dag() exports it. The
+# titles are fitted to the room they have on that page (.metro_fit_titles());
+# a comparison, whose cells take their height from the whole figure, passes
+# Inf. The result also holds the widths to which the titles are wrapped
+# (`wrapped`).
 .metro_prepare_plot <- function(plot, width, keep_table = TRUE, below = FALSE, height = NULL) {
   last <- ggplot2::last_plot()
   on.exit(ggplot2::set_last_plot(last), add = TRUE)
   theme <- ggplot2::theme_get() + plot$theme
   # Judged from the theme as given: the steps below convert some of its units.
   relative <- .metro_theme_relative(theme)
-  titles <- lapply(c(title = "title", subtitle = "subtitle", caption = "caption"),
-    function(key) plot$labels[[key]])
+  titles <- .metro_plot_titles(plot)
   # The room for the titles and the legend is measured on the plot as it
   # will be drawn. Restoring the rank headers and keeping room around the
   # panel can change the widths beside the panel: an added scale draws
@@ -574,10 +735,10 @@
         "mm", valueOnly = TRUE))
   }
   fitted <- .metro_fit_legend(plot, theme, width, room, page, below, titles, height)
-  plot <- fitted$plot
-  table <- fitted$table
-  if (keep_table && is.null(table)) table <- ggplot2::ggplotGrob(plot)
-  list(plot = plot, table = if (keep_table) table, relative = relative)
+  # Without a role legend, the titles are fitted to the page here.
+  if (is.null(fitted$table)) fitted <- .metro_fit_titles(fitted$plot, ggplot2::ggplotGrob(fitted$plot), width,
+    height, titles, c(title = available, subtitle = available, caption = available))
+  list(plot = fitted$plot, table = if (keep_table) fitted$table, relative = relative, wrapped = fitted$wrapped)
 }
 
 # The widest a legend above or below the panel of `table` can be and still
@@ -713,7 +874,9 @@
 # width, and every label is first wrapped to fit a single column. A legend
 # beside the panel takes its width from the drawing, and fits when it is no
 # wider than the panel left beside it; each of its arrangements is drawn
-# with the plot's titles wrapped to that panel. One that fits as the plot
+# with the plot's titles wrapped to that panel. In every arrangement, above,
+# below or beside the panel, the titles are then fitted to the room they
+# have on the page (.metro_fit_titles()). One that fits as the plot
 # arranges it is kept; otherwise it takes one column, and every label is
 # first wrapped to the width of the panel left beside it, unless the legend
 # would then reach past the top or bottom of the page
@@ -733,8 +896,9 @@
 # the labels; the first arrangement predicted to fit is drawn, and kept if it
 # fits. When nothing fits, the plain arrangement with the most rows is kept,
 # of those beside the panel that lie on the page, or else the plot's own;
-# and a figure too narrow for it fails its size checks. Returns the plot and
-# its gtable, or a NULL gtable when the plot has no role legend.
+# and a figure too narrow for it fails its size checks. Returns the plot, its
+# gtable and the widths to which its titles are wrapped, or a NULL gtable
+# when the plot has no role legend.
 .metro_fit_legend <- function(plot, theme, width, available, page, below = FALSE, titles = list(),
   height = NULL) {
   labels <- attr(plot, "metrodag_legend_labels")
@@ -759,7 +923,8 @@
   beside <- !below && is.character(position) && any(position %in% c("left", "right"))
   # `room` is the width a legend drawn in `table` may take. Beside the panel,
   # that is the panel's width. The titles span the panel, so they are
-  # wrapped to it again, and `table` then has the rows they will take.
+  # wrapped to it again. Then, in every arrangement, they are fitted to the
+  # page (.metro_fit_titles()), and `table` has the rows they will take.
   draw <- function(p) {
     table <- ggplot2::ggplotGrob(p)
     room <- available
@@ -771,11 +936,16 @@
         table <- ggplot2::ggplotGrob(p)
       }
     }
+    wrap <- if (beside) max(1, room) else available
+    fitted <- .metro_fit_titles(p, table, width, height, titles,
+      c(title = wrap, subtitle = wrap, caption = wrap))
+    p <- fitted$plot
+    table <- fitted$table
     box <- .metro_legend_grob(table)
     list(plot = p, table = table,
       width = if (is.null(box)) 0 else grid::convertWidth(grid::grobWidth(box), "mm", valueOnly = TRUE),
       height = if (is.null(box)) 0 else grid::convertHeight(grid::grobHeight(box), "mm", valueOnly = TRUE),
-      room = room)
+      room = room, wrapped = fitted$wrapped)
   }
   # Whether a legend `w` mm wide fits, judged from the arrangement `drawn`: a
   # legend beside the panel that is narrower than that one leaves the panel
@@ -789,9 +959,8 @@
   # on the page.
   short <- function(drawn) {
     if (!beside) return(TRUE)
-    page_height <- if (is.null(height))
-      .metro_automatic_height(.metro_plot_height(drawn$plot, width, drawn$table)) else height
-    drawn$height <= .metro_side_legend_room(drawn$table, page_height)
+    drawn$height <= .metro_side_legend_room(drawn$table,
+      .metro_page_height(drawn$plot, width, drawn$table, height))
   }
   # The title of a legend above or below the panel goes above its keys, so
   # it has the width of the whole legend, less the legend's margins. Before
@@ -863,8 +1032,10 @@
     }, character(1))
     if (!identical(plain, labels)) {
       relaid <- draw(relabel(plot, plain))
+      # The titles of `relaid` are fitted to its arrangement; the arrangements
+      # tried below start from the plot's own.
       if (short(relaid)) {
-        plot <- relaid$plot
+        plot <- relabel(plot, plain)
         drawn <- relaid
       } else plain <- labels
     }
