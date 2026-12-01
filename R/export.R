@@ -582,7 +582,9 @@
 # widths to which the titles are now wrapped. `wrapped` holds the widths to
 # which they were wrapped, and `most` the widths to which they were wrapped
 # for the room beside the panel, both named by title: lines break only at
-# spaces, unless a word is wider than that. NULL when every title is within
+# spaces, unless a word is wider than that or than the room. A word wider
+# than the room, or unspaced text such as Chinese or Japanese, is broken at
+# the room, so that it stays on the page. NULL when every title is within
 # its room.
 .metro_narrow_titles <- function(plot, titles, wrapped, most, rooms) {
   given <- names(titles)[!vapply(titles, is.null, logical(1))]
@@ -591,6 +593,7 @@
   narrower <- room < wrapped[given] - 1e-6
   if (!any(narrower)) return(NULL)
   wrapped[given[narrower]] <- room[narrower]
+  most[given] <- pmin(most[given], room)
   list(plot = .metro_wrap_titles(plot, ggplot2::theme_get() + plot$theme, wrapped, titles, most),
     wrapped = wrapped)
 }

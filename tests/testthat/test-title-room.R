@@ -148,7 +148,36 @@ test_that("titles that would take more lines on the drawing take the room the pa
   }
 })
 
-test_that("titles of comparison panels are wrapped to the panels their cells leave", {
+test_that("a word wider than the room the page gives a title is broken there", {
+  skip_if_not_installed("svglite")
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  word <- "Hospitalisation-associated-selection-mechanisms-in-older-adults"
+  # Unspaced text, as in Chinese or Japanese, is one word.
+  unspaced <- strrep("暴露对结局的影响", 5)
+  # Exported 220 mm tall, the drawing is about 80 mm wide, and a title has
+  # about 107 mm from the drawing's left edge to the page's right margin at
+  # 180 mm. The word is 120 mm wide. Before, a word was broken only where it
+  # was wider than the 131 mm beside the rank headers, and it ran off the
+  # page; so did the unspaced estimand at 240 mm.
+  for (p in list(.titles_plot() + ggplot2::labs(title = word), .titles_plot(estimand = unspaced)))
+    for (width in c(180, 240)) {
+      save_metro_dag(file, p, width = width)
+      expect_identical(.svg_text_off_page(file), character())
+    }
+  save_metro_dag(file, .titles_plot() + ggplot2::labs(title = word), width = 180, height = 150)
+  expect_identical(.svg_text_off_page(file), character())
+  # The same for the titles of comparison panels in their cells.
+  views <- stats::setNames(list(list(exposure = "X", outcome = "Y", unadjusted = TRUE),
+    list(exposure = "X", outcome = "Y", adjusted = "C")), c(word, unspaced))
+  comparison <- compare_metro_dags(.titles_down(), views, ncol = 1, rank_labels = .titles_headers)
+  for (width in c(120, 240)) {
+    save_metro_dag(file, comparison, width = width)
+    expect_identical(.svg_text_off_page(file), character())
+  }
+})
+
+test_that("titles of comparison panels stay on a page that narrows the panels", {
   skip_if_not_installed("svglite")
   file <- tempfile(fileext = ".svg")
   on.exit(unlink(file), add = TRUE)
