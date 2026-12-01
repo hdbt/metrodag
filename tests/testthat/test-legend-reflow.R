@@ -272,6 +272,35 @@ test_that("a legend moved beside the drawing by a theme takes no column taller t
   expect_lte(max(lengths(strsplit(drawn$labels, "\n", fixed = TRUE))), 2L)
 })
 
+test_that("a legend moved beside the drawing by a theme is judged in one column with its labels wrapped", {
+  skip_if_not_installed("svglite")
+  label <- "Unmeasured determinants of selection into the study and continued participation"
+  grouped <- metro_dag(.reflow_causal(), exposure = "X", outcome = "Y", adjusted = "C",
+    node_groups = stats::setNames(list("S"), label)) + ggplot2::theme(legend.position = "right")
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  # With the long name on one line, the column leaves the drawing beside it
+  # a few millimetres, and the titles wrapped to that drawing push the column
+  # off the page. With the name wrapped to that width, the column is
+  # narrower, the drawing wider and the page taller, and the column lies on
+  # the page. Before, the column was judged with the name on one line and was
+  # not taken: the legend kept three keys per row and the figure failed its
+  # size checks, or, with ggplot2 3.4, the name took only two lines. The
+  # legends of ggplot2 3.4 are taller, so the figure is wider there.
+  width <- if (utils::packageVersion("ggplot2") >= "3.5.0") 130 else 150
+  for (p in list(grouped, grouped + ggplot2::labs(title = "Selection"))) {
+    drawn <- .reflow_arrangement(p, width)
+    expect_identical(c(drawn$rows, drawn$columns), c(5L, 1L))
+    expect_identical(gsub("\n", " ", drawn$labels, fixed = TRUE),
+      c("Exposure", "Outcome", "Adjusted", "Observed, not adjusted", label))
+    expect_gt(lengths(strsplit(drawn$labels[[5L]], "\n", fixed = TRUE)), 2L)
+    expect_lte(drawn$width, drawn$panel - 1)
+    # Crowded labels are warned about, and not checked here.
+    suppressWarnings(save_metro_dag(file, p, width = width))
+    expect_identical(.svg_text_off_page(file), character())
+  }
+})
+
 test_that("titles beside a legend that a theme moved are wrapped to the panel the legend leaves", {
   estimand <- "Total effect of X on Y"
   for (side in c("left", "right")) {

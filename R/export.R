@@ -712,11 +712,12 @@
 # beside the panel takes its width from the drawing, and fits when it is no
 # wider than the panel left beside it; each of its arrangements is drawn
 # with the plot's titles wrapped to that panel. One that fits as the plot
-# arranges it is kept; otherwise it takes one column if that column lies on
-# the page. The labels of a legend there in one column are first wrapped to
-# the width of the panel left beside it, unless the legend would then reach
-# past the top or bottom of the page (.metro_side_legend_room()). Nor does
-# any other line break, or another row, take it there.
+# arranges it is kept; otherwise it takes one column, and every label is
+# first wrapped to the width of the panel left beside it, unless the legend
+# would then reach past the top or bottom of the page
+# (.metro_side_legend_room()). A column that, so drawn, still reaches past
+# the page is not taken: the legend keeps the plot's arrangement and its
+# labels. Nor does any other line break, or another row, take it there.
 # A legend still too wide keeps as many keys per row as it can: first its
 # longest labels are broken onto two balanced lines, widest first and only
 # as many as needed; then, from ggplot2 3.5.0, its columns are moved closer
@@ -781,8 +782,9 @@
   # Whether the legend of `drawn` lies on the page: on a page `height` mm
   # tall or, when that is not known, as tall as save_metro_dag() exports the
   # figure. A legend beside the panel that reaches past the top or bottom of
-  # the page is cut off there, and nothing reports it, so its labels take
-  # more lines, and its keys more rows, only when it stays on the page.
+  # the page is cut off there, and nothing reports it, so it takes one
+  # column, its labels more lines and its keys more rows only when it stays
+  # on the page.
   short <- function(drawn) {
     if (!beside) return(TRUE)
     page_height <- if (is.null(height))
@@ -816,28 +818,26 @@
   relabelled <- own || inherits(scale$labels, "waiver")
   if (relabelled) plot <- relabel(plot, labels)
   drawn <- NULL
+  # The plot's own arrangement of a legend beside the panel, while one
+  # column is tried.
+  arrangement <- NULL
   if (beside) {
     # A legend beside the panel that does not fit as the plot arranges it
     # takes one column, as metro_style() arranges a legend there: a theme
     # that moved it beside the panel leaves the rows of a legend below it.
-    # A column that would reach past the top or bottom of the page is not
-    # taken; the legend then keeps the plot's arrangement.
+    # The column is judged as drawn once its labels are wrapped below: they
+    # make it taller, but also narrower, and the wider drawing beside it
+    # makes the page taller.
     drawn <- draw(plot)
     if (fits(drawn)) return(drawn)
     if (start < n) {
-      single <- plot + ggplot2::guides(shape = .metro_role_guide(n, keys))
-      trial <- draw(single)
-      if (short(trial)) {
-        start <- n
-        plot <- single
-        drawn <- trial
-      }
+      arrangement <- list(plot = plot, drawn = drawn, start = start)
+      start <- n
+      plot <- plot + ggplot2::guides(shape = .metro_role_guide(n, keys))
+      drawn <- draw(plot)
     }
   }
-  # Beside the panel, only a legend in one column has its labels wrapped to
-  # the width of the panel: the labels of a legend that keeps several
-  # columns are left to the search over rows below.
-  if (relabelled && !(beside && start < n)) {
+  if (relabelled) {
     # A label wider than its room goes on two balanced lines when they fit,
     # and otherwise on as many lines as it needs. Its room is a single
     # column's above or below the panel, and beside the panel the width of
@@ -866,6 +866,15 @@
         drawn <- relaid
       } else plain <- labels
     }
+  }
+  # A column that still reaches past the top or bottom of the page is not
+  # taken. The legend keeps the plot's arrangement, and its labels are left
+  # to the search over rows below.
+  if (!is.null(arrangement) && !short(drawn)) {
+    plot <- arrangement$plot
+    drawn <- arrangement$drawn
+    start <- arrangement$start
+    plain <- labels
   }
   if (relabelled) two <- vapply(plain, .metro_two_lines, character(1), measure = measure)
   if (is.null(drawn)) drawn <- draw(plot)
