@@ -218,46 +218,43 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   # On a page shorter than the comparison's natural height, the cells are
   # shorter than the panels need, and the panels, which keep their aspect
   # ratio, narrower than their cells. Each panel's titles are fitted to the
-  # room they have in its cell, with the widths and heights the panels
-  # share, as for a single plot (.metro_fit_titles()), until no panel's
-  # titles change. Where a panel's titles do not fit the width they span,
-  # every panel's are fitted to the room the cells give them instead.
+  # room its cell gives them, with the widths and heights the panels share,
+  # as for a single plot (.metro_fit_titles()), until no panel's titles
+  # change. A title still wider than its panel is then wrapped to the panel
+  # where it takes no more lines there.
   titles <- lapply(x$plots, .metro_plot_titles)
-  settle <- function(page) {
-    most <- wrapped <- lapply(prepared, `[[`, "wrapped")
-    shared <- share(plots, tables)
-    # The shared units are max() units, so each panel's aspect comes from
-    # its own gtable.
-    rooms <- function(i) {
-      page_height <- if (is.null(height)) .metro_automatic_height(shared$height) else height
-      g <- tables[[i]]; g$widths <- shared$widths; g$heights <- shared$heights
-      .metro_title_room(g, cell_width, (page_height - legend_height - gap * (rows - 1L)) / rows,
-        .metro_panel_aspect(plots[[i]], tables[[i]]), if (page) ggplot2::theme_get() + plots[[i]]$theme)
-    }
-    narrowed <- FALSE
-    for (pass in seq_len(6L)) {
-      changed <- FALSE
-      for (i in seq_along(plots)) {
-        step <- .metro_narrow_titles(plots[[i]], titles[[i]], wrapped[[i]], most[[i]], rooms(i))
-        if (is.null(step)) next
-        narrowed <- TRUE
-        wrapped[[i]] <- step$wrapped
-        if (identical(step$plot$labels, plots[[i]]$labels)) next
-        plots[[i]] <- step$plot
-        tables[[i]] <- ggplot2::ggplotGrob(step$plot)
-        changed <- TRUE
-      }
-      if (!changed) break
-      shared <- share(plots, tables)
-    }
-    fits <- !narrowed || all(vapply(seq_along(plots), function(i)
-      .metro_titles_fit(plots[[i]], titles[[i]], rooms(i)), logical(1)))
-    list(plots = plots, tables = tables, shared = shared, fits = fits)
+  most <- wrapped <- lapply(prepared, `[[`, "wrapped")
+  shared <- share(plots, tables)
+  # The width that each title of panel `i` spans in its cell, or with
+  # `page`, the room that the cell gives it. The shared units are max()
+  # units, so each panel's aspect comes from its own gtable.
+  rooms <- function(i, page = FALSE) {
+    page_height <- if (is.null(height)) .metro_automatic_height(shared$height) else height
+    g <- tables[[i]]; g$widths <- shared$widths; g$heights <- shared$heights
+    .metro_title_room(g, cell_width, (page_height - legend_height - gap * (rows - 1L)) / rows,
+      .metro_panel_aspect(plots[[i]], tables[[i]]), if (page) ggplot2::theme_get() + plots[[i]]$theme)
   }
-  settled <- settle(FALSE)
-  if (!settled$fits) settled <- settle(TRUE)
-  shared <- settled$shared
-  list(narrow = FALSE, plots = settled$plots, tables = settled$tables, widths = shared$widths,
+  for (pass in seq_len(6L)) {
+    changed <- FALSE
+    for (i in seq_along(plots)) {
+      step <- .metro_narrow_titles(plots[[i]], titles[[i]], wrapped[[i]], most[[i]], rooms(i, page = TRUE))
+      if (is.null(step)) next
+      wrapped[[i]] <- step$wrapped
+      if (identical(step$plot$labels, plots[[i]]$labels)) next
+      plots[[i]] <- step$plot
+      tables[[i]] <- ggplot2::ggplotGrob(step$plot)
+      changed <- TRUE
+    }
+    if (!changed) break
+    shared <- share(plots, tables)
+  }
+  for (i in seq_along(plots)) {
+    spanned <- .metro_span_titles(plots[[i]], titles[[i]], rooms(i), rooms(i, page = TRUE))
+    if (is.null(spanned)) next
+    plots[[i]] <- spanned
+    tables[[i]] <- ggplot2::ggplotGrob(spanned)
+  }
+  list(narrow = FALSE, plots = plots, tables = tables, widths = shared$widths,
     heights = shared$heights, legend = legend, legend_height = legend_height, fixed = shared$fixed,
     columns = columns, rows = rows, gap = gap, cell_width = cell_width, height = shared$height,
     relative = any(vapply(c(prepared, list(legend_prepared)), function(p) isTRUE(p$relative), logical(1))))

@@ -64,25 +64,24 @@ test_that("the room for titles is the width grid gives the cells they span", {
   }
 })
 
-test_that("titles above a drawing that the page height narrows are wrapped to it", {
+test_that("titles above a drawing that the page height narrows are wrapped to it where that takes no more lines", {
   legend_right <- metro_style(legend_position = "right")
-  plots <- list(.titles_plot(estimand = .titles_long), .titles_plot(estimand = .titles_long, style = legend_right),
-    .titles_plot(legend = FALSE) + ggplot2::labs(title = .titles_long, caption = .titles_long))
-  for (p in plots) for (height in list(NULL, 150)) {
+  plots <- list(.titles_plot(estimand = .titles_long), .titles_plot(estimand = .titles_long, style = legend_right))
+  for (p in plots) {
     grDevices::pdf(NULL, width = 180 / 25.4, height = 4)
-    prepared <- metrodag:::.metro_prepare_plot(p, 180, height = height)
-    page <- if (is.null(height))
-      min(220, metrodag:::.metro_plot_height(prepared$plot, 180, prepared$table)) else height
-    cells <- .titles_cells(prepared$table, 180, page, c("title", "caption", "panel"))
-    drawn <- c(title = .titles_width(prepared$plot, "title"), caption = .titles_width(prepared$plot, "caption"))
+    prepared <- metrodag:::.metro_prepare_plot(p, 180)
+    page <- min(220, metrodag:::.metro_plot_height(prepared$plot, 180, prepared$table))
+    cells <- .titles_cells(prepared$table, 180, page, c("title", "panel"))
+    title <- .titles_width(prepared$plot, "title")
     grDevices::dev.off()
-    # Before, the title was wrapped to the 131 mm beside the rank headers,
-    # but the drawing was about 80 mm wide, or 50 mm at 150 mm.
-    expect_equal(page, if (is.null(height)) 220 else height)
+    # Exported 220 mm tall, the drawing is about 80 mm wide. The title takes
+    # two lines there, as in the room the page gives it. Before, it was
+    # wrapped to the 131 mm beside the rank headers and ran off the page.
+    expect_equal(page, 220)
     expect_lt(cells[["panel"]], 180 - 47)
-    expect_equal(cells[c("title", "caption")], rep(cells[["panel"]], 2L), ignore_attr = TRUE)
-    expect_lte(drawn[["title"]], cells[["panel"]])
-    expect_lte(drawn[["caption"]], cells[["panel"]])
+    expect_equal(cells[["title"]], cells[["panel"]])
+    expect_lte(title, cells[["panel"]])
+    expect_length(strsplit(prepared$plot$labels$title, "\n", fixed = TRUE)[[1L]], 2L)
   }
 })
 
@@ -110,26 +109,43 @@ test_that("height-limited titles and captions are written on the page", {
   expect_identical(.svg_text_off_page(file), character())
 })
 
-test_that("titles too long for a drawing on a short page take the room the page gives them", {
+test_that("titles that would take more lines on the drawing take the room the page gives them", {
   skip_if_not_installed("svglite")
   file <- tempfile(fileext = ".svg")
   on.exit(unlink(file), add = TRUE)
-  p <- .titles_plot(estimand = .titles_long) + ggplot2::labs(caption = .titles_long)
-  # At 100 mm the drawing is about 25 mm wide, and every line that the title
-  # and caption take narrows it further: no wrap fits it. Aligned on the
-  # drawing, the title reaches past it towards the page's right margin, and
-  # the caption towards its left margin. Before, the title was wrapped to
-  # the 131 mm beside the rank headers and ran off the page.
-  grDevices::pdf(NULL, width = 180 / 25.4, height = 100 / 25.4)
-  prepared <- metrodag:::.metro_prepare_plot(p, 180, height = 100)
-  cells <- .titles_cells(prepared$table, 180, 100, "panel")
-  title <- .titles_width(prepared$plot, "title")
-  grDevices::dev.off()
-  expect_gt(cells[["panel"]], 20)
-  expect_gt(title, cells[["panel"]])
-  expect_lte(length(strsplit(prepared$plot$labels$title, "\n", fixed = TRUE)[[1L]]), 3L)
-  save_metro_dag(file, p, width = 180, height = 100)
-  expect_identical(.svg_text_off_page(file), character())
+  legend_right <- metro_style(legend_position = "right")
+  # Each case: the plot and the page height (NULL for the automatic 220 mm).
+  # The page leaves the drawing 30 to 80 mm wide. Wrapped to it, the title
+  # would take more than its two lines, and each line narrows the drawing
+  # further. Before, with the legend beside the drawing at 102 mm or below
+  # it at 112 mm, the title took 11 lines in a column 18 mm wide, and the
+  # figure was refused; 6dae2cc wrote both with two lines. Aligned on the
+  # drawing, a title reaches past it towards the page's right margin, and a
+  # caption towards its left margin.
+  three <- ggplot2::labs(title = .titles_long, subtitle = .titles_long, caption = .titles_long)
+  cases <- list(
+    list(.titles_plot(estimand = .titles_long, style = legend_right), 102),
+    list(.titles_plot(estimand = .titles_long, style = legend_right), 150),
+    list(.titles_plot(estimand = .titles_long), 112),
+    list(.titles_plot(estimand = .titles_long) + ggplot2::labs(caption = .titles_long), 100),
+    list(.titles_plot(legend = FALSE) + three, NULL))
+  for (case in cases) {
+    p <- case[[1L]]; height <- case[[2L]]
+    page <- if (is.null(height)) 220 else height
+    grDevices::pdf(NULL, width = 180 / 25.4, height = page / 25.4)
+    prepared <- metrodag:::.metro_prepare_plot(p, 180, height = height)
+    room <- metrodag:::.metro_title_room(prepared$table, 180, page,
+      metrodag:::.metro_panel_aspect(prepared$plot, prepared$table), ggplot2::theme_get() + prepared$plot$theme)
+    cells <- .titles_cells(prepared$table, 180, page, "panel")
+    drawn <- c(title = .titles_width(prepared$plot, "title"), subtitle = .titles_width(prepared$plot, "subtitle"),
+      caption = .titles_width(prepared$plot, "caption"))
+    grDevices::dev.off()
+    expect_length(strsplit(prepared$plot$labels$title, "\n", fixed = TRUE)[[1L]], 2L)
+    expect_gt(drawn[["title"]], cells[["panel"]])
+    expect_true(all(drawn <= room[names(drawn)]))
+    save_metro_dag(file, p, width = 180, height = height)
+    expect_identical(.svg_text_off_page(file), character())
+  }
 })
 
 test_that("titles of comparison panels are wrapped to the panels their cells leave", {

@@ -595,39 +595,31 @@
     wrapped = wrapped)
 }
 
-# Whether each title of `titles` (as given) that `plot` draws, as `plot`
-# now wraps it, is no wider than its room `rooms` (named by title). A title
-# that is not a single string is not measured.
-.metro_titles_fit <- function(plot, titles, rooms) {
+# `plot` with each of its titles `titles` (as given) that is wider than the
+# width it spans, `spans` (.metro_title_room() without a theme), wrapped to
+# that width instead, where it then takes as many lines as it does now. A
+# word is broken only where it is wider than `pages`, the room that the page
+# gives the title. With as many lines, the gtable keeps its heights and the
+# panel its size. A title that is not a single string is left as it is.
+# NULL when no title changes.
+.metro_span_titles <- function(plot, titles, spans, pages) {
   theme <- ggplot2::theme_get() + plot$theme
+  breaks <- function(text) nchar(gsub("[^\n]", "", text))
+  changed <- FALSE
   for (key in names(titles)) {
+    given <- titles[[key]]
     text <- plot$labels[[key]]
     gp <- .metro_title_gp(theme, key)
-    if (is.null(titles[[key]]) || is.null(gp) || !is.character(text) || length(text) != 1L || is.na(text)) next
-    if (grid::convertWidth(grid::grobWidth(grid::textGrob(text, gp = gp)), "mm", valueOnly = TRUE) >
-      rooms[[key]] + 1e-6) return(FALSE)
+    if (is.null(gp) || !is.character(given) || length(given) != 1L || is.na(given) ||
+        !is.character(text) || length(text) != 1L || is.na(text)) next
+    if (grid::convertWidth(grid::grobWidth(grid::textGrob(text, gp = gp)), "mm", valueOnly = TRUE) <=
+      spans[[key]] + 1e-6) next
+    value <- .metro_wrap_words(given, max(1, spans[[key]] - 1), max(1, pages[[key]] - 1), gp)
+    if (identical(value, text) || breaks(value) != breaks(text)) next
+    plot <- plot + do.call(ggplot2::labs, stats::setNames(list(value), key))
+    changed <- TRUE
   }
-  TRUE
-}
-
-# The passes of .metro_fit_titles() with the rooms that `rooms(plot, table)`
-# gives. Returns the plot, its gtable, the widths to which its titles are
-# wrapped, and whether they fit their rooms (`fits`).
-.metro_settle_titles <- function(plot, table, titles, wrapped, rooms) {
-  most <- wrapped
-  room <- rooms(plot, table)
-  narrowed <- FALSE
-  for (pass in seq_len(6L)) {
-    step <- .metro_narrow_titles(plot, titles, wrapped, most, room)
-    if (is.null(step)) break
-    narrowed <- TRUE
-    wrapped <- step$wrapped
-    if (identical(step$plot$labels, plot$labels)) break
-    plot <- step$plot
-    table <- ggplot2::ggplotGrob(plot)
-    room <- rooms(plot, table)
-  }
-  list(plot = plot, table = table, wrapped = wrapped, fits = !narrowed || .metro_titles_fit(plot, titles, room))
+  if (changed) plot
 }
 
 # `plot`, whose titles `titles` (as given) are wrapped to the widths
@@ -636,24 +628,37 @@
 # without `height`, as tall as save_metro_dag() exports it
 # (.metro_page_height()). The panel keeps its aspect ratio, so on a page
 # shorter than the plot's natural height it is narrower than the room beside
-# it, and a title wrapped to that room runs past the panel, and can run off
-# the page. Such a title is wrapped again to the width it spans
-# (.metro_title_room()), at spaces: a word is broken only if it is wider than
-# the room beside the panel. More lines take height from the panel and
-# narrow it further, so this is repeated until the lines no longer change,
-# at most six times. On a page too short for that, where the titles would
-# take the panel's height or a word would be wider than the panel, they are
-# fitted in the same way to the room the page gives them instead, which
-# reaches past the panel. A page as tall as the plot needs leaves the titles
-# as they are. Returns the plot, its gtable and the widths to which its
-# titles are wrapped.
+# it, and grid centres the figure on the page. A title wrapped to that room
+# can then run off the page. Such a title is wrapped again to the room that
+# the page gives it, aligned on what it spans as the theme aligns it
+# (.metro_title_room()). More lines take height from the panel and narrow
+# it, which moves what the titles span, so this is repeated until the lines
+# no longer change, at most six times. A title that is then still wider than
+# what it spans, the drawing or the whole plot, is wrapped to that width
+# where it takes no more lines there (.metro_span_titles()). Wrapping every
+# title to the drawing could take many more lines, and each line narrows
+# the drawing further. A page as tall as the plot needs leaves the titles as
+# they are. Returns the plot, its gtable and the widths to which its titles
+# are wrapped.
 .metro_fit_titles <- function(plot, table, width, height, titles, wrapped) {
   if (all(vapply(titles, is.null, logical(1)))) return(list(plot = plot, table = table, wrapped = wrapped))
-  rooms <- function(page) function(p, g) .metro_title_room(g, width, .metro_page_height(p, width, g, height),
+  rooms <- function(p, g, page = FALSE) .metro_title_room(g, width, .metro_page_height(p, width, g, height),
     .metro_panel_aspect(p, g), if (page) ggplot2::theme_get() + p$theme)
-  fitted <- .metro_settle_titles(plot, table, titles, wrapped, rooms(FALSE))
-  if (fitted$fits) return(fitted)
-  .metro_settle_titles(plot, table, titles, wrapped, rooms(TRUE))
+  most <- wrapped
+  for (pass in seq_len(6L)) {
+    step <- .metro_narrow_titles(plot, titles, wrapped, most, rooms(plot, table, page = TRUE))
+    if (is.null(step)) break
+    wrapped <- step$wrapped
+    if (identical(step$plot$labels, plot$labels)) break
+    plot <- step$plot
+    table <- ggplot2::ggplotGrob(plot)
+  }
+  spanned <- .metro_span_titles(plot, titles, rooms(plot, table), rooms(plot, table, page = TRUE))
+  if (!is.null(spanned)) {
+    plot <- spanned
+    table <- ggplot2::ggplotGrob(plot)
+  }
+  list(plot = plot, table = table, wrapped = wrapped)
 }
 
 # Whether the theme `after`, which .metro_annotation_room() made from the
