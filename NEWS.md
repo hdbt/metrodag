@@ -9,16 +9,16 @@
   rows of three keys instead of six rows of one, so the figure is about
   20 mm shorter, and `metro_style(legend_columns = 2)` now gives two columns
   there.
-- A legend on the left or right that is wider than the drawing beside it
-  wraps its labels at spaces to the width of that drawing, onto as many
-  lines as they need, which leaves the drawing more room. Labels take more
-  lines only while the legend stays on the page, at the height at which the
-  figure is drawn or exported; ggplot2 centres the legend on the drawing, so
-  a title or subtitle above the drawing leaves it less room. Some figures
-  now export at widths that used to fail: the causal example with a
-  five-key legend on the right exports at 85 mm. A legend that fits on one
-  line is not wrapped, so at 90 to 95 mm that figure may still ask for
-  100 mm.
+- A legend in one column on the left or right that is wider than the
+  drawing beside it wraps its labels at spaces to the width of that drawing,
+  onto as many lines as they need, which leaves the drawing more room.
+  Labels take more lines only while the legend stays on the page, at the
+  height at which the figure is drawn or exported; ggplot2 centres the
+  legend on the drawing, so a title or subtitle above the drawing leaves it
+  less room. Some figures now export at widths that used to fail: the
+  causal example with a five-key legend on the right exports at 85 mm. A
+  legend that fits on one line is not wrapped, so at 90 to 95 mm that
+  figure may still ask for 100 mm.
 - Legend labels break only between words, unless a single word is wider
   than the room the page gives a label beside its key; such a word is
   broken so that the legend stays on the page. A node-group name too wide
@@ -48,7 +48,10 @@
   ggplot2 3.5.0 the plot's theme places it, with
   `legend.title.position = "top"`, so the titles of legends added to the
   plot go above their keys too. By default the legend has no title, as
-  before.
+  before, and `legend_title = ""` draws none either. So does
+  `labs(shape = "")`, except in a plain patchwork composition, where ggplot2
+  may draw it as a blank line above the keys; place such a plot with
+  `patchwork::wrap_elements(full = as_metro_grob(p))`.
 
 ## Bug fixes
 
@@ -70,6 +73,22 @@
   group name, could leave them a few letters per line: at 100 mm, the
   six-key causal example with an estimand, its legend moved to the right by
   a theme, was 153 mm tall instead of 45 mm.
+- A legend moved beside the drawing by
+  `ggplot2::theme(legend.position = "left")` or `"right"` takes one column,
+  as `metro_style(legend_position = )` gives it, only when that column, with
+  its labels wrapped to the drawing beside it, lies on the page. Otherwise
+  it keeps more keys in a row, breaks its longest labels onto two lines, and
+  moves keys to further rows only while it stays on the page; a figure too
+  narrow for it fails its size checks. In 0.3.1 such a legend, of twelve
+  keys at 130 mm or of ten keys and an edge legend at 150 mm, was written
+  cut off with no warning.
+- With `rank_labels` on a vertical drawing, a y scale added to the plot,
+  such as `ggplot2::scale_y_continuous(expand = )`, no longer makes the
+  title, or a legend above or below the drawing, wider than the room that
+  the rank headers leave. Both were wrapped and arranged for the room beside
+  the scale's numbers, which the wider rank headers replace when the plot is
+  drawn: at 85 mm a legend key, and the title of a figure with an estimand,
+  were written past the right edge of the page with no warning.
 
 ## Clearer inputs, messages and diagnostics
 
@@ -93,10 +112,14 @@
   fonts, every such character is named. A knitr chunk is checked for the
   devices that its `dev` option names, not for the PDF device on which
   knitr records chunks for devices such as `"tiff"`. The warning covers
-  labels, rank headers, titles and legend entries; in a patchwork
-  composition, only labels and rank headers, unless a plot is placed with
-  `patchwork::wrap_elements(full = as_metro_grob(p))`. Dashes, curly quotes
-  and the euro sign, which common text fonts have, are not reported.
+  labels, rank headers, titles and legend entries. In a composition made
+  with patchwork, `gridExtra::grid.arrange()` or `cowplot::plot_grid()`, and
+  in a plot drawn from `ggplot2::ggplotGrob()`, it covers only labels and
+  rank headers, and it names the characters of rank headers whatever their
+  font, as metrodag does not know the theme that draws them; a plot placed
+  with `patchwork::wrap_elements(full = as_metro_grob(p))` is checked as it
+  is on its own. Dashes, curly quotes and the euro sign, which common text
+  fonts have, are not reported.
 - A `family` that the optional systemfonts package cannot find gives a
   warning that names the font systemfonts finds instead: devices would draw
   the text in another font without saying so. A family counts as found when
