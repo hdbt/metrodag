@@ -189,7 +189,11 @@ arrow or keep stations apart: \code{"stop"} (the default) raises an error;
 \code{"warn"} draws what fits and warns, which suits small previews. Such a
 drawing is marked in one corner, for example "Incomplete: 2 arrows not
 drawn", so that it cannot pass for the complete figure.
-\code{\link[=save_metro_dag]{save_metro_dag()}} stops unless it is given \code{on_error = "warn"} too.}
+\code{\link[=save_metro_dag]{save_metro_dag()}} stops unless it is given \code{on_error = "warn"} too.
+Text that runs off the page, such as a legend wider than a small
+preview, is drawn as it is: printing only warns about it, whatever
+\code{on_error}, and \code{\link[=save_metro_dag]{save_metro_dag()}} stops for it unless given
+\code{on_error = "warn"}, which writes it unmarked.}
   }}
 }
 \value{

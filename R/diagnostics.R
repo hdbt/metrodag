@@ -5,11 +5,13 @@
   "station_overlap", "station_bounds", "edge_zero_length", "edge_short", "edge_station",
   "edge_endpoint", "edge_bounds", "comparison_narrow", "render_error", "arrowhead_overlap",
   "label_overlap", "label_route", "label_station", "label_bounds", "label_association",
-  "rank_header_overlap", "text_glyph", "render_warning")
+  "rank_header_overlap", "text_bounds", "text_glyph", "render_warning")
 
 # The error types that a larger figure can clear, as their suggestions say.
+# Text off the page clears in a wider figure, or for a legend beside the
+# drawing in a taller one.
 .metro_size_issue_types <- c("station_overlap", "station_bounds", "edge_short", "edge_station",
-  "edge_endpoint", "edge_bounds", "comparison_narrow")
+  "edge_endpoint", "edge_bounds", "comparison_narrow", "text_bounds")
 
 .empty_metro_issues <- function() data.frame(
   panel = character(), type = character(), severity = character(),
@@ -30,6 +32,7 @@
       "arrivals from one side may need a much larger station.") else
     if (type == "label_association")
     sprintf("Increase %s, shorten labels, or move the label with label_nudge.", dimension) else
+    if (type == "text_bounds") "Make the figure larger, or shorten the text." else
     if (startsWith(type, "label_"))
     "Increase width/height, shorten labels, or adjust label_nudge." else
     if (type %in% c("station_bounds", "edge_bounds"))
@@ -314,11 +317,12 @@
   }
   if (!length(state$issues)) return(invisible(result))
   issues <- unique(do.call(rbind, state$issues))
+  # The shared legend of a comparison belongs to no panel (NA).
   summary <- function(rows, what, note = "") {
     if (nrow(rows) == 1L && !nzchar(note)) return(rows$message)
-    where <- if (state$count > 1L) sprintf(" in panel%s %s",
-      if (length(unique(rows$panel)) == 1L) "" else "s",
-      paste(unique(rows$panel), collapse = ", ")) else " at this size"
+    panels <- unique(rows$panel[!is.na(rows$panel)])
+    where <- if (state$count > 1L && length(panels)) sprintf(" in panel%s %s",
+      if (length(panels) == 1L) "" else "s", paste(panels, collapse = ", ")) else " at this size"
     sprintf("%d %s%s%s%s. First: %s", nrow(rows), what, if (nrow(rows) == 1L) "" else "s",
       where, note, rows$message[1L])
   }
@@ -327,8 +331,12 @@
     call = NULL, issues = warned), class = c("metrodag_render_warning", "warning", "condition")))
   errors <- issues[issues$severity == "error", , drop = FALSE]
   if (!nrow(errors)) return(invisible(result))
-  strict <- any(errors$panel %in% state$strict)
-  message <- summary(errors, "drawing problem", if (strict) "" else
+  strict <- any(errors$panel %in% state$strict) || (anyNA(errors$panel) && length(state$strict) > 0L)
+  # Text off the page is drawn as it is; only arrows and stations are left out.
+  text <- errors$type == "text_bounds"
+  message <- summary(errors, "drawing problem", if (strict) "" else if (all(text))
+    "; the figure was drawn with that text off the page (on_error = \"warn\")" else if (any(text))
+    "; the figure was drawn without the affected elements, and with the text off the page (on_error = \"warn\")" else
     "; the figure was drawn without the affected elements (on_error = \"warn\")")
   # The note on a limited automatic height gives the whole figure's need.
   note <- !is.null(limited) && .metro_height_helps(errors, state)
@@ -347,6 +355,8 @@
 # it were taller: its panels estimated a taller figure, or every error is one
 # that more room fixes. Collapsed routes, stations drawn at one point, render
 # errors and coordinate limits that cut the graph are not fixed by any size.
+# Nor is text that runs off the left or right edge of the page fixed by a
+# taller figure, so text off the page does not count as fixed either.
 .metro_height_helps <- function(issues, state) {
   errors <- issues$type[issues$severity == "error"]
   "height" %in% names(state$min_size) || (length(errors) > 0L && !isTRUE(state$coincident) &&
@@ -440,7 +450,8 @@
 #'
 #' Renders privately on the same device used by [save_metro_dag()] and collects
 #' station, edge and label conflicts, including geometry outside the visible
-#' figure or clipped panel. Label checks use the final trimmed attachments,
+#' figure or clipped panel, and text that runs off the page. Label checks use
+#' the final trimmed attachments,
 #' stroke widths and filled arrowheads, including after label nudges.
 #' Collision checks distinguish circular and square station footprints,
 #' including their visible outline widths and rounded square outline corners.
@@ -492,6 +503,23 @@
 #' * `render_error` (error): drawing stopped with an error, for example from
 #'   an added layer or scale; `message` gives it. Check the plot, its layers
 #'   and scales, the device options and the figure size.
+#' * `text_bounds` (error): a title, subtitle, caption, legend, rank header
+#'   or the label of `node` runs off the page, as the device draws it, by
+#'   more than 0.25 mm; `message` names the text, the edge it crosses and by
+#'   how much. The page is the whole device: a plot placed with
+#'   [as_metro_grob()] in a composition is measured against the page, not
+#'   its cell. Nothing is left out of the drawing, so with
+#'   `on_error = "warn"` [save_metro_dag()] writes the figure as drawn,
+#'   without marking it. A plot that is printed, or drawn in any other way
+#'   than by an export, reports this as a warning. What helps depends on
+#'   the text, as `suggestion` says: a wider figure for text that runs off
+#'   the left or right edge, a taller one for a legend beside the drawing
+#'   that runs off the top or bottom, shorter text, the legend below the
+#'   drawing with `metro_style(legend_position = "bottom")`, or a label
+#'   moved inwards with `label_nudge`. In a composition, the titles, legend
+#'   and rank headers of a MetroDAG plot added directly, rather than with
+#'   [as_metro_grob()], are drawn by patchwork and are not checked; its
+#'   labels are.
 #' * `arrowhead_overlap` (warning): the arrowheads of `from` -> `node` and
 #'   `other_node` -> `node` overlap, outlines included. Arrivals are spread
 #'   up to one arrowhead width apart around a station as far as their routes
@@ -513,8 +541,9 @@
 #'   `other_node`, which may be its own. Increase the export size, shorten
 #'   labels, or move it with `label_nudge`.
 #' * `label_bounds` (warning): the label of `node` extends beyond the figure
-#'   margin. Increase the export size, shorten labels, or move it with
-#'   `label_nudge`.
+#'   margin but stays on the page; a label that runs off the page is
+#'   `text_bounds`. Increase the export size, shorten labels, or move it
+#'   with `label_nudge`.
 #' * `label_association` (warning): the label of `node` is nearer the station
 #'   `other_node` than its own, or nearer than that station's own label; or
 #'   the label is more than 7 mm from its station and the arrow `from` ->

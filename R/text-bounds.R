@@ -1,0 +1,237 @@
+# Text off the page. The titles, legends and rank headers that ggplot2 draws
+# around a MetroDAG panel, and the labels that metrodag draws in it, are
+# measured where grid draws them, in device coordinates, and reported as
+# `text_bounds` when they reach past an edge of the device. The page is the
+# device: a plot drawn in part of the page, as a cell of a composition, is
+# measured against the whole page, not its cell.
+
+# How far (mm) text may reach past the edge of the page before it is
+# reported. The width of text is the advance that the device gives it, the
+# width svglite writes; its height runs from the font's descent to the
+# ascent of "M", about 0.1 mm less at the sizes of figure text than a line
+# taken as three quarters of the font size above the baseline and a quarter
+# below. A quarter of a millimetre absorbs that difference and rounding, and
+# text that reaches less far past the edge loses at most a sliver of its
+# first or last letter, or the tips of its descenders.
+.metro_text_tolerance <- 0.25
+
+# The extents of each label of the text grob `g`, as grid draws it in the
+# current viewport with the current graphical parameters: grid's text box,
+# from the baseline of the last line to the ascent of the first, extended by
+# the font's descent below the baseline and turned with the text. A data
+# frame of the labels and their xmin, xmax, ymin and ymax in millimetres
+# from the bottom left corner of the device. Empty labels draw nothing and
+# are left out.
+.metro_text_extents <- function(g) {
+  none <- data.frame(label = character(), xmin = numeric(), xmax = numeric(),
+    ymin = numeric(), ymax = numeric())
+  labels <- g$label
+  n <- length(labels)
+  if (!n) return(none)
+  descent <- grid::convertHeight(grid::grobDescent(grid::textGrob("gjpqyQ")), "inches", valueOnly = TRUE)
+  pick <- function(value, i) if (length(value) > 1L) value[(i - 1L) %% length(value) + 1L] else value
+  rows <- list()
+  for (i in seq_len(n)) {
+    label <- labels[i]
+    text <- if (is.character(label)) label else paste(as.character(label), collapse = " ")
+    if (is.na(text) || !nzchar(trimws(text))) next
+    # The label alone, measured in the viewport and with the graphical
+    # parameters already in place.
+    one <- grid::textGrob(label, x = pick(g$x, i), y = pick(g$y, i), just = g$just,
+      hjust = pick(g$hjust, i), vjust = pick(g$vjust, i), rot = pick(g$rot, i))
+    x <- grid::convertX(grid::unit.c(grid::grobX(one, "west"), grid::grobX(one, "east")), "inches",
+      valueOnly = TRUE)
+    y <- grid::convertY(grid::unit.c(grid::grobY(one, "south"), grid::grobY(one, "north")), "inches",
+      valueOnly = TRUE)
+    angle <- pick(g$rot, i) * pi / 180
+    down <- descent * c(sin(angle), -cos(angle))
+    x <- c(x[1L] + min(0, down[1L]), x[2L] + max(0, down[1L]))
+    y <- c(y[1L] + min(0, down[2L]), y[2L] + max(0, down[2L]))
+    corners <- grid::deviceLoc(grid::unit(x[c(1L, 2L, 1L, 2L)], "inches"),
+      grid::unit(y[c(1L, 1L, 2L, 2L)], "inches"), valueOnly = TRUE)
+    rows[[length(rows) + 1L]] <- data.frame(label = text,
+      xmin = min(corners$x) * 25.4, xmax = max(corners$x) * 25.4,
+      ymin = min(corners$y) * 25.4, ymax = max(corners$y) * 25.4)
+  }
+  if (length(rows)) do.call(rbind, rows) else none
+}
+
+# How far (mm) boxes with the device extents `xmin`, `xmax`, `ymin` and
+# `ymax` (mm from the bottom left corner of the device) reach past each edge
+# of the device, as a matrix with the columns left, right, top and bottom; 0
+# where they do not.
+.metro_page_crossing <- function(xmin, xmax, ymin, ymax) {
+  page <- grDevices::dev.size("in") * 25.4
+  cbind(left = pmax(0, -xmin), right = pmax(0, xmax - page[1L]),
+    top = pmax(0, ymax - page[2L]), bottom = pmax(0, -ymin))
+}
+
+# Where the text `what` ("The legend", "The label of X") reaches past the
+# page by `crossing` (mm, named by edge), as a sentence.
+.metro_text_crossing <- function(what, crossing) {
+  edges <- names(crossing)[crossing > .metro_text_tolerance]
+  amounts <- sprintf("%.1f mm", crossing[edges])
+  if (length(edges) == 1L)
+    return(sprintf("%s runs %s past the %s edge of the page", what, amounts, edges))
+  sprintf("%s runs past the %s edges of the page, by %s", what, .metro_quote_list(edges, quote = ""),
+    .metro_quote_list(amounts, quote = "", distinct = FALSE))
+}
+
+# The severity of text off the page: an error when the figure is exported
+# (save_metro_dag() and diagnose_metro_dag() give every panel `export`) and
+# its problems are collected, so that the export stops; a warning when it is
+# printed or drawn in any other way, so that a small preview window does not
+# stop print().
+.metro_text_severity <- function(config)
+  if (!is.null(config$export) && !is.null(config$diagnostic_state)) "error" else "warning"
+
+# A record of the text of one figure (a plot or comparison) and its
+# measurements, filled while the figure is drawn and reported once it has
+# been drawn (.metro_text_reporter()).
+.metro_text_record <- function() {
+  record <- new.env(parent = emptyenv())
+  record$items <- list()
+  record$rows <- list()
+  record
+}
+
+# Add to `record` a piece of text that is checked as one, such as a title or
+# a legend, of the kind `kind` (title, subtitle, caption, legend, header,
+# axis, axis_title or tag), drawn by the MetroDAG panel with the
+# configuration `config`, and return its number.
+.metro_text_item <- function(record, kind, config, beside = FALSE) {
+  record$items[[length(record$items) + 1L]] <- list(kind = kind, config = config, beside = beside)
+  length(record$items)
+}
+
+# `grob` with each text grob in it measured where it is drawn, as part of the
+# item `item` of `record` (drawDetails.metrodag_text_probe()). MetroDAG grobs
+# measure their own labels and are left as they are.
+.metro_measure_text <- function(grob, record, item) {
+  if (inherits(grob, c("metrodag_grob", "metrodag_plot_grob", "metrodag_comparison_grob"))) return(grob)
+  if (inherits(grob, "text")) {
+    grob$metrodag_probe <- list(record = record, item = item)
+    class(grob) <- unique(c("metrodag_text_probe", class(grob)))
+    return(grob)
+  }
+  probe <- function(child) .metro_measure_text(child, record, item)
+  if (inherits(grob, "gtable")) grob$grobs <- lapply(grob$grobs, probe) else
+    if (inherits(grob, "gTree") && length(grob$children))
+      grob$children <- do.call(grid::gList, lapply(grob$children, probe))
+  grob
+}
+
+# The kind of text that the cell `name` of a plot's gtable holds, or NA: its
+# titles, legends, axes (`header` names the axis of the rank headers),
+# axis titles and tag. The panel draws its own labels.
+.metro_text_kind <- function(name, header = "") {
+  if (name %in% c("title", "subtitle", "caption", "tag")) return(name)
+  if (startsWith(name, "guide-box")) return("legend")
+  if (identical(name, header)) return("header")
+  if (startsWith(name, "axis-")) return("axis")
+  if (grepl("^(xlab|ylab)-", name)) return("axis_title")
+  NA_character_
+}
+
+# The gtable `table` of `plot`, whose MetroDAG panel has the configuration
+# `config`, with its text measured as it is drawn, as items of `record`.
+.metro_probe_table <- function(table, plot, config, record) {
+  header <- ""
+  if (!is.null(config$rank_header)) {
+    element <- .metro_header_element(config$rank_header$side, inherits(plot$coordinates, "CoordFlip"))[1L]
+    header <- paste0("axis-", c(axis.text.x.top = "t", axis.text.y.right = "r", axis.text.y.left = "l",
+      axis.text.x.bottom = "b")[[element]])
+  }
+  # Whether a legend is drawn beside the drawing. ggplot2 before 3.5 names
+  # every legend box "guide-box"; its side is then the theme's position.
+  boxes <- grepl("^guide-box", table$layout$name) & !vapply(table$grobs, inherits, logical(1), "zeroGrob")
+  sides <- sub("^guide-box-?", "", table$layout$name[boxes])
+  position <- ggplot2::calc_element("legend.position", ggplot2::theme_get() + plot$theme)
+  sides[!nzchar(sides)] <- if (is.character(position)) position[1L] else "inside"
+  beside <- any(sides %in% c("left", "right"))
+  for (i in seq_along(table$grobs)) {
+    kind <- .metro_text_kind(table$layout$name[i], header)
+    if (is.na(kind)) next
+    item <- .metro_text_item(record, kind, config, beside)
+    table$grobs[[i]] <- .metro_measure_text(table$grobs[[i]], record, item)
+  }
+  table
+}
+
+# Measure a text grob of .metro_measure_text() where it is drawn: grid has
+# pushed its viewport and set its graphical parameters. Nothing is drawn
+# differently, and a text that cannot be measured is drawn all the same.
+#' @export
+#' @importFrom grid drawDetails
+drawDetails.metrodag_text_probe <- function(x, recording) {
+  probe <- x$metrodag_probe
+  extents <- tryCatch(.metro_text_extents(x), error = function(e) NULL)
+  if (!is.null(probe$record) && !is.null(extents) && nrow(extents))
+    probe$record$rows[[length(probe$record$rows) + 1L]] <- cbind(item = probe$item, extents)
+  NextMethod()
+}
+
+# A grob that draws nothing and, drawn after a figure, reports the text of
+# `record` that runs off the page (.metro_report_text()).
+.metro_text_reporter <- function(record)
+  grid::grob(record = record, name = "metrodag-text-check", cl = "metrodag_text_report")
+
+#' @export
+drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$record)
+
+# What helps text of the kind `kind` that crosses the edges `edges` of the
+# page, as drawing the causal example at other sizes and with other text
+# showed: a taller figure never helps text that runs off the left or
+# right edge, nor a wider one a legend beside the drawing that runs off the
+# top or bottom. `beside` says whether the plot's legend is beside the
+# drawing. Below the drawing, a legend makes the drawing shorter: that helps
+# only where the height follows the figure (`fixed` is FALSE when an export
+# has an explicit height).
+.metro_text_advice <- function(kind, edges = character(), beside = FALSE, fixed = FALSE) {
+  across <- any(edges %in% c("left", "right"))
+  below <- "put the legend below the drawing with metro_style(legend_position = \"bottom\")"
+  switch(kind,
+    legend = if (across) paste("Make the figure wider, or shorten the legend's entries or break them over",
+      "lines with \"\\n\".") else if (beside && !fixed) paste0("Make the figure taller, or ", below, ".") else
+      "Make the figure taller.",
+    header = if (!across) "Make the figure taller." else paste0("Make the figure wider, or shorten",
+      " rank_labels or break them over lines with \"\\n\"", if (beside) paste0(", or ", below), "."),
+    label = "Make the figure larger, shorten the label, or move it inwards with label_nudge.",
+    paste0(if (across) "Make the figure wider" else "Make the figure taller", ", or shorten the text."))
+}
+
+# Report the text of `record` that reaches past the page by more than
+# .metro_text_tolerance, measured while its figure was drawn: each title,
+# legend and other item once, and each rank header and axis label on its
+# own, with the panel of the MetroDAG plot that it belongs to. The
+# measurements are then cleared.
+.metro_report_text <- function(record) {
+  if (!length(record$rows)) return(invisible(NULL))
+  rows <- do.call(rbind, record$rows)
+  record$rows <- list()
+  named <- c(title = "The title", subtitle = "The subtitle", caption = "The caption", legend = "The legend",
+    tag = "The tag", axis_title = "The axis title")
+  for (item in unique(rows$item)) {
+    info <- record$items[[item]]
+    measured <- rows[rows$item == item, , drop = FALSE]
+    # Rank headers and axis labels are drawn in one text grob per axis and
+    # named one by one.
+    groups <- if (info$kind %in% c("header", "axis")) split(measured, factor(measured$label,
+      levels = unique(measured$label))) else list(measured)
+    for (group in groups) {
+      crossing <- .metro_page_crossing(min(group$xmin), max(group$xmax), min(group$ymin), max(group$ymax))[1L, ]
+      if (all(crossing <= .metro_text_tolerance)) next
+      what <- switch(info$kind,
+        header = sprintf("The rank header \"%s\"", group$label[1L]),
+        axis = sprintf("The axis label \"%s\"", group$label[1L]),
+        named[[info$kind]])
+      config <- info$config
+      config$diagnostic_state <- .metro_live_state(config$diagnostic_state)
+      advice <- .metro_text_advice(info$kind, names(crossing)[crossing > .metro_text_tolerance], info$beside,
+        isFALSE(config$export$automatic_height))
+      .metro_render_report(config, "text_bounds", .metro_text_severity(config),
+        paste0(.metro_text_crossing(what, crossing), ". ", advice), suggestion = advice)
+    }
+  }
+  invisible(NULL)
+}

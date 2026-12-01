@@ -64,7 +64,8 @@ no conflicts were detected; it does not prove an optimal layout.
 \description{
 Renders privately on the same device used by \code{\link[=save_metro_dag]{save_metro_dag()}} and collects
 station, edge and label conflicts, including geometry outside the visible
-figure or clipped panel. Label checks use the final trimmed attachments,
+figure or clipped panel, and text that runs off the page. Label checks use
+the final trimmed attachments,
 stroke widths and filled arrowheads, including after label nudges.
 Collision checks distinguish circular and square station footprints,
 including their visible outline widths and rounded square outline corners.
@@ -117,6 +118,23 @@ less, so none is drawn. Increase the width or reduce \code{ncol} in
 \item \code{render_error} (error): drawing stopped with an error, for example from
 an added layer or scale; \code{message} gives it. Check the plot, its layers
 and scales, the device options and the figure size.
+\item \code{text_bounds} (error): a title, subtitle, caption, legend, rank header
+or the label of \code{node} runs off the page, as the device draws it, by
+more than 0.25 mm; \code{message} names the text, the edge it crosses and by
+how much. The page is the whole device: a plot placed with
+\code{\link[=as_metro_grob]{as_metro_grob()}} in a composition is measured against the page, not
+its cell. Nothing is left out of the drawing, so with
+\code{on_error = "warn"} \code{\link[=save_metro_dag]{save_metro_dag()}} writes the figure as drawn,
+without marking it. A plot that is printed, or drawn in any other way
+than by an export, reports this as a warning. What helps depends on
+the text, as \code{suggestion} says: a wider figure for text that runs off
+the left or right edge, a taller one for a legend beside the drawing
+that runs off the top or bottom, shorter text, the legend below the
+drawing with \code{metro_style(legend_position = "bottom")}, or a label
+moved inwards with \code{label_nudge}. In a composition, the titles, legend
+and rank headers of a MetroDAG plot added directly, rather than with
+\code{\link[=as_metro_grob]{as_metro_grob()}}, are drawn by patchwork and are not checked; its
+labels are.
 \item \code{arrowhead_overlap} (warning): the arrowheads of \code{from} -> \code{node} and
 \code{other_node} -> \code{node} overlap, outlines included. Arrivals are spread
 up to one arrowhead width apart around a station as far as their routes
@@ -138,8 +156,9 @@ overlap. Increase the export size, shorten labels, or move one with
 \code{other_node}, which may be its own. Increase the export size, shorten
 labels, or move it with \code{label_nudge}.
 \item \code{label_bounds} (warning): the label of \code{node} extends beyond the figure
-margin. Increase the export size, shorten labels, or move it with
-\code{label_nudge}.
+margin but stays on the page; a label that runs off the page is
+\code{text_bounds}. Increase the export size, shorten labels, or move it
+with \code{label_nudge}.
 \item \code{label_association} (warning): the label of \code{node} is nearer the station
 \code{other_node} than its own, or nearer than that station's own label; or
 the label is more than 7 mm from its station and the arrow \code{from} ->
