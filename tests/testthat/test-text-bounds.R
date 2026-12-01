@@ -197,6 +197,79 @@ test_that("a label reaches below its last baseline by the descent of its own gly
   expect_true(all(crossing[c(2L, 4L), "bottom"] < 0.4))
 })
 
+test_that("text is measured without the pixel that R's Cairo devices add around its glyphs", {
+  skip_if_not(.metro_cairo_available(), "R has no Cairo")
+  skip_if(.metro_cairo_pango(), "Cairo with Pango reports the extents of text in whole pixels")
+  # In R for Windows, the Cairo devices report each glyph one device pixel
+  # taller above and below than it is: 1 pt (0.35 mm) on a PDF page, and
+  # 1/1200 inch (0.02 mm) on a bitmap of 1200 dpi. Measured without it, text
+  # reaches as far on both. The labels have their last baseline 0.4 mm above
+  # the bottom edge of the page, as placement leaves them, and the other text
+  # its last baseline on that edge.
+  measure <- function(open) {
+    file <- tempfile()
+    open(file)
+    on.exit({
+      grDevices::dev.off()
+      unlink(file)
+    })
+    grid::grid.newpage()
+    gp <- grid::gpar(fontsize = 3.2 * 72.27 / 25.4)
+    small <- grid::gpar(fontsize = 2.8 * 72.27 / 25.4)
+    texts <- c(lapply(c("NOX", "Variable A\nNOX,", "gypsy"), grid::textGrob, gp = gp),
+      list(grid::textGrob("Income (log)", gp = small)))
+    sizes <- t(vapply(texts, function(g) c(grid::convertWidth(grid::grobWidth(g), "mm", valueOnly = TRUE),
+      grid::convertHeight(grid::grobHeight(g), "mm", valueOnly = TRUE)), numeric(2)))
+    labels <- .metro_label_crossing(texts, cbind(15 * seq_along(texts), 0.4 + sizes[, 2L] / 2), sizes)
+    grid::pushViewport(grid::viewport(gp = gp))
+    text <- .metro_text_extents(grid::textGrob(c("Caption, gjp", "Title\nNOX"), x = c(0.3, 0.7), y = 0,
+      vjust = 0))
+    grid::popViewport()
+    list(labels = labels, text = text)
+  }
+  pdf <- measure(function(file) grDevices::cairo_pdf(file, width = 3, height = 2))
+  fine <- measure(function(file) grDevices::png(file, width = 3, height = 2, units = "in", res = 1200,
+    type = "cairo"))
+  expect_lt(max(abs(pdf$labels - fine$labels)), 0.02)
+  sides <- c("xmin", "xmax", "ymin", "ymax")
+  expect_lt(max(abs(as.matrix(pdf$text[, sides]) - as.matrix(fine$text[, sides]))), 0.02)
+  # "NOX" stays on the page, as do the comma of the second label, 0.05 mm
+  # past the edge, and the parenthesis of "(log)" in smaller text, 0.2 mm
+  # past it; the descenders of "gypsy" run 0.3 mm past it.
+  bottom <- pdf$labels[, "bottom"]
+  expect_identical(bottom[[1L]], 0)
+  expect_true(all(bottom[c(2L, 4L)] > 0 & bottom[c(2L, 4L)] < .metro_text_tolerance))
+  expect_true(bottom[[3L]] > .metro_text_tolerance && bottom[[3L]] < 0.35)
+  # Other text reaches below its baseline by the descent of the font, about
+  # 0.68 mm at this size, and above its first baseline by the ascent of "M",
+  # about 2.3 mm.
+  expect_true(all(pdf$text$ymin > -0.8 & pdf$text$ymin < -0.55))
+  expect_true(pdf$text$ymax[[1L]] > 2.1 && pdf$text$ymax[[1L]] < 2.5)
+})
+
+test_that("a PDF or EPS export accepts labels that stay on the page, as an SVG export does", {
+  skip_if_not(.metro_cairo_available(), "R has no Cairo")
+  skip_if(.metro_cairo_pango(), "Cairo with Pango reports the extents of text in whole pixels")
+  # The label of A lies 0.4 mm above the bottom edge of the page. The
+  # parenthesis of "(log)" in 2.8 mm text, and a comma that ends a label,
+  # reach less than 0.25 mm past it; the descenders of "gypsy" reach 0.3 mm
+  # past it, which stops the export on every device.
+  g <- metrodag_examples("collider")
+  node <- igraph::V(g)$name
+  drawn <- function(suffix, size = 3.2) metro_dag(layout_metro_dag(g), legend = FALSE, label_size = size,
+    labels = stats::setNames(paste("Variable", node, suffix), node))
+  file <- tempfile(fileext = ".pdf")
+  on.exit(unlink(file), add = TRUE)
+  expect_no_error(save_metro_dag(file, drawn("(log)", 2.8), width = 85, height = 35))
+  expect_true(file.exists(file))
+  for (device in c("pdf", "eps")) {
+    expect_true(diagnose_metro_dag(drawn("NOX,"), width = 85, height = 35, device = device)$ok)
+    issue <- .text_issues(diagnose_metro_dag(drawn("gypsy"), width = 85, height = 35, device = device))
+    expect_identical(issue$message, paste("The label of A runs 0.3 mm past the bottom edge of the page.",
+      "Make the figure larger, shorten the label, or move it inwards with label_nudge."))
+  }
+})
+
 test_that("text is measured by its box as grid justifies and turns it", {
   skip_if_not_installed("svglite")
   file <- tempfile(fileext = ".svg")

@@ -12,7 +12,8 @@
 # advance that the device gives it, the width svglite writes. It reaches
 # from the ascent of "M" above its first baseline (accents above capitals
 # reach higher) to the descent of the font below its last, or for a label
-# to the descent of its own glyphs (.metro_label_crossing()). The line that
+# to the descent of its own glyphs (.metro_label_crossing()), without the
+# pixel that R's Cairo devices add (.metro_text_padding()). The line that
 # .svg_text_off_page() takes in the tests, three quarters of the font size
 # above the baseline and a quarter below, reaches further: by about 0.1 mm
 # on each side at the sizes of figure text, and below a label without
@@ -37,13 +38,28 @@
   list(h = if (length(g$hjust)) g$hjust else both[1L], v = if (length(g$vjust)) g$vjust else both[2L])
 }
 
+# How far (mm) the current device reports the ink of each glyph of text
+# drawn with the graphical parameters `gp` to reach beyond the ink itself,
+# above and below: the descent that it reports for "M", which has none. R's
+# Cairo devices in R for Windows add one device pixel on each side, 1 pt
+# (0.35 mm) in the files of cairo_pdf(), cairo_ps() and svg(), and 1/dpi
+# inch in a bitmap such as png(type = "cairo"); they report the ascent of
+# "M", and so grid's text height, and every descent that much too large,
+# but not the advances that give the width of text. The base pdf() device,
+# svglite and ragg add nothing.
+.metro_text_padding <- function(gp = grid::gpar())
+  max(0, grid::convertHeight(grid::grobDescent(grid::textGrob("M", gp = gp)), "mm", valueOnly = TRUE))
+
 # The extents of each label of the text grob `g`, as grid draws it in the
 # current viewport with the current graphical parameters: grid's text box,
 # as wide as the text and from the baseline of its last line to the ascent
 # of its first, extended by the font's descent below that baseline, justified
-# and turned about the label's position as grid does. A data frame of the
-# labels and their xmin, xmax, ymin and ymax in millimetres from the bottom
-# left corner of the device. Empty labels draw nothing and are left out.
+# and turned about the label's position as grid does. grid places the
+# baselines with the height and ascent that the device reports, padded or
+# not, so they are found with those; the padding is then taken off the top
+# and the descent (.metro_text_padding()). A data frame of the labels and
+# their xmin, xmax, ymin and ymax in millimetres from the bottom left corner
+# of the device. Empty labels draw nothing and are left out.
 .metro_text_extents <- function(g) {
   none <- data.frame(label = character(), xmin = numeric(), xmax = numeric(),
     ymin = numeric(), ymax = numeric())
@@ -63,10 +79,13 @@
   y <- at(grid::convertY(g$y, "inches", valueOnly = TRUE))
   width <- grid::convertWidth(grid::stringWidth(labels[keep]), "inches", valueOnly = TRUE)
   height <- grid::convertHeight(grid::stringHeight(labels[keep]), "inches", valueOnly = TRUE)
-  descent <- grid::convertHeight(grid::grobDescent(grid::textGrob("gjpqyQ")), "inches", valueOnly = TRUE)
+  pad <- .metro_text_padding() / 25.4
+  descent <- max(0, grid::convertHeight(grid::grobDescent(grid::textGrob("gjpqyQ")), "inches",
+    valueOnly = TRUE) - pad)
   # The corners of each box in the label's own frame, one row per label.
   cx <- cbind(-hjust * width, (1 - hjust) * width, -hjust * width, (1 - hjust) * width)
-  cy <- cbind(-vjust * height - descent, -vjust * height - descent, (1 - vjust) * height, (1 - vjust) * height)
+  cy <- cbind(-vjust * height - descent, -vjust * height - descent, (1 - vjust) * height - pad,
+    (1 - vjust) * height - pad)
   corners <- grid::deviceLoc(grid::unit(c(x + cx * cos(angle) - cy * sin(angle)), "inches"),
     grid::unit(c(y + cx * sin(angle) + cy * cos(angle)), "inches"), valueOnly = TRUE)
   cx <- matrix(corners$x * 25.4, length(keep))
@@ -90,14 +109,17 @@
 # the current viewport, with the widths and heights `sizes` that grid gives
 # them (mm), from the baseline of their last line to the ascent of their
 # first. Below that baseline each reaches by the descent of its own last
-# line. Placement keeps a label 0.4 mm inside its bounds, which can reach the
-# edge of the page; a label without descenders, such as "NOX", then stays on
-# the page, while the descenders of "gypsy" run past it.
+# line. The device's padding is taken off that descent and off the top
+# (.metro_text_padding()); the baselines are where grid draws them. Placement
+# keeps a label 0.4 mm inside its bounds, which can reach the edge of the
+# page; a label without descenders, such as "NOX", then stays on the page,
+# while the descenders of "gypsy" run past it.
 .metro_label_crossing <- function(texts, centres, sizes) {
-  descent <- vapply(texts, function(g) grid::convertHeight(grid::grobDescent(g), "mm", valueOnly = TRUE),
-    numeric(1))
+  pad <- vapply(texts, function(g) .metro_text_padding(g$gp), numeric(1))
+  descent <- pmax(0, vapply(texts, function(g) grid::convertHeight(grid::grobDescent(g), "mm",
+    valueOnly = TRUE), numeric(1)) - pad)
   x0 <- centres[, 1L] - sizes[, 1L] / 2; x1 <- centres[, 1L] + sizes[, 1L] / 2
-  y0 <- centres[, 2L] - sizes[, 2L] / 2 - descent; y1 <- centres[, 2L] + sizes[, 2L] / 2
+  y0 <- centres[, 2L] - sizes[, 2L] / 2 - descent; y1 <- centres[, 2L] + sizes[, 2L] / 2 - pad
   corners <- grid::deviceLoc(grid::unit(c(x0, x1, x0, x1), "mm"), grid::unit(c(y0, y0, y1, y1), "mm"),
     valueOnly = TRUE)
   cx <- matrix(corners$x * 25.4, length(texts)); cy <- matrix(corners$y * 25.4, length(texts))
