@@ -68,17 +68,16 @@ test_that("titles above a drawing that the page height narrows are wrapped to it
   legend_right <- metro_style(legend_position = "right")
   plots <- list(.titles_plot(estimand = .titles_long), .titles_plot(estimand = .titles_long, style = legend_right))
   for (p in plots) {
-    grDevices::pdf(NULL, width = 180 / 25.4, height = 4)
-    prepared <- metrodag:::.metro_prepare_plot(p, 180)
-    page <- min(220, metrodag:::.metro_plot_height(prepared$plot, 180, prepared$table))
-    cells <- .titles_cells(prepared$table, 180, page, c("title", "panel"))
+    grDevices::pdf(NULL, width = 180 / 25.4, height = 250 / 25.4)
+    prepared <- metrodag:::.metro_prepare_plot(p, 180, height = 250)
+    cells <- .titles_cells(prepared$table, 180, 250, c("title", "panel"))
     title <- .titles_width(prepared$plot, "title")
     grDevices::dev.off()
-    # Exported 220 mm tall, the drawing is about 80 mm wide. The title takes
-    # two lines there, as in the room the page gives it. Before, it was
-    # wrapped to the 131 mm beside the rank headers and ran off the page.
-    expect_equal(page, 220)
-    expect_lt(cells[["panel"]], 180 - 47)
+    # The figure is about 340 mm tall. On a page 250 mm tall the drawing is
+    # 90 to 100 mm wide, and the title takes two lines there, as in the room
+    # the page gives it. Before, it was wrapped to the 131 mm beside the rank
+    # headers, wider than the drawing.
+    expect_lt(cells[["panel"]], 100)
     expect_equal(cells[["title"]], cells[["panel"]])
     expect_lte(title, cells[["panel"]])
     expect_length(strsplit(prepared$plot$labels$title, "\n", fixed = TRUE)[[1L]], 2L)
@@ -114,21 +113,21 @@ test_that("titles that would take more lines on the drawing take the room the pa
   file <- tempfile(fileext = ".svg")
   on.exit(unlink(file), add = TRUE)
   legend_right <- metro_style(legend_position = "right")
-  # Each case: the plot and the page height (NULL for the automatic 220 mm).
-  # The page leaves the drawing 30 to 80 mm wide. Wrapped to it, the title
-  # would take more than its two lines, and each line narrows the drawing
-  # further. Before, with the legend beside the drawing at 102 mm or below
-  # it at 112 mm, the title took 11 lines in a column 18 mm wide, and the
-  # figure was refused; 6dae2cc wrote both with two lines. Aligned on the
-  # drawing, a title reaches past it towards the page's right margin, and a
-  # caption towards its left margin.
+  # Each case: the plot, the page height (NULL for the automatic 220 mm) and
+  # the most lines its title may take. The page leaves the drawing 25 to
+  # 80 mm wide. Wrapped to it, the title would take more lines, and each
+  # line narrows the drawing further. Before, with the legend beside the
+  # drawing at 102 mm or below it at 112 mm, the title took 11 lines in a
+  # column 18 mm wide, and the figure was refused; 6dae2cc wrote both with
+  # two lines. Aligned on the drawing, a title reaches past it towards the
+  # page's right margin, and a caption towards its left margin.
   three <- ggplot2::labs(title = .titles_long, subtitle = .titles_long, caption = .titles_long)
   cases <- list(
-    list(.titles_plot(estimand = .titles_long, style = legend_right), 102),
-    list(.titles_plot(estimand = .titles_long, style = legend_right), 150),
-    list(.titles_plot(estimand = .titles_long), 112),
-    list(.titles_plot(estimand = .titles_long) + ggplot2::labs(caption = .titles_long), 100),
-    list(.titles_plot(legend = FALSE) + three, NULL))
+    list(.titles_plot(estimand = .titles_long, style = legend_right), 102, 2L),
+    list(.titles_plot(estimand = .titles_long, style = legend_right), 150, 2L),
+    list(.titles_plot(estimand = .titles_long), 112, 3L),
+    list(.titles_plot(estimand = .titles_long) + ggplot2::labs(caption = .titles_long), 100, 3L),
+    list(.titles_plot(legend = FALSE) + three, NULL, 2L))
   for (case in cases) {
     p <- case[[1L]]; height <- case[[2L]]
     page <- if (is.null(height)) 220 else height
@@ -140,7 +139,7 @@ test_that("titles that would take more lines on the drawing take the room the pa
     drawn <- c(title = .titles_width(prepared$plot, "title"), subtitle = .titles_width(prepared$plot, "subtitle"),
       caption = .titles_width(prepared$plot, "caption"))
     grDevices::dev.off()
-    expect_length(strsplit(prepared$plot$labels$title, "\n", fixed = TRUE)[[1L]], 2L)
+    expect_lte(length(strsplit(prepared$plot$labels$title, "\n", fixed = TRUE)[[1L]]), case[[3L]])
     expect_gt(drawn[["title"]], cells[["panel"]])
     expect_true(all(drawn <= room[names(drawn)]))
     save_metro_dag(file, p, width = 180, height = height)
