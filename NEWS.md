@@ -89,6 +89,26 @@
   the scale's numbers, which the wider rank headers replace when the plot is
   drawn: at 85 mm a legend key, and the title of a figure with an estimand,
   were written past the right edge of the page with no warning.
+- Titles, subtitles and captions stay on the page when it is shorter than
+  the figure's natural height: with an automatic export height limited to
+  220 mm, a `height` given to `save_metro_dag()`, or the viewport of a
+  printed plot, a comparison or a plot placed with `as_metro_grob()` in a
+  composition. Such a page narrows the drawing, which keeps its aspect ratio
+  and is centred on the page, but the titles were wrapped to the room beside
+  the drawing as if it took all of it, so a title ran past the right edge of
+  the page, and a caption past its left edge, while `save_metro_dag()` wrote
+  the file and `diagnose_metro_dag()` reported no problem. The causal
+  example drawn downwards with `rank_labels` and a long `estimand` did so at
+  150 to 200 mm, as in 0.3.1. Titles are now wrapped to the room that the
+  page, or the cell of a comparison, gives them, aligned as the theme aligns
+  them, and to the drawing where that takes no more lines. A word wider than
+  that room, or text without spaces such as Chinese or Japanese, is broken
+  there.
+  Figures on pages as tall as they need do not change. On shorter pages a
+  title can take more lines than before, which leaves the drawing smaller,
+  most of all in the narrow cells of a comparison with `rank_labels`; some
+  figures that were written with their titles off the page now fail their
+  size checks.
 
 ## Clearer inputs, messages and diagnostics
 
