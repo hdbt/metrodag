@@ -167,6 +167,57 @@ test_that("a label off the page is text_bounds, and one past the margin but on t
   expect_identical(report$issues$node[report$issues$type == "label_bounds"], "Y")
 })
 
+test_that("text is measured by its box as grid justifies and turns it", {
+  skip_if_not_installed("svglite")
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  cases <- expand.grid(angle = c(0, 30, 90, 135, -45), hjust = c(0, 0.5, 1))
+  svglite::svglite(file, width = 6, height = 6)
+  grid::grid.newpage()
+  grid::pushViewport(grid::viewport(gp = grid::gpar(fontsize = 12)))
+  measured <- do.call(rbind, lapply(seq_len(nrow(cases)), function(i) {
+    g <- grid::textGrob(sprintf("Turned text %d", i), x = 0.2 + 0.15 * ((i - 1L) %% 5L),
+      y = 0.2 + 0.3 * ((i - 1L) %/% 5L), rot = cases$angle[i], hjust = cases$hjust[i], vjust = 0.3)
+    grid::grid.draw(g)
+    .metro_text_extents(g)
+  }))
+  grid::popViewport()
+  grDevices::dev.off()
+  # svglite writes each text at its anchor, at x and y or turned with
+  # transform(), its baseline through the anchor; a line reaches 0.75 of its
+  # size above the baseline and a quarter below, as .svg_text_off_page()
+  # takes it. Points are 1/72 inch, with y down from the top of the page.
+  svg <- grep("<text", readLines(file, warn = FALSE), value = TRUE)
+  number <- function(pattern) vapply(svg, function(line) {
+    found <- regmatches(line, regexec(pattern, line))[[1L]]
+    if (length(found) < 2L) NA_real_ else as.numeric(found[2L])
+  }, numeric(1), USE.NAMES = FALSE)
+  x <- number("translate\\(([-0-9.]+),")
+  x[is.na(x)] <- number(" x='([-0-9.]+)'")[is.na(x)]
+  y <- number("translate\\([-0-9.]+,([-0-9.]+)\\)")
+  y[is.na(y)] <- number(" y='([-0-9.]+)'")[is.na(y)]
+  turn <- number("rotate\\(([-0-9.]+)\\)")
+  turn[is.na(turn)] <- 0
+  turn <- turn * pi / 180
+  width <- number("textLength='([0-9.]+)px'")
+  size <- number("font-size: ([0-9.]+)px")
+  anchor <- ifelse(grepl("text-anchor='middle'", svg, fixed = TRUE), 0.5,
+    ifelse(grepl("text-anchor='end'", svg, fixed = TRUE), 1, 0))
+  expect_identical(length(svg), nrow(cases))
+  for (i in seq_along(svg)) {
+    along <- c(-anchor[i], 1 - anchor[i], -anchor[i], 1 - anchor[i]) * width[i]
+    across <- c(-0.75, -0.75, 0.25, 0.25) * size[i]
+    px <- (x[i] + along * cos(turn[i]) - across * sin(turn[i])) * 25.4 / 72
+    py <- (6 * 72 - (y[i] + along * sin(turn[i]) + across * cos(turn[i]))) * 25.4 / 72
+    row <- measured[measured$label == sub(".*>([^<]*)</text>.*", "\\1", svg[i]), ]
+    expect_identical(nrow(row), 1L)
+    # Within the tolerance of the check: grid's box differs from the line
+    # above by the font's ascent and descent.
+    expect_lt(max(abs(unlist(row[, c("xmin", "xmax", "ymin", "ymax")]) -
+      c(min(px), max(px), min(py), max(py)))), 0.25, label = row$label)
+  }
+})
+
 test_that("text off the page is reported once, with the panels it belongs to", {
   cmp <- compare_metro_dags(metrodag_examples("chain"), list(list(), list()), labels = FALSE)
   # Report the title of panel 2 and the shared legend, which belongs to no

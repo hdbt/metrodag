@@ -15,45 +15,58 @@
 # first or last letter, or the tips of its descenders.
 .metro_text_tolerance <- 0.25
 
+# The horizontal and vertical justification of the text grob `g`, as grid
+# resolves them: `hjust` and `vjust` where they are given, and otherwise
+# `just`, in words or numbers, centred on a side that it leaves out.
+.metro_text_justification <- function(g) {
+  just <- g$just
+  both <- if (is.character(just)) {
+    if (length(just) == 1L) switch(just, left = c(0, 0.5), right = c(1, 0.5), bottom = c(0.5, 0),
+      top = c(0.5, 1), c(0.5, 0.5)) else
+      unname(c(left = 0, right = 1, bottom = 0, top = 1, centre = 0.5, center = 0.5)[just[1:2]])
+  } else {
+    just <- as.numeric(just)
+    if (!length(just)) c(0.5, 0.5) else if (length(just) < 2L) c(just, 0.5) else just[1:2]
+  }
+  list(h = if (length(g$hjust)) g$hjust else both[1L], v = if (length(g$vjust)) g$vjust else both[2L])
+}
+
 # The extents of each label of the text grob `g`, as grid draws it in the
 # current viewport with the current graphical parameters: grid's text box,
-# from the baseline of the last line to the ascent of the first, extended by
-# the font's descent below the baseline and turned with the text. A data
-# frame of the labels and their xmin, xmax, ymin and ymax in millimetres
-# from the bottom left corner of the device. Empty labels draw nothing and
-# are left out.
+# as wide as the text and from the baseline of its last line to the ascent
+# of its first, extended by the font's descent below that baseline, justified
+# and turned about the label's position as grid does. A data frame of the
+# labels and their xmin, xmax, ymin and ymax in millimetres from the bottom
+# left corner of the device. Empty labels draw nothing and are left out.
 .metro_text_extents <- function(g) {
   none <- data.frame(label = character(), xmin = numeric(), xmax = numeric(),
     ymin = numeric(), ymax = numeric())
   labels <- g$label
   n <- length(labels)
   if (!n) return(none)
+  text <- vapply(seq_len(n), function(i)
+    if (is.character(labels)) labels[[i]] else paste(as.character(labels[i]), collapse = " "), character(1))
+  keep <- which(!is.na(text) & nzchar(trimws(text)))
+  if (!length(keep)) return(none)
+  at <- function(value) rep_len(value, n)[keep]
+  justification <- .metro_text_justification(g)
+  hjust <- at(justification$h)
+  vjust <- at(justification$v)
+  angle <- at(g$rot) * pi / 180
+  x <- at(grid::convertX(g$x, "inches", valueOnly = TRUE))
+  y <- at(grid::convertY(g$y, "inches", valueOnly = TRUE))
+  width <- grid::convertWidth(grid::stringWidth(labels[keep]), "inches", valueOnly = TRUE)
+  height <- grid::convertHeight(grid::stringHeight(labels[keep]), "inches", valueOnly = TRUE)
   descent <- grid::convertHeight(grid::grobDescent(grid::textGrob("gjpqyQ")), "inches", valueOnly = TRUE)
-  pick <- function(value, i) if (length(value) > 1L) value[(i - 1L) %% length(value) + 1L] else value
-  rows <- list()
-  for (i in seq_len(n)) {
-    label <- labels[i]
-    text <- if (is.character(label)) label else paste(as.character(label), collapse = " ")
-    if (is.na(text) || !nzchar(trimws(text))) next
-    # The label alone, measured in the viewport and with the graphical
-    # parameters already in place.
-    one <- grid::textGrob(label, x = pick(g$x, i), y = pick(g$y, i), just = g$just,
-      hjust = pick(g$hjust, i), vjust = pick(g$vjust, i), rot = pick(g$rot, i))
-    x <- grid::convertX(grid::unit.c(grid::grobX(one, "west"), grid::grobX(one, "east")), "inches",
-      valueOnly = TRUE)
-    y <- grid::convertY(grid::unit.c(grid::grobY(one, "south"), grid::grobY(one, "north")), "inches",
-      valueOnly = TRUE)
-    angle <- pick(g$rot, i) * pi / 180
-    down <- descent * c(sin(angle), -cos(angle))
-    x <- c(x[1L] + min(0, down[1L]), x[2L] + max(0, down[1L]))
-    y <- c(y[1L] + min(0, down[2L]), y[2L] + max(0, down[2L]))
-    corners <- grid::deviceLoc(grid::unit(x[c(1L, 2L, 1L, 2L)], "inches"),
-      grid::unit(y[c(1L, 1L, 2L, 2L)], "inches"), valueOnly = TRUE)
-    rows[[length(rows) + 1L]] <- data.frame(label = text,
-      xmin = min(corners$x) * 25.4, xmax = max(corners$x) * 25.4,
-      ymin = min(corners$y) * 25.4, ymax = max(corners$y) * 25.4)
-  }
-  if (length(rows)) do.call(rbind, rows) else none
+  # The corners of each box in the label's own frame, one row per label.
+  cx <- cbind(-hjust * width, (1 - hjust) * width, -hjust * width, (1 - hjust) * width)
+  cy <- cbind(-vjust * height - descent, -vjust * height - descent, (1 - vjust) * height, (1 - vjust) * height)
+  corners <- grid::deviceLoc(grid::unit(c(x + cx * cos(angle) - cy * sin(angle)), "inches"),
+    grid::unit(c(y + cx * sin(angle) + cy * cos(angle)), "inches"), valueOnly = TRUE)
+  cx <- matrix(corners$x * 25.4, length(keep))
+  cy <- matrix(corners$y * 25.4, length(keep))
+  data.frame(label = text[keep], xmin = apply(cx, 1L, min), xmax = apply(cx, 1L, max),
+    ymin = apply(cy, 1L, min), ymax = apply(cy, 1L, max))
 }
 
 # How far (mm) boxes with the device extents `xmin`, `xmax`, `ymin` and
