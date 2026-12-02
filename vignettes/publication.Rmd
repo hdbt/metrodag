@@ -437,15 +437,16 @@ above, checks all the text of the composition.
 `issues` table identifies affected nodes or arrows and, for comparisons, panel
 numbers. Use the same width, height, font, and format as the final export.
 Each issue has a `type`, which `?diagnose_metro_dag` describes in full. The
-types in the first six rows below are errors, which stop an export; the
-others are warnings.
+types in the first six rows below are errors, which stop an export, and those
+in the next eight are warnings; the last three rows have no issue type of
+their own.
 
 | Symptom | Issue type | First response |
 |:--|:--|:--|
 | Arrows or stations lack room | `edge_short`, `edge_station`, `edge_endpoint`, `station_overlap` | Give the complete graph more physical space: export at `report$min_size`, stack comparison panels, or reduce `node_size` |
 | An arrow or station lies outside the figure | `edge_bounds`, `station_bounds` | Expand coordinate or scale limits, or increase the export size |
 | Comparison panels are too narrow to draw | `comparison_narrow` | Increase the width, or use fewer columns with `ncol` |
-| A legend, rank header, title or label runs off the page | `text_bounds` | Widen the figure, shorten the text, or move a side legend below the drawing |
+| A legend, rank header, title or label runs off the page | `text_bounds` | Widen the figure for text off the left or right edge, or make it taller for text off the top or bottom (an automatic height grows with the width, up to 220 mm); shorten the text; or, with an automatic height, move a side legend below the drawing |
 | A custom layout has a collapsed route | `edge_zero_length` | Recompute the layout from the graph |
 | Drawing stopped with an error | `render_error` | Read `message`, and check added layers, scales and device options |
 | Labels overlap | `label_overlap` | Increase the width, use concise labels, or allow automatic wrapping |
