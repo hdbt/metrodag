@@ -36,6 +36,13 @@ small for one of its panels can print without a message, and closing the
 device afterwards warns "Killing locked device". Check it with
 \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} or export it with \code{\link[=save_metro_dag]{save_metro_dag()}} (with an
 explicit \code{height}), which report every panel's problems.
+
+The grob has no alt text: \code{ggplot2::get_alt_text()} fails on it, and
+returns \code{""} for a patchwork composition whose last plot it is. Give the
+composition the plot's text with
+\code{+ ggplot2::labs(alt = ggplot2::get_alt_text(p))}, or pass a text where
+the figure is shown, as the knitr chunk option \code{fig.alt} or as
+\code{shiny::renderPlot(..., alt = )}.
 }
 \examples{
 p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y")

@@ -8,8 +8,8 @@
   "rank_header_overlap", "text_bounds", "text_glyph", "render_warning")
 
 # The error types that a larger figure can clear, as their suggestions say.
-# Text off the page clears in a wider figure, or for a legend beside the
-# drawing in a taller one.
+# Text off the page clears in a wider figure where it runs off the left or
+# right edge, and in a taller one where it runs off the top or bottom.
 .metro_size_issue_types <- c("station_overlap", "station_bounds", "edge_short", "edge_station",
   "edge_endpoint", "edge_bounds", "comparison_narrow", "text_bounds")
 
@@ -526,10 +526,10 @@
 #'   without marking it. A plot that is printed, or drawn in any other way
 #'   than by an export, reports this as a warning. What helps depends on
 #'   the text, as `suggestion` says: a wider figure for text that runs off
-#'   the left or right edge, a taller one for a legend beside the drawing
-#'   that runs off the top or bottom, shorter text, the legend below the
-#'   drawing with `metro_style(legend_position = "bottom")`, or a label
-#'   moved inwards with `label_nudge`. In a patchwork composition,
+#'   the left or right edge, a taller one for text that runs off the top or
+#'   bottom, shorter text, the legend below the drawing with
+#'   `metro_style(legend_position = "bottom")`, or a label moved inwards
+#'   with `label_nudge`. In a patchwork composition,
 #'   [save_metro_dag()] and `diagnose_metro_dag()` check the titles, legends
 #'   and axes of every plot, and the composition's own titles and collected
 #'   legend, as do `grid::grid.draw()` and `ggplot2::ggsave()` of a

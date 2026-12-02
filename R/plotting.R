@@ -235,7 +235,11 @@
 #'   Markdown as the chunk option `fig.alt`, and in Shiny as
 #'   `renderPlot(..., alt = ggplot2::get_alt_text(p))`. For a patchwork
 #'   composition, `ggplot2::get_alt_text()` returns the text of its last plot
-#'   only.
+#'   only, and `""` when that plot is placed with
+#'   `patchwork::wrap_elements()`, as in
+#'   `wrap_elements(full = as_metro_grob(p))`. Give such a composition a text
+#'   with `+ ggplot2::labs(alt = ggplot2::get_alt_text(p))`, or pass one on
+#'   as above.
 #' @family functions to create and draw a DAG
 #' @examples
 #' layout <- layout_metro_dag(metrodag_examples("causal"))

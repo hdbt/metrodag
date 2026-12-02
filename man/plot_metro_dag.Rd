@@ -251,7 +251,11 @@ nothing; at most five variables are named for each role. Add
 Markdown as the chunk option \code{fig.alt}, and in Shiny as
 \code{renderPlot(..., alt = ggplot2::get_alt_text(p))}. For a patchwork
 composition, \code{ggplot2::get_alt_text()} returns the text of its last plot
-only.
+only, and \code{""} when that plot is placed with
+\code{patchwork::wrap_elements()}, as in
+\code{wrap_elements(full = as_metro_grob(p))}. Give such a composition a text
+with \code{+ ggplot2::labs(alt = ggplot2::get_alt_text(p))}, or pass one on
+as above.
 }
 \description{
 Draws a layout from \code{\link[=layout_metro_dag]{layout_metro_dag()}} as a ggplot, with the analysis
