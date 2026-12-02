@@ -35,7 +35,8 @@
 #' @inheritDotParams plot_metro_dag -layout -labels -exposure -outcome -adjusted -unobserved -unadjusted -estimand -legend -node_groups -node_group_colours -selected
 #' @return A ggplot. Its `metrodag_layout` attribute contains the geometry and
 #'   the display labels; `metrodag_analysis` records the selected roles,
-#'   adjustment set and target label.
+#'   adjustment set and target label. Its alt text gives the numbers of
+#'   variables and arrows and the roles; see [plot_metro_dag()].
 #' @family functions to create and draw a DAG
 #' @examples
 #' g <- metrodag_examples("causal")

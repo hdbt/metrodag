@@ -242,6 +242,13 @@ Creating or printing a plot registers the completed MetroDAG plot as
 ggplot2's last plot, so \code{ggsave()} without \code{plot} retains its rendering.
 Coordinate and scale limits must retain all stations, routes and arrowheads;
 clipping away part of the graph produces an error at draw time.
+The plot has an alt text (\code{ggplot2::labs(alt = )}), which
+\code{ggplot2::get_alt_text()} returns, for example to Shiny's \code{renderPlot()}.
+It gives the numbers of variables and arrows and the roles of the
+analysis, by display label, and infers nothing; at most five variables
+are named for each role. Add \code{ggplot2::labs(alt = ...)} to replace it.
+knitr does not read it: give a figure in R Markdown the chunk option
+\code{fig.alt}.
 }
 \description{
 Draws a layout from \code{\link[=layout_metro_dag]{layout_metro_dag()}} as a ggplot, with the analysis

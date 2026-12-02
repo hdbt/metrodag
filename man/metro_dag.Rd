@@ -203,7 +203,8 @@ Check the composition's other text with \code{\link[=diagnose_metro_dag]{diagnos
 \value{
 A ggplot. Its \code{metrodag_layout} attribute contains the geometry and
 the display labels; \code{metrodag_analysis} records the selected roles,
-adjustment set and target label.
+adjustment set and target label. Its alt text gives the numbers of
+variables and arrows and the roles; see \code{\link[=plot_metro_dag]{plot_metro_dag()}}.
 }
 \description{
 Accepts an igraph (including tidygraph), DAGitty or ggdag DAG, a two-column

@@ -59,6 +59,10 @@ so a subsequent \code{ggsave()} without \code{plot} saves every panel.
 Failed construction preserves the previous last plot. Printing accepts
 \code{newpage} and \code{vp}, as for single MetroDAG plots, to compose comparisons
 in \code{\link[grid:viewport]{grid::viewport()}} regions.
+Each plot in \code{plots} has the alt text of \code{\link[=plot_metro_dag]{plot_metro_dag()}} for its own
+view. The comparison itself is not a ggplot and has no alt text that
+\code{ggplot2::get_alt_text()} can read: give it one where it is shown, for
+example with the knitr chunk option \code{fig.alt}.
 }
 \description{
 Computes one layout and displays analysis views in aligned panels with equal

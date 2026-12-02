@@ -38,6 +38,10 @@
 #'   Failed construction preserves the previous last plot. Printing accepts
 #'   `newpage` and `vp`, as for single MetroDAG plots, to compose comparisons
 #'   in [grid::viewport()] regions.
+#'   Each plot in `plots` has the alt text of [plot_metro_dag()] for its own
+#'   view. The comparison itself is not a ggplot and has no alt text that
+#'   `ggplot2::get_alt_text()` can read: give it one where it is shown, for
+#'   example with the knitr chunk option `fig.alt`.
 #' @family functions to compare analyses and check adjustment
 #' @examples
 #' edges <- data.frame(from = c("C", "C", "X"), to = c("X", "Y", "Y"))

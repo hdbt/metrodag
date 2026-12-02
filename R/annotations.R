@@ -155,6 +155,49 @@
   paste("Adjusted for:", paste(shown, collapse = ", "))
 }
 
+# The alt text that plot_metro_dag() gives a plot (ggplot2::labs(alt = )),
+# which ggplot2::get_alt_text() returns and Shiny's renderPlot() hands to
+# screen readers: the numbers of variables and arrows, and the roles of the
+# analysis, by display label as the adjustment subtitle names them. It
+# restates what the caller gave and infers nothing. Each role names at most
+# five variables and counts the others, and a long label is cut, so that the
+# text stays short enough to be read aloud.
+.metro_alt_text <- function(layout) {
+  graph <- layout$graph
+  analysis <- layout$analysis
+  nm <- igraph::V(graph)$name
+  hidden <- .metro_hidden_nodes(graph)
+  from <- igraph::ends(graph, igraph::E(graph), names = TRUE)[, 1L]
+  count <- function(n, noun) sprintf("%s %s%s", if (n) n else "no", noun, if (n == 1L) "" else "s")
+  text <- sprintf("Directed acyclic graph with %s and %s", count(length(nm) - length(hidden), "variable"),
+    count(sum(!from %in% hidden), "arrow"))
+  # A bidirected arc is drawn as an unlabelled station with two arrows.
+  if (length(hidden)) text <- sprintf("%s, and %s drawn as %s", text, count(length(hidden), "bidirected arc"),
+    if (length(hidden) == 1L) "an unlabelled unobserved common cause" else "unlabelled unobserved common causes")
+  shown <- trimws(gsub("[[:space:]]+", " ", .display_labels(graph, TRUE, NULL)))
+  shown[!nzchar(shown)] <- nm[!nzchar(shown)]
+  shown <- stats::setNames(vapply(shown, .metro_alt_label, character(1), USE.NAMES = FALSE), nm)
+  role <- function(label, nodes) if (length(nodes))
+    sprintf("%s: %s.", label, .metro_quote_list(shown[nodes], quote = "", distinct = FALSE))
+  plural <- function(word, nodes) if (length(nodes) > 1L) paste0(word, "s") else word
+  adjusted <- if (isTRUE(analysis$adjustment_specified) && !length(analysis$adjusted))
+    "Unadjusted: no covariates." else role("Adjusted for", analysis$adjusted)
+  paste(c(paste0(text, "."), role(plural("Exposure", analysis$exposure), analysis$exposure),
+    role(plural("Outcome", analysis$outcome), analysis$outcome), adjusted,
+    role("Unobserved", setdiff(analysis$unobserved, hidden)),
+    role("Selected (conditioned on)", analysis$selected)), collapse = " ")
+}
+
+# A display label in alt text: at most `width` characters, cut after a word
+# where one ends in the second half, and marked with "..." when cut.
+.metro_alt_label <- function(label, width = 40L) {
+  if (nchar(label) <= width) return(label)
+  cut <- substr(label, 1L, width - 3L)
+  space <- regexpr(" [^ ]*$", cut)
+  if (space > width %/% 2L) cut <- substr(cut, 1L, space - 1L)
+  paste0(sub("[[:punct:][:space:]]+$", "", cut), "...")
+}
+
 .metro_node_style <- function(role, background, style) {
   style <- .as_metro_style(style)
   fill <- rep(background, length(role)); colour <- rep(style$node_outline, length(role))

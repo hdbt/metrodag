@@ -226,6 +226,13 @@
 #'   ggplot2's last plot, so `ggsave()` without `plot` retains its rendering.
 #'   Coordinate and scale limits must retain all stations, routes and arrowheads;
 #'   clipping away part of the graph produces an error at draw time.
+#'   The plot has an alt text (`ggplot2::labs(alt = )`), which
+#'   `ggplot2::get_alt_text()` returns, for example to Shiny's `renderPlot()`.
+#'   It gives the numbers of variables and arrows and the roles of the
+#'   analysis, by display label, and infers nothing; at most five variables
+#'   are named for each role. Add `ggplot2::labs(alt = ...)` to replace it.
+#'   knitr does not read it: give a figure in R Markdown the chunk option
+#'   `fig.alt`.
 #' @family functions to create and draw a DAG
 #' @examples
 #' layout <- layout_metro_dag(metrodag_examples("causal"))
@@ -369,7 +376,8 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
     label_size * 72.27 / 25.4, text_options$colour, text_options$lineheight)
   subtitle <- .metro_analysis_subtitle(layout)
   title <- estimand
-  p <- p + ggplot2::labs(title = title, subtitle = subtitle)
+  # The alt text is never drawn; a later ggplot2::labs(alt = ) replaces it.
+  p <- p + ggplot2::labs(title = title, subtitle = subtitle, alt = .metro_alt_text(layout))
   if (legend) p <- .metro_role_legend(p, layout, background, style)
   if (legend) p <- .metro_edge_legend(p, edge_legend, style, line_width)
   lines <- function(x) if (is.null(x)) 0L else length(strsplit(x, "\n", fixed = TRUE)[[1L]])
