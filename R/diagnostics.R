@@ -531,11 +531,10 @@
 #'   text of no MetroDAG panel, such as the title of
 #'   `patchwork::plot_annotation()` or the shared legend of a comparison.
 #'   Printing or knitting a composition, which patchwork's `print()` method
-#'   draws, checks only the labels of the MetroDAG plots added to it
-#'   directly, each panel warning on its own, as do `grid.draw()` and
-#'   `ggsave()` of a composition whose last plot is another plot; a plot
-#'   placed with [as_metro_grob()] checks all its own text, as it does when
-#'   printed alone.
+#'   draws, checks only the labels of its MetroDAG plots, each panel warning
+#'   on its own, as do `grid.draw()` and `ggsave()` of a composition whose
+#'   last plot is another plot. A plot placed with [as_metro_grob()] is the
+#'   exception: it checks all its own text, as it does when printed alone.
 #' * `arrowhead_overlap` (warning): the arrowheads of `from` -> `node` and
 #'   `other_node` -> `node` overlap, outlines included. Arrivals are spread
 #'   up to one arrowhead width apart around a station as far as their routes

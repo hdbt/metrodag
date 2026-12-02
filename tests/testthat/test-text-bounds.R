@@ -536,7 +536,7 @@ test_that("an export refuses the text of a composition that runs off the page, a
   expect_match(issue$message, "^The legend runs past the left and right edges of the page")
 })
 
-test_that("printing a composition checks only the labels of the MetroDAG plots added to it directly", {
+test_that("printing a composition checks only labels, except in a plot placed with as_metro_grob()", {
   skip_if_not_installed("patchwork")
   skip_if_not_installed("svglite")
   skip_if(utils::packageVersion("ggplot2") < "3.5.2", "patchwork needs ggplot2 3.5.2 or later")
@@ -566,6 +566,13 @@ test_that("printing a composition checks only the labels of the MetroDAG plots a
   printed <- drawn(print(nudged + plain))
   expect_identical(printed$node[printed$type == "text_bounds"], "C")
   expect_identical(unique(printed$severity[printed$type == "text_bounds"]), "warning")
+  # A plot wrapped with wrap_elements() but not placed with as_metro_grob()
+  # has only its labels checked too: its tag runs off the page unreported.
+  tag <- "Figure 2: assumed causal structure"
+  tagged <- plain + ggplot2::labs(tag = tag) + ggplot2::theme(plot.tag.position = c(0.9, 0.95))
+  printed <- drawn(print(plain + patchwork::wrap_elements(full = tagged)))
+  expect_false("text_bounds" %in% printed$type)
+  expect_true(tag %in% .text_off_page(file))
   # A plot placed with as_metro_grob() checks all its own text, as it does
   # when printed alone. The dotted arrow's legend entry runs off the page
   # either way, but only such a plot reports it.

@@ -194,8 +194,8 @@ Text that runs off the page, such as a legend wider than a small
 preview, is drawn as it is: printing only warns about it, whatever
 \code{on_error}, and \code{\link[=save_metro_dag]{save_metro_dag()}} stops for it unless given
 \code{on_error = "warn"}, which writes it unmarked. Printing a patchwork
-composition checks only the labels of the MetroDAG plots added to it
-directly; a plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}} checks all its own text.
+composition checks only the labels of its MetroDAG plots, except a
+plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}}, which checks all its own text.
 Check the composition's other text with \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} (see
 \code{text_bounds} there).}
   }}

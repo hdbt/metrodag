@@ -135,9 +135,9 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #'   marked in one corner (for example "Incomplete: 2 arrows not drawn"),
 #'   and warns. Text that runs off the page is written as it is drawn and is
 #'   not marked. Printing only warns about such text, and printing a
-#'   patchwork composition checks only the labels of the MetroDAG plots
-#'   added to it directly; a plot placed with [as_metro_grob()] checks all
-#'   its own text.
+#'   patchwork composition checks only the labels of its MetroDAG plots,
+#'   except a plot placed with [as_metro_grob()], which checks all its own
+#'   text.
 #' @param ... Extra device arguments passed to [ggplot2::ggsave()]. `device`,
 #'   `res` and `family` are refused with an error: the extension of
 #'   `filename` chooses the device, `dpi` sets the resolution, and fonts are
