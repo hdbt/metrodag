@@ -26,9 +26,9 @@ nodes by hand.</p>
 </div>
 </div>
 <div class="md-views-stage" role="img" aria-label="One DAG of alcohol use and coronary events, drawn three times on the same layout. Unadjusted: three backdoor paths are open. Adjusted for household income, baseline health and smoking: every backdoor path is blocked. Baseline health unobserved: its backdoor path stays open. No variable moves between the views.">
-<div class="md-view md-view-1"><img src="views/alcohol-unadjusted.svg" alt="" /></div>
-<div class="md-view md-view-2"><img src="views/alcohol-adjusted.svg" alt="" /></div>
-<div class="md-view md-view-3"><img src="views/alcohol-unobserved.svg" alt="" /></div>
+<div class="md-view md-view-1"><img src="views/alcohol-unadjusted.svg" alt="Unadjusted analysis of alcohol use and coronary events: three backdoor paths are open, drawn in red." /></div>
+<div class="md-view md-view-2"><img src="views/alcohol-adjusted.svg" alt="Analysis adjusted for household income, baseline health and smoking: every backdoor path is blocked." /></div>
+<div class="md-view md-view-3"><img src="views/alcohol-unobserved.svg" alt="Analysis with baseline health unobserved, adjusted for household income and smoking: the backdoor path through baseline health stays open, drawn in red." /></div>
 </div>
 <div class="md-views-captions" aria-hidden="true">
 <p class="md-views-caption md-views-caption-1">No adjustment: three backdoor paths from alcohol use to coronary events stay open.</p>
@@ -45,6 +45,12 @@ nodes by hand.</p>
 </div>
 </div>
 </div>
+
+The figure above draws one DAG of alcohol use and coronary events on a
+single layout for three analyses, so that no variable moves between them:
+without adjustment, three backdoor paths are open; adjusting for household
+income, baseline health and smoking blocks them all; and with baseline health
+unobserved, its backdoor path stays open.
 
 ## Start with a small graph
 
