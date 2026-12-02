@@ -204,6 +204,18 @@ supported statuses in the [analysis guide](analysis-views.html#starting-from-dag
 Inconsistent ggdag plotting data and embedded graph metadata are rejected;
 converting a plotting table alone would discard causal information.
 
+## Terms used in these guides
+
+| Term | Meaning |
+|:--|:--|
+| Station | The marker that stands for a variable. Its shape and fill show the variable's role. |
+| Arrow | One assumed causal relationship, from the variable in `from` to the variable in `to`. |
+| Route | The line an arrow follows from its source station to its destination, in straight and 45-degree segments that avoid other stations. Routes can cross or share a stretch of track; only the arrowhead shows where an arrow ends. |
+| Rank | A column of stations in a left-to-right drawing, or a row in a top-to-bottom one. Every arrow points to a later rank. `rank` fixes the ranks, for example to survey waves, and `rank_labels` names them. |
+| Role | What a variable is in the analysis shown: `exposure`, `outcome`, `adjusted`, `unobserved` or `selected`. You supply the roles; metrodag never infers them, and they never move a station or a route. |
+| Node group | A display category from `node_groups`, marked with its number in the drawing and in the legend. It describes variables; metrodag gives it no causal meaning. |
+| Analysis view | One analysis of a graph: its roles and title, drawn on a layout. `compare_metro_dags()` draws several views on one layout, in panels of equal size. |
+
 ## Where to go next
 
 - [Variables, adjustment sets, and analysis views](analysis-views.html): distinguish
