@@ -204,7 +204,7 @@ Every refinement below is bounded. The section "Search budgets" in
 `?layout_metro_dag` lists the most that each one tries and its work budget,
 under the stage name that `layout$parameters$stages` reports; each step gives
 that name in brackets. A component whose work exceeds a stage's budget skips
-that stage.
+that stage, and so does the whole drawing for the half-grid pass of step 19.
 
 1. Validate a non-empty, simple directed acyclic graph and assign strict ranks.
    Longest-path layering initialises the default; supplied numeric ranks retain their

@@ -135,12 +135,12 @@ another order give the same geometry and metro path colours;
 \section{Search budgets}{
 
 Every refinement is bounded. The table lists them in the order in which
-they run, by the names that \code{parameters$stages} uses, with the most each
-tries in one connected component and its work budget. Work is the
-component's route steps times its arrows. A stage with a work budget
-makes at most floor(budget / work) of its tries, so it skips a component
-whose work exceeds the budget; \code{parameters$stages} then reports it as
-\code{"skipped (budget)"}, and printing the layout names it.\tabular{llr}{
+they run, under the names that \code{parameters$stages} uses, with the most
+that each tries in one connected component and its work budget, if it has
+one. Work is the component's route steps times its arrows. A stage with a
+work budget makes at most floor(budget / work) of its tries, so it skips a
+component whose work exceeds the budget; \code{parameters$stages} then reports
+it as \code{"skipped (budget)"}, and printing the layout names it.\tabular{llr}{
    Stage \tab At most \tab Budget \cr
    \code{straighten} \tab four passes over the arrows \tab  \cr
    \code{balance} \tab two passes over the fans \tab  \cr
