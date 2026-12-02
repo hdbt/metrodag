@@ -1,168 +1,93 @@
 #' Compute a monotone schematic DAG layout
 #'
-#' Long edges are expanded into private waypoints before crossing reduction.
-#' Ordered ranks are compacted and each rank gap is sized independently.
-#' Routes use vertical and 45-degree segments, avoid unrelated nodes, and
-#' penalize shared tracks. A final whole-edge pass removes unnecessary bends
-#' without increasing crossings or shared track length. Geometry is computed
-#' downward, then rotated.
-#' A soft symmetry refinement centers junctions with at least three branches
-#' and their middle through-routes between the outer branches. It preserves
-#' rank order and station spacing, and accepts a move only when crossings,
-#' shared track length, bends and total edge length do not increase and all
-#' routes remain clear of unrelated stations. Exact symmetry is not guaranteed
-#' when these constraints prevent balancing the fan.
-#' A subsequent bounded joint refinement reroutes crossing arrow pairs without
-#' moving nodes. Each accepted move strictly reduces crossings, adds at most
-#' one bend, and does not increase pairwise shared-track length or total edge
-#' length. Candidate routes must remain clear of unrelated stations. The search
-#' considers at most 24 crossing-pair attempts (48 when `align` groups are
-#' given) and 24 shortlisted candidates per arrow per component;
-#' it does not guarantee a crossing-free drawing.
-#' A placement pass then tries to straighten the
-#' two outer arrows of balanced incoming and outgoing fans. It may align their
-#' endpoints and compact the intervening gap. At most 24 placement candidates
-#' are tried per component. Each accepted move reduces bends without increasing
-#' crossings, shared-track length or total edge length, preserves already straight
-#' arrows and station spacing, and keeps routes clear of unrelated stations.
-#' Automatic layers and their gaps reflect the refined positions. With explicit
-#' user ranks a move must keep every node in its rank, so only complete ranks
-#' move; alignment groups skip this placement pass.
-#' A route cleanup replaces sections between existing bends and nearby
-#' grid points. This can simplify arrows that still need more than two bends.
-#' It keeps nodes fixed and strictly reduces bends without increasing crossings,
-#' pairwise shared-track length or total line length, while retaining station
-#' clearance (at least four grid units or the previous distance if smaller, with
-#' a floor of 0.8). Per component, at most 24 route attempts are made over two passes,
-#' with 24 sections and 128 shortlisted candidates per attempt. These search
-#' limits do not guarantee a global minimum bend count.
-#' A subsequent compaction removes straight steps between complete ranks,
-#' preserving rank order and ties (including supplied ranks), station spacing,
-#' and existing clearance up to four grid units with a floor of 0.8. Final
-#' approaches shorter than three grid steps may be lengthened by moving an
-#' earlier bend upstream. Each refinement checks at most 24 candidates per
-#' component and accepts no increase in crossings, pairwise shared-track length,
-#' bends or total line length. They are bounded preferences; some gaps and
-#' short approaches must remain. Plot labels are placed separately at draw time.
-#' A node arrangement refinement tries up to eight feasible placements per
-#' component, each with two routing orders. A route-step work budget reduces
-#' attempts for larger components and can skip this refinement entirely.
-#' Connected straight arrows constrain
-#' joint node offsets. Rank membership, ties, within-rank order, four-unit station
-#' spacing and already straight arrows are preserved. Accept only a smaller
-#' transverse extent without increasing causal extent, crossings, pairwise shared
-#' track length, bends or total line length. Existing whitespace may shrink;
-#' routes retain at least 0.8 grid units from unrelated stations. Successful moves
-#' are followed by the same bounded gap and final-approach refinements. This
-#' geometric search does not guarantee label clearance at every export size.
-#' Finally, automatic ranks may be reassigned to bring a node closer to its
-#' neighbours. Candidate moves reduce total incident rank span or reposition
-#' a one-parent, one-child intermediate with equal span, keeping every edge
-#' strictly forward. Prefer larger per-edge rank savings and lower degrees.
-#' Try at most three complete component rebuilds,
-#' further limited to floor(12000 / (route steps * edges)); larger components
-#' can skip this search. Trial ranks are fixed during rebuilding to prevent
-#' recursive search. Continue from accepted moves within the same rebuild budget.
-#' Accept only smaller routed area with no increase in crossings or total bends.
-#' A strict crossing reduction can increase either extent by up to 10% and total
-#' line length by up to 5% relative to this refinement's input. Otherwise neither
-#' extent nor line length may increase. Pairwise shared-track length may increase
-#' only for a crossing reduction with no more shared unit steps (a diagonal
-#' unit is longer than a vertical unit). All other moves retain the length limit.
-#' Four-unit station spacing and 0.8-unit route clearance are required. Individual
-#' routes, within-rank orders and metro paths can change. Explicit user ranks
-#' skip this reassignment; their order and ties remain fixed. This bounded
-#' heuristic does not guarantee minimum area or label clearance.
-#' Small layouts additionally try two deterministic starting points:
-#' child-directed coordinate assignment and a reversed initial rank order. Each
-#' runs the same routing/refinement pipeline, including rank reassignment for
-#' automatic ranks, with no recursive starting-point search. Explicit ranks stay
-#' fixed in every start. Try at most
-#' `floor(4000 / (route steps * edges))` alternatives, capped at two. Alignment
-#' groups, `ordering = "none"` and zero sweeps skip this search.
-#' Crossings and pairwise shared-track length cannot increase. A strict crossing
-#' reduction may spend one extra bend per removed crossing (at most two total),
-#' 5% more line length and 10% of either extent relative to the input drawing.
-#' At equal crossings, neither extent nor line length can grow; up to two extra
-#' bends require at least 15% less area and a smaller combined score
-#' `bends + length / 20 + sqrt(area) / 4`. Smaller shared-track length takes
-#' priority within those guards. Four-unit station spacing and 0.8-unit route
-#' clearance remain required. This is a bounded preference, not a global optimum.
-#' When a route leaves its endpoints' transverse range by more than two units
-#' (a V detour) and the work budget allows a third run, one further start
-#' measures initial straightening lanes from the endpoints. It must reduce that
-#' overshoot without extra crossings, shared track, line length or either
-#' extent, and may spend one extra bend only for at least 15% less area.
-#' A final placement pass relaxes source nodes towards their children.
-#' It tries median-directed transverse positions and, with automatic ranks,
-#' later causal positions, rerouting incident arrows and arrows obstructed by a
-#' moved station together. With explicit ranks every source keeps its rank.
-#' At most 64 candidates over four passes are tried, further limited to
-#' `floor(120000 / (route steps * edges))`. Alignment groups,
-#' `ordering = "none"` and zero sweeps skip this pass. Crossings, shared-track
-#' length, bends, line length and either extent cannot increase. Already straight
-#' arrows, four-unit station spacing and 0.8-unit route clearance are retained.
-#' Transverse direction reversals cannot increase, including during subsequent
-#' gap/arrangement compaction: a smaller box cannot buy a V-shaped approach.
-#' Automatic source ranks and within-rank orders may change; identities and
-#' roles do not.
-#' A subsequent placement pass moves low-degree intermediate nodes
-#' between their parents and children, within their rank when ranks are
-#' explicit. It protects collinear straight through-
-#' chains (or the straight arrow with greatest causal span when none exists),
-#' but can exchange a bend between two side arrows. Try at most 24 placements,
-#' further limited to
-#' `floor(60000 / (route steps * edges))`, and accept one best move. Alignment
-#' groups, disabled ordering and zero sweeps skip this pass. Placements are
-#' compared by their routes after a half-grid refinement of the component:
-#' the search of the final routing pass described below, with a smaller work
-#' budget. It runs only where `2 * route steps * arrows <= 12000`; larger
-#' components are compared by their unit-grid routes. Crossings, shared-track
-#' length, line length, either extent and every arrow's transverse reversals
-#' cannot increase.
-#' Require smaller area; one extra bend needs at least 15% less area and two
-#' need at least 25%, with a lower combined area/length/bend score. Preserve
-#' four-unit station spacing and 0.8-unit unrelated-station clearance. Automatic
-#' ranks and within-rank orders may change; no identity, label, role or causal
-#' edge is changed.
-#' The same bounds apply to the unit-grid routes, which are drawn when the
-#' final routing pass is skipped, as when a packed drawing exceeds its work
-#' budget.
-#' Automatic ranks then also start from up to two other automatic layerings: the
-#' minimum-span layering, which moves each node to the end of its legal rank
-#' interval on the side with more arrows until the total rank span of all
-#' arrows stops decreasing, and the other of the source- and sink-aligned
-#' layerings. A layering equal to one already tried is skipped. Try at most
-#' `floor(8000 / (route steps * edges))` of these. Each is screened before rank
-#' reassignment under the starting-point rule above; the best then receives rank
-#' reassignment and both placement passes, and is kept only when the same rule
-#' prefers it to the relaxed drawing from `layering`; for a crossing reduction,
-#' either extent may still grow by 10% over the drawing the search started
-#' from. Explicit ranks/alignment, `ordering = "none"` and zero sweeps skip
-#' this search.
-#' After all placement, a final routing pass searches the same route grammars
-#' at half-grid resolution. It keeps nodes, ranks, alignment and already straight
-#' arrows fixed. It accepts a strict geometry improvement with no increase in
-#' crossings, pairwise shared-track length, total bends, line length, routed
-#' extents or any arrow's transverse reversals, and retains 0.8-unit station
-#' clearance. It skips drawings where `2 * route steps * arrows > 400000`.
-#' Routing one arrow at a time can let a bending arrow take the straight track
-#' between two stations on one vertical or diagonal line, so that the arrow
-#' joining them detours on a parallel lane. This pass also offers such arrows
-#' their straight track and reroutes, crossings first, the bending arrows that
-#' then share track with them. That result is kept when it meets the same
-#' guards and has no more crossings or bends than the plain search. This
-#' attempt roughly doubles the pass, so it is made only where
-#' `2 * route steps * arrows <= 250000`.
-#' Unchanged arrows keep their original rows; changed routes can have half-unit
-#' steps and bend positions. This final pass runs before direction rotation;
-#' earlier placement/routing searches continue to use integer unit steps.
-#' Disconnected components are laid out separately and packed by their routed
-#' extents, top-aligned at each shelf's first rank. Shelves widen to keep extra
-#' components beside the deepest one when that packs no larger. Supplying explicit ranks keeps components aligned on common ranks.
-#' Refinement ties use node names rather than input edge order. The default
-#' ordering retains geometry and metro path colours across reordered equivalent
-#' inputs; `ordering = "none"` intentionally uses the supplied vertex order.
+#' Places the variables of a DAG in ranks along the causal direction and
+#' routes every arrow along vertical and 45-degree tracks, without drawing
+#' anything. The layout is deterministic: the same graph and arguments give
+#' the same geometry on every platform. Draw it with [plot_metro_dag()],
+#' `plot()` or `ggplot2::autoplot()`, or pass it to [metro_dag()] or
+#' [compare_metro_dags()] to draw several analyses on the same geometry.
+#'
+#' @details
+#' Geometry is computed downward, then rotated to `direction`. Long arrows
+#' are expanded into private waypoints, one at each rank they pass, and each
+#' rank is ordered to reduce crossings. Ranks are compacted, each gap sized on
+#' its own, and arrows are routed through their waypoints with vertical and
+#' 45-degree steps that avoid unrelated stations and penalise shared track.
+#' Bounded refinements then straighten arrows, balance fans, reroute crossing
+#' pairs, compact ranks and nodes, and try other placements, starting points
+#' and automatic layerings; a final pass refines the routes on a half-unit
+#' grid. Each refinement keeps a change only within its own limits on
+#' crossings, shared track, bends, line length and extent, and only when
+#' every arrow still points in the causal direction, stations stay four grid
+#' units apart and routes stay clear of unrelated stations. The search is
+#' bounded (see "Search budgets" below) and guarantees neither an optimal
+#' drawing nor label clearance at every export size: labels are placed when
+#' the plot is drawn. `vignette("algorithm")` describes each step and the
+#' rules by which it accepts a change.
+#'
+#' Disconnected components are laid out separately and packed by their
+#' routed extents, top-aligned at each shelf's first rank. Shelves widen to
+#' keep extra components beside the deepest one when that packs no larger.
+#' Explicit ranks keep components aligned on common ranks.
+#'
+#' Ties are broken by node name, not by input order, so equivalent inputs in
+#' another order give the same geometry and metro path colours;
+#' `ordering = "none"` keeps the supplied vertex order on purpose.
+#'
+#' @section Search budgets:
+#' Every refinement is bounded. The table lists them in the order in which
+#' they run, by the names that `parameters$stages` uses, with the most each
+#' tries in one connected component and its work budget. Work is the
+#' component's route steps times its arrows. A stage with a work budget
+#' makes at most floor(budget / work) of its tries, so it skips a component
+#' whose work exceeds the budget; `parameters$stages` then reports it as
+#' `"skipped (budget)"`, and printing the layout names it.
+#'
+#' | Stage | At most | Budget |
+#' |:--|:--|--:|
+#' | `straighten` | four passes over the arrows | |
+#' | `balance` | two passes over the fans | |
+#' | `crossing_pairs` | 24 pairs, 48 with `align` | |
+#' | `fan_straighten` | 24 placements | |
+#' | `section_cleanup` | 24 routes over two passes | |
+#' | `gap_compaction` | 24 candidates over two passes | |
+#' | `approach_lengthening` | 24 candidates | |
+#' | `arrangement` | 8 placements | 24,000 |
+#' | `singleton_slide` | one move per lone node | |
+#' | `rank_refinement` | 3 rebuilds | 12,000 |
+#' | `restart_variants` | 2 starts, 3 after a V detour | 4,000 |
+#' | `source_relaxation` | 64 candidates over four passes | 120,000 |
+#' | `intermediate_relaxation` | 24 placements | 60,000 |
+#' | `layering_variants` | 2 layerings | 8,000 |
+#' | `half_grid` | one pass over the drawing | 400,000 |
+#'
+#' Within these limits:
+#' * `balance` centres each station with three or more arrows in or out
+#'   between its outer branches, and `singleton_slide` moves each node that
+#'   is alone in its rank towards its neighbours.
+#' * `crossing_pairs` reroutes pairs of crossing arrows and compares at most
+#'   24 shortlisted routes for each arrow of a pair. `section_cleanup`
+#'   compares at most 24 sections and 128 shortlisted routes for each route
+#'   it attempts.
+#' * `arrangement` routes each placement in two orders.
+#' * `restart_variants` makes its third start only when a route leaves its
+#'   endpoints' transverse range by more than two units (a V detour) and the
+#'   budget allows three starts.
+#' * `intermediate_relaxation` compares placements after a half-grid pass
+#'   over the component where twice its work is at most 12,000, and by their
+#'   unit-grid routes otherwise.
+#' * `half_grid` works on a grid of half units, so its work is twice the
+#'   route steps times the arrows of the whole drawing. It also offers bent
+#'   arrows their straight track again, but only where that work is at most
+#'   250,000.
+#'
+#' Explicit `rank` values skip `rank_refinement` and `layering_variants`.
+#' `align` groups skip these and also `balance`, `fan_straighten`,
+#' `arrangement`, `singleton_slide`, `restart_variants`, `source_relaxation`
+#' and `intermediate_relaxation`. `ordering = "none"` and `sweeps = 0` skip
+#' `restart_variants`, `layering_variants`, `source_relaxation` and
+#' `intermediate_relaxation`. `parameters$stages` reports the stages skipped
+#' in these ways as `"not applicable"`.
 #'
 #' @param graph A directed acyclic `igraph` (including `tidygraph::tbl_graph`),
 #'   `dagitty` or `ggdag::tidy_dagitty` object, a two-column edge matrix or a
@@ -223,7 +148,8 @@
 #'   topology are those of the input graph, plus the unlabelled common cause
 #'   drawn for each bidirected arc when `bidirected = "latent"`. The layout is
 #'   deterministic: ties are broken by node name, not by input order.
-#'   `parameters$stages` records, for each refinement stage, whether it
+#'   `parameters$stages` records, for each refinement stage in the section
+#'   "Search budgets", whether it
 #'   `"ran"`, was `"skipped (budget)"` because its work budget allowed no
 #'   attempt (`"partly skipped (budget)"` when that held for only some of the
 #'   components with arrows for it to refine), was `"not applicable"` (for
@@ -236,6 +162,18 @@
 #' layout
 #' layout_metrics(layout)
 #' plot_metro_dag(layout, exposure = "A", outcome = "E")
+#'
+#' # Draw from top to bottom; plot() and ggplot2::autoplot() draw a layout
+#' down <- layout_metro_dag(metrodag_examples("diamond"), direction = "down")
+#' plot(down)
+#'
+#' # Two survey waves: `rank` puts each measure in its wave, and `align`
+#' # keeps the repeated measures of X and of Y on one row each
+#' waves <- data.frame(from = c("X1", "X1", "Y1", "Y1"),
+#'   to = c("X2", "Y2", "X2", "Y2"))
+#' panel <- layout_metro_dag(waves, rank = c(X1 = 1, Y1 = 1, X2 = 2, Y2 = 2),
+#'   align = list(c("X1", "X2"), c("Y1", "Y2")))
+#' plot_metro_dag(panel, rank_labels = c("1" = "Wave 1", "2" = "Wave 2"))
 #' @export
 layout_metro_dag <- function(graph, direction = "right", rank = NULL,
   layering = "longest", ordering = "barycenter", sweeps = 8L, align = NULL,
