@@ -213,10 +213,8 @@ converting a plotting table alone would discard causal information.
   temporal ranks, alignment, and exports to the space available.
 - [Algorithm and constraints](algorithm.html): understand the layout heuristic,
   its diagnostics, and its limitations.
-- [Six annotated examples](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/VISUAL_REFINEMENT.md):
-  inspect larger health-research diagrams, and the
-  [script](https://github.com/hdbt/metrodag/blob/main/data-raw/annotated_gallery.R)
-  that generates them.
+- [Gallery of annotated DAGs](https://hdbt.github.io/metrodag/articles/gallery.html):
+  six larger health-research diagrams, each with the code that draws it.
 
 For an individual argument, use `?metro_dag`, `?plot_metro_dag`, or
 `?save_metro_dag`. If you installed the vignettes, `browseVignettes("metrodag")`

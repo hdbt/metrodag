@@ -1,0 +1,355 @@
+---
+title: "Gallery of annotated DAGs"
+description: "Six health-research DAGs with the code that draws them, and whether each adjustment set drawn meets the adjustment criterion."
+---
+
+```{r setup, include = FALSE}
+# Each figure is drawn 240 mm wide, as data-raw/annotated_gallery.R exports
+# it; gallery_height() takes the automatic height that save_metro_dag() would
+# choose. pkgdown sets fig.asp for articles, which would override fig.height.
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", error = FALSE,
+  fig.width = 240 / 25.4, fig.asp = NULL, fig.align = "center",
+  out.width = "100%",
+  dev = if (requireNamespace("svglite", quietly = TRUE)) "svglite" else "png",
+  fig.ext = if (requireNamespace("svglite", quietly = TRUE)) "svg" else "png",
+  dev.args = list(bg = "white"))
+library(metrodag)
+if (!requireNamespace("dagitty", quietly = TRUE))
+  stop("The gallery needs the dagitty package to check each adjustment set.", call. = FALSE)
+
+# The six DAGs are defined in tests/testthat/helper-gallery.R, which the
+# geometry snapshot test and data-raw/annotated_gallery.R use. The code below
+# writes them out in full, and same_as_helper() stops the build when a figure
+# is not drawn from the helper's edges, labels, roles, ranks and alignment.
+helper <- file.path(c(file.path("..", ".."), "."), "tests", "testthat", "helper-gallery.R")
+helper <- helper[file.exists(helper)][1L]
+if (is.na(helper))
+  stop("Build the gallery from the package source: it checks its graphs against ",
+    "tests/testthat/helper-gallery.R.", call. = FALSE)
+definitions <- new.env()
+sys.source(helper, envir = definitions)
+gallery <- get(".metro_gallery_examples", envir = definitions)
+names(gallery) <- vapply(gallery, function(example) example$id, "")
+checked <- character()
+
+same_as_helper <- function(id, edges, labels, plot, aligned = TRUE) {
+  example <- gallery[[id]]
+  layout <- attr(plot, "metrodag_layout")
+  analysis <- attr(plot, "metrodag_analysis")
+  roles <- c("exposure", "outcome", "adjusted", "unobserved")
+  # A layout without constraints stores an empty rank and alignment.
+  rank <- layout$parameters$rank
+  align <- layout$parameters$align
+  same <- c(
+    edges = identical(unname(as.matrix(edges)), unname(example$edges)),
+    labels = identical(labels, example$labels),
+    roles = all(vapply(roles, function(role)
+      setequal(analysis[[role]], as.character(example[[role]])), logical(1))),
+    unadjusted = identical(isTRUE(analysis$unadjusted), isTRUE(example$unadjusted)),
+    rank = if (is.null(example$rank)) !length(rank) else
+      identical(rank[names(example$rank)], example$rank),
+    align = identical(if (length(align)) align, if (aligned) example$align))
+  if (!all(same))
+    stop("The gallery's ", id, " differs from tests/testthat/helper-gallery.R in: ",
+      paste(names(same)[!same], collapse = ", "), call. = FALSE)
+  checked <<- union(checked, id)
+  invisible(TRUE)
+}
+
+# Display labels in running text: an initial capital is lowered unless the
+# first word is an abbreviation, such as "PM2.5" or "HbA1c".
+in_text <- function(x) {
+  lower <- grepl("^[A-Z][a-z]*([ :,-]|$)", x)
+  x[lower] <- paste0(tolower(substr(x[lower], 1L, 1L)), substring(x[lower], 2L))
+  x
+}
+and_list <- function(x) {
+  if (length(x) < 2L) return(x)
+  paste(paste(x[-length(x)], collapse = ", "), "and", x[length(x)])
+}
+
+# The caption restates check_metro_adjustment() for the roles drawn. When the
+# set fails, it also says whether dagitty finds any set of measured variables
+# that meets the criterion, with the unobserved variables declared latent.
+gallery_caption <- function(plot, labels) {
+  check <- check_metro_adjustment(plot)
+  analysis <- attr(plot, "metrodag_analysis")
+  named <- function(nodes) and_list(in_text(labels[nodes]))
+  # The set in the order of the subtitle.
+  set <- if (length(analysis$adjusted))
+    sprintf("The adjustment set drawn (%s)", named(analysis$adjusted)) else
+    "The empty adjustment set"
+  text <- sprintf("%s %s the adjustment criterion for the total effect of %s on %s under this graph.",
+    set, if (check$valid) "meets" else "does not meet", named(check$exposure),
+    named(check$outcome))
+  if (!check$valid) {
+    edges <- igraph::as_edgelist(attr(plot, "metrodag_layout")$graph)
+    dag <- dagitty::dagitty(sprintf("dag { %s }",
+      paste(edges[, 1L], "->", edges[, 2L], collapse = "; ")))
+    unobserved <- analysis$unobserved
+    dagitty::exposures(dag) <- check$exposure
+    dagitty::outcomes(dag) <- check$outcome
+    dagitty::latents(dag) <- unobserved
+    if (!length(dagitty::adjustmentSets(dag)))
+      text <- paste(text, sprintf("With %s unobserved, no set of measured variables meets it.",
+        named(unobserved)))
+  }
+  text
+}
+
+# Alt text: the helper's description of the structure, and the roles drawn.
+gallery_alt <- function(id, plot, labels, note = NULL) {
+  analysis <- attr(plot, "metrodag_analysis")
+  roles <- c(Exposure = "exposure", Outcome = "outcome", Adjusted = "adjusted",
+    Unobserved = "unobserved")
+  parts <- vapply(names(roles), function(role) {
+    nodes <- analysis[[roles[[role]]]]
+    if (length(nodes)) sprintf("%s: %s.", role, and_list(labels[nodes])) else ""
+  }, "")
+  if (isTRUE(analysis$unadjusted)) parts[["Adjusted"]] <- "Adjusted: none."
+  paste(c(sprintf("DAG of %s, drawn from left to right: %s.", in_text(gallery[[id]]$title),
+    in_text(gallery[[id]]$structure)), note, parts[nzchar(parts)]), collapse = " ")
+}
+
+gallery_height <- function(plot) {
+  report <- diagnose_metro_dag(plot, width = 240, device = "svg")
+  if (!report$ok) stop("A gallery figure does not fit 240 mm.", call. = FALSE)
+  report$dimensions[["height"]] / 25.4
+}
+```
+
+These six DAGs come from health research. They are teaching models: their
+arrows and roles show how metrodag lays out realistic diagrams, and they are
+not established causal knowledge or recommended analyses. The package tests
+its layout algorithm on the same definitions, so the figures here match the
+gallery on the home page.
+
+Each section gives the edge table, with one row per arrow, the display labels
+and the roles, then the figure they produce, drawn with the default style at
+240 mm wide. No coordinates, routes or label nudges are supplied; the last DAG
+also fixes its survey waves with `rank` and keeps repeated measures on one row
+with `align`. Copy a section and replace the variables with your own.
+
+The roles are annotations chosen for each example; metrodag draws them and
+infers nothing. Each section also checks the adjustment set drawn with
+`check_metro_adjustment()`, which needs the optional dagitty package, and the
+caption under each figure says whether that set meets the adjustment criterion
+for the total effect under the graph drawn.
+
+## Alcohol and coronary heart disease {#alcohol}
+
+Parallel mediators and three observed common causes. Follow both mediator
+paths, and the long arrows from income, health and smoking.
+
+```{r alcohol}
+alcohol_edges <- data.frame(
+  from = c("I", "I", "H", "H", "D", "D", "X", "M", "X", "S", "X"),
+  to   = c("X", "Y", "X", "Y", "X", "S", "M", "Y", "S", "Y", "Y")
+)
+alcohol_labels <- c(I = "Household income", H = "Baseline health",
+  D = "Smoking at baseline", X = "Usual alcohol use", M = "Systolic BP rise",
+  S = "Blood triglycerides", Y = "Coronary events")
+alcohol <- metro_dag(alcohol_edges, labels = alcohol_labels,
+  exposure = "X", outcome = "Y", adjusted = c("I", "H", "D"))
+check_metro_adjustment(alcohol)
+```
+
+```{r alcohol-check, include = FALSE}
+same_as_helper("01_alcohol_heart", alcohol_edges, alcohol_labels, alcohol)
+```
+
+```{r alcohol-figure, fig.height = gallery_height(alcohol), fig.cap = gallery_caption(alcohol, alcohol_labels), fig.alt = gallery_alt("01_alcohol_heart", alcohol, alcohol_labels)}
+alcohol
+```
+
+## Air pollution and asthma attacks {#air-pollution}
+
+Long bypass arrows and two routes into respiratory infections. Trace the
+exposure through airway swelling and infections, and compare the separate
+lung-function path.
+
+```{r pollution}
+pollution_edges <- data.frame(
+  from = c("I", "I", "R", "R", "N", "B", "B", "X", "L", "X", "P", "X", "T"),
+  to   = c("N", "Y", "N", "X", "X", "N", "Y", "L", "P", "P", "Y", "T", "Y")
+)
+pollution_labels <- c(I = "Household income", N = "Indoor air pollution",
+  R = "Distance to main road", B = "Household gas cooking",
+  X = "PM2.5 exposure", L = "Airway swelling", P = "Respiratory infections",
+  T = "Lung function (FEV1)", Y = "Asthma attacks")
+pollution <- metro_dag(pollution_edges, labels = pollution_labels,
+  exposure = "X", outcome = "Y", adjusted = c("I", "B", "R"))
+check_metro_adjustment(pollution)
+```
+
+```{r pollution-check, include = FALSE}
+same_as_helper("02_air_pollution", pollution_edges, pollution_labels, pollution)
+```
+
+```{r pollution-figure, fig.height = gallery_height(pollution), fig.cap = gallery_caption(pollution, pollution_labels), fig.alt = gallery_alt("02_air_pollution", pollution, pollution_labels)}
+pollution
+```
+
+## Sugary drinks, body fat and HbA1c {#sugary-drinks}
+
+Several converging parents and a latent common genotype. Inspect the crowded
+body-fat junction and the dashed arrows from the metabolic genotype. The
+analysis adjusts for nothing, which `unadjusted = TRUE` states explicitly.
+
+```{r drinks}
+drinks_edges <- data.frame(
+  from = c("W", "W", "O", "A", "S", "C", "C", "C", "D", "U", "U", "H", "H"),
+  to   = c("O", "Y", "Y", "O", "O", "A", "S", "D", "Y", "O", "Y", "O", "Y")
+)
+drinks_labels <- c(W = "Sugary drinks", O = "Body fat mass", Y = "HbA1c level",
+  A = "Food environment", S = "Fast-food consumption", C = "Household income",
+  D = "Primary care", U = "Metabolic genotype", H = "Shift-work hours")
+drinks <- metro_dag(drinks_edges, labels = drinks_labels,
+  exposure = "W", outcome = "Y", unobserved = "U", unadjusted = TRUE)
+check_metro_adjustment(drinks)
+```
+
+```{r drinks-check, include = FALSE}
+same_as_helper("03_sugary_drinks", drinks_edges, drinks_labels, drinks)
+```
+
+```{r drinks-figure, fig.height = gallery_height(drinks), fig.cap = gallery_caption(drinks, drinks_labels), fig.alt = gallery_alt("03_sugary_drinks", drinks, drinks_labels)}
+drinks
+```
+
+## Statin therapy and vascular events {#statin}
+
+A longer mediation chain with healthy-user confounding. Follow the chain from
+therapy to pills collected to LDL cholesterol, and inspect the long bypasses,
+the dashed arrows and the arrow attachments.
+
+```{r statin}
+statin_edges <- data.frame(
+  from = c("X", "P", "A", "O", "I", "I", "I", "R", "T", "S", "U", "U",
+    "G", "G", "G"),
+  to   = c("P", "A", "O", "Y", "X", "R", "Y", "A", "A", "O", "X", "O",
+    "P", "O", "Y")
+)
+statin_labels <- c(X = "Statin therapy given", P = "Pills collected",
+  A = "Serum LDL cholesterol", O = "Arterial plaques", Y = "Vascular events",
+  I = "Household income", R = "Comorbidity profile", T = "Dietary fat level",
+  S = "Current smoking", U = "Health consciousness",
+  G = "Age at baseline visit")
+statin <- metro_dag(statin_edges, labels = statin_labels,
+  exposure = "X", outcome = "Y", adjusted = c("I", "R", "G"), unobserved = "U")
+check_metro_adjustment(statin)
+```
+
+```{r statin-check, include = FALSE}
+same_as_helper("04_statin_events", statin_edges, statin_labels, statin)
+```
+
+```{r statin-figure, fig.height = gallery_height(statin), fig.cap = gallery_caption(statin, statin_labels), fig.alt = gallery_alt("04_statin_events", statin, statin_labels)}
+statin
+```
+
+## Obesity, hospital admission and heart failure {#obesity}
+
+Dense pathways, latent confounding and a downstream collider. Check that the
+heart-failure outcome stays prominent although admission lies farther
+downstream.
+
+```{r obesity}
+obesity_edges <- data.frame(
+  from = c("E", "E", "E", "X", "I", "X", "M", "X", "X", "Y", "U", "U"),
+  to   = c("X", "Y", "I", "I", "Y", "M", "Y", "Y", "P", "P", "X", "Y")
+)
+obesity_labels <- c(E = "Educational attainment", X = "Obesity class",
+  I = "Diabetes", M = "Hypertension", Y = "Heart failure onset",
+  P = "Hospital admission", U = "Underlying frailty")
+obesity <- metro_dag(obesity_edges, labels = obesity_labels,
+  exposure = "X", outcome = "Y", adjusted = "E", unobserved = "U")
+check_metro_adjustment(obesity)
+```
+
+```{r obesity-check, include = FALSE}
+same_as_helper("05_obesity_admission", obesity_edges, obesity_labels, obesity)
+```
+
+```{r obesity-figure, fig.height = gallery_height(obesity), fig.cap = gallery_caption(obesity, obesity_labels), fig.alt = gallery_alt("05_obesity_admission", obesity, obesity_labels)}
+obesity
+```
+
+## Blood pressure and creatinine across three waves {#longitudinal}
+
+Fixed wave ranks, cross-lagged arrows and a long mediated path. `rank` puts
+each variable in its survey wave, and `align` keeps the two repeated measures
+on one row each. The ranks and alignment groups are supplied; the algorithm
+chooses their spacing and routes.
+
+```{r waves}
+waves_edges <- data.frame(
+  from = c("S", "S", "X1", "X2", "Y1", "Y2", "X1", "Y1", "X2", "Y2",
+    "X1", "M2", "C", "C"),
+  to   = c("X1", "Y1", "X2", "X3", "Y2", "Y3", "Y2", "X2", "Y3", "X3",
+    "M2", "Y3", "X2", "Y2")
+)
+waves_labels <- c(S = "Household income", C = "Diabetes duration",
+  X1 = "Systolic pressure: wave 1", X2 = "Systolic pressure: wave 2",
+  X3 = "Systolic pressure: wave 3", Y1 = "Creatinine: wave 1",
+  Y2 = "Creatinine: wave 2", Y3 = "Creatinine: wave 3",
+  M2 = "Diuretic exposure: wave 2")
+waves_rank <- c(S = 0, C = 0, X1 = 1, Y1 = 1, X2 = 2, Y2 = 2, M2 = 2,
+  X3 = 3, Y3 = 3)
+waves <- metro_dag(waves_edges, labels = waves_labels,
+  exposure = "X2", outcome = "Y3", adjusted = c("S", "C", "X1", "Y1"),
+  rank = waves_rank, align = list(c("X1", "X2", "X3"), c("Y1", "Y2", "Y3")))
+check_metro_adjustment(waves)
+```
+
+```{r waves-check, include = FALSE}
+same_as_helper("06_longitudinal", waves_edges, waves_labels, waves)
+```
+
+```{r waves-figure, fig.height = gallery_height(waves), fig.cap = gallery_caption(waves, waves_labels), fig.alt = gallery_alt("06_longitudinal", waves, waves_labels, "Repeated measures are aligned in two rows.")}
+waves
+```
+
+Alignment is a readability choice, and it can cost crossings, bends and
+space. Without `align`, the same ranks give the drawing below:
+
+```{r waves-rank-only}
+waves_rank_only <- metro_dag(waves_edges, labels = waves_labels,
+  exposure = "X2", outcome = "Y3", adjusted = c("S", "C", "X1", "Y1"),
+  rank = waves_rank)
+```
+
+```{r waves-rank-only-check, include = FALSE}
+same_as_helper("06_longitudinal", waves_edges, waves_labels, waves_rank_only,
+  aligned = FALSE)
+```
+
+```{r waves-rank-only-figure, fig.height = gallery_height(waves_rank_only), fig.cap = "The same graph, roles and ranks without alignment: the repeated measures change rows between waves.", fig.alt = gallery_alt("06_longitudinal", waves_rank_only, waves_labels, "Drawn with the same ranks but without alignment, so the repeated measures change rows between waves.")}
+waves_rank_only
+```
+
+`layout_metrics()` measures the trade-off:
+
+```{r waves-metrics}
+metrics <- rbind(
+  aligned = layout_metrics(attr(waves, "metrodag_layout")),
+  rank_only = layout_metrics(attr(waves_rank_only, "metrodag_layout")))
+metrics[, c("crossings", "total_bends", "area")]
+```
+
+```{r all-checked, include = FALSE}
+if (!setequal(checked, names(gallery)))
+  stop("The gallery does not draw every DAG of tests/testthat/helper-gallery.R.", call. = FALSE)
+```
+
+## Where to go next
+
+- [Getting started](../articles/metrodag.html): build, label and export a
+  first DAG.
+- [Recipes for common causal structures](../articles/recipes.html): smaller
+  graphs for confounding, M-bias, instruments, selection and measurement
+  error, each with the roles explained.
+- [Preparing figures for publication](../articles/publication.html): check a
+  figure at its final size and export it. These figures are 240 mm wide; at a
+  single-column width of 85 mm, diagnose them with `diagnose_metro_dag()`
+  first.

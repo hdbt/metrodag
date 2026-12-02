@@ -35,6 +35,7 @@ articles:
       - analysis-views
       - publication
       - articles/recipes
+      - articles/gallery
       - articles/coming-from-ggdag
   - title: Technical background
     navbar: Technical background

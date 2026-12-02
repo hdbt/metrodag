@@ -214,8 +214,8 @@ Alignment is a readability choice and can increase crossings, bends, or space.
 To assess that trade-off, compare with the same graph and ranks but without
 `align`. Avoid deleting substantively necessary arrows just to simplify a
 drawing. The larger longitudinal DAG in the
-[six-example gallery](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/VISUAL_REFINEMENT.md)
-includes both aligned and rank-only exports.
+[gallery](https://hdbt.github.io/metrodag/articles/gallery.html#longitudinal)
+is drawn both with and without `align`.
 
 ## Export at the intended dimensions
 
@@ -388,8 +388,8 @@ and `sessionInfo()` with the project. Layouts are deterministic for a given
 input and package implementation, but algorithm updates can change geometry;
 font and device differences can also change label placement.
 
-For more complex examples, inspect the
-[six annotated DAGs](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/VISUAL_REFINEMENT.md)
-and their [complete generation script](https://github.com/hdbt/metrodag/blob/main/data-raw/annotated_gallery.R).
+For larger examples, see the
+[gallery of annotated DAGs](https://hdbt.github.io/metrodag/articles/gallery.html),
+which gives the code that draws each.
 For the layout search and its limitations, read
 [Algorithm and constraints](algorithm.html).
