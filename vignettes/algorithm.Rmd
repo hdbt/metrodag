@@ -399,9 +399,10 @@ For repeated measures, `align = list(c("X1", "X2", "X3"))` explicitly names
 stations that share a row in a horizontal drawing, or a column in a vertical
 drawing. Supply `rank` separately for wave ordering. The algorithm never infers
 repeated-variable identity or adjustment recommendations from names. Alignment
-can add crossings, bends and space: in README DAG 6 it gives eight crossings
-instead of five, and area 207 instead of 180, while keeping both repeated chains
-straight. The separately rendered rank-only example makes that choice visible.
+keeps the repeated chains straight but can add crossings, bends and space. The
+longitudinal example in [Preparing figures for publication](publication.html)
+aligns two chains over three waves; to see what alignment costs for a graph,
+compare `layout_metrics()` of its layouts with and without `align`.
 
 Station fan placement preserves one complete straight arrow's bearing when
 possible. Displaced incoming attachments blend tangentially into their radial

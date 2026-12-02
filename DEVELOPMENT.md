@@ -615,6 +615,10 @@ The detailed entries below record the layout and rendering changes made before t
   repeated measures across ranks. Retain straight arrows between aligned
   members where unrelated stations permit. Refresh all six README examples;
   DAG 6 demonstrates aligned rows and records the resulting crossing trade-off.
+  Aligned, it has eight crossings instead of five, 15 bends instead of 12
+  and area 207 instead of 180 with ranks alone, and keeps both repeated
+  chains straight (`inst/benchmarks/alignment_comparison_metrics.csv`). The
+  algorithm guide quoted these numbers until 0.3.1.
 
 - Ignore redundant zero-length steps when rendering reused routes and merging
   straight runs for layout metrics. This prevents changed attachment bearings,
