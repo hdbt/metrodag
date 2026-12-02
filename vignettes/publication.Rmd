@@ -322,6 +322,83 @@ existing destination file is preserved. `ggplot2::ggsave()` also supports these
 plots, but `save_metro_dag()` additionally provides automatic height and the
 publication-oriented export defaults used here.
 
+## When a figure does not fit
+
+`save_metro_dag()` does not write a figure that cannot draw every arrow and
+station at the requested size. Two analyses side by side, for example, need
+more width than a single column gives:
+
+```{r too-narrow, error=TRUE}
+analyses <- list(
+  Unadjusted = list(exposure = "X", outcome = "Y", unadjusted = TRUE),
+  Adjusted = list(exposure = "X", outcome = "Y", adjusted = "C")
+)
+side_by_side <- compare_metro_dags(fixed, analyses, labels = display_labels)
+save_metro_dag("analyses.pdf", side_by_side, path = figure_dir,
+  width = "single")
+```
+
+The error names the first problem and the size that the figure needs.
+Diagnose the figure at the same size to list every problem, with the panel it
+is in:
+
+```{r too-narrow-report}
+report <- diagnose_metro_dag(side_by_side, width = "single")
+report
+report$min_size
+```
+
+`min_size` is a size at which the figure fits, in millimetres, and
+`diagnose_metro_dag()` has checked it by drawing the figure at that size.
+Export at that width, or change the figure so that it fits the column: here,
+stack the panels with `ncol = 1`.
+
+```{r too-narrow-fix}
+save_metro_dag("analyses-wide.pdf", side_by_side, path = figure_dir,
+  width = report$min_size[["width"]])
+stacked <- compare_metro_dags(fixed, analyses, labels = display_labels,
+  ncol = 1)
+diagnose_metro_dag(stacked, width = "single")$ok
+save_metro_dag("analyses-column.pdf", stacked, path = figure_dir,
+  width = "single")
+```
+
+`save_metro_dag()` also refuses a figure whose text runs off the page: any
+text that ggplot2 draws around the panel, such as titles, legends, rank
+headers, axes and tags, or a label. A long legend entry does so in a single
+column:
+
+```{r off-page, error=TRUE}
+dotted <- metro_dag(fixed, labels = display_labels,
+  edge_style = list("C->Y" = list(linetype = "dotted")),
+  edge_legend = c(dotted = paste("Assumed effect of socioeconomic background",
+    "on lung cancer, not estimated from the study data")))
+save_metro_dag("dotted.pdf", dotted, path = figure_dir, width = "single")
+```
+
+The error names the text, the edge it crosses and by how much, and
+`diagnose_metro_dag()` lists it as `text_bounds`. Legend entries are not
+wrapped: shorten the entry, break it over lines with `"\n"`, or widen the
+figure. A short entry, with the details in the figure caption, fits:
+
+```{r off-page-fix}
+dotted <- metro_dag(fixed, labels = display_labels,
+  edge_style = list("C->Y" = list(linetype = "dotted")),
+  edge_legend = c(dotted = "Assumed, not estimated"))
+diagnose_metro_dag(dotted, width = "single")$ok
+```
+
+Printing only warns about text off the page, so that a small preview pane
+still shows the figure. While drafting in a small preview pane,
+`on_error = "warn"` draws what fits and reports the problems once instead of
+stopping. `save_metro_dag()` still refuses to write such a figure unless it is
+also given `on_error = "warn"`.
+Either way, a figure that leaves out arrows, or draws stations overlapping or
+cut off, is then marked in one corner, for example "Incomplete: 2 arrows not
+drawn", so that it cannot pass for the complete one; text off the page is
+written as it is drawn, without a mark. Use it for drafts only, and export the
+final figure without it.
+
 ## Combine figures
 
 MetroDAG plots are ggplots, so patchwork and `ggplot2::ggplotGrob()` work and
@@ -345,23 +422,11 @@ if (combined_report$ok) save_metro_dag("combined.pdf", combined,
 composition as strictly as a single figure; give them the composition's
 height, since automatic height applies only to single figures and comparisons.
 
-While drafting in a small preview pane, `on_error = "warn"` draws what fits and
-reports the problems once instead of stopping. `save_metro_dag()` still refuses
-to write such a figure unless it is also given `on_error = "warn"`. Either way,
-the figure is then marked in one corner, for example "Incomplete: 2 arrows not
-drawn", so that it cannot pass for the complete one.
-
-`save_metro_dag()` also refuses a figure whose text runs off the page, as a
-long legend entry or rank header can in a single column: any text that
-ggplot2 draws around the panel, such as titles, legends, rank headers, axes
-and tags, or a label. The error names the text, the edge it crosses and by
-how much, and `diagnose_metro_dag()` lists it as `text_bounds`. Text is
-measured where the device draws it, so the text of every plot in a
+Text is measured where the device draws it, so the text of every plot in a
 composition, and the composition's own titles, are measured against the
-whole page. Printing only warns about such text, so that a small preview pane
-still shows the figure, and `on_error = "warn"` writes it as it is drawn,
-without a mark. Printing or knitting a composition, which patchwork draws,
-checks only the labels of its MetroDAG plots, except a plot placed with
+whole page, and text that runs off it stops an export, as for a single
+figure. Printing or knitting a composition, which patchwork draws, checks
+only the labels of its MetroDAG plots, except a plot placed with
 `as_metro_grob()`, which checks all its own text. `diagnose_metro_dag()`, as
 above, checks all the text of the composition.
 
@@ -370,17 +435,29 @@ above, checks all the text of the composition.
 `diagnose_metro_dag()` renders privately using the requested output format. Its
 `issues` table identifies affected nodes or arrows and, for comparisons, panel
 numbers. Use the same width, height, font, and format as the final export.
+Each issue has a `type`, which `?diagnose_metro_dag` describes in full. The
+types in the first six rows below are errors, which stop an export; the
+others are warnings.
 
-| Symptom | First response |
-|:--|:--|
-| Labels overlap | Increase the width, use concise labels, or allow automatic wrapping |
-| One label touches an arrow | Inspect a small `label_nudge` at the final size |
-| Arrow or station clearance fails | Give the complete graph more physical space |
-| A legend, rank header or label runs off the page | Widen the figure, shorten the text, or move a side legend below the drawing |
-| A long comparison title squeezes a panel | Use `ncol = 1`, shorten the title, or increase dimensions |
-| A temporal rank is rejected | Check that every arrow goes to a strictly higher rank |
-| A custom layout has a collapsed or incomplete route | Recompute the layout from the graph |
-| The figure differs from the preview | Check the export device, dimensions, and installed font |
+| Symptom | Issue type | First response |
+|:--|:--|:--|
+| Arrows or stations lack room | `edge_short`, `edge_station`, `edge_endpoint`, `station_overlap` | Give the complete graph more physical space: export at `report$min_size`, stack comparison panels, or reduce `node_size` |
+| An arrow or station lies outside the figure | `edge_bounds`, `station_bounds` | Expand coordinate or scale limits, or increase the export size |
+| Comparison panels are too narrow to draw | `comparison_narrow` | Increase the width, or use fewer columns with `ncol` |
+| A legend, rank header, title or label runs off the page | `text_bounds` | Widen the figure, shorten the text, or move a side legend below the drawing |
+| A custom layout has a collapsed route | `edge_zero_length` | Recompute the layout from the graph |
+| Drawing stopped with an error | `render_error` | Read `message`, and check added layers, scales and device options |
+| Labels overlap | `label_overlap` | Increase the width, use concise labels, or allow automatic wrapping |
+| A label touches an arrow or a station | `label_route`, `label_station` | Inspect a small `label_nudge` at the final size, or shorten the label |
+| An arrow cuts a label off from its station, or it sits nearer another | `label_association` | Shorten the label or give the figure more space; a nudge helps only where there is room |
+| A label extends beyond the figure margin | `label_bounds` | Increase the export size, shorten the label, or move it inwards with `label_nudge` |
+| Arrowheads overlap at a busy station | `arrowhead_overlap` | Enlarge the station with `node_size` or `metro_style(station_scaling = "degree")` |
+| Rank headers overlap | `rank_header_overlap` | Shorten `rank_labels`, break them over lines with `"\n"`, or increase the width |
+| A device may draw some characters wrongly, such as subscript digits | `text_glyph` | Save as SVG with svglite or as PNG with ragg, or choose a `family` whose font has them |
+| The device or ggplot2 warned while drawing | `render_warning` | Read `message`, and check scales, device options and dimensions |
+| A long comparison title squeezes a panel | The clearance errors above | Use `ncol = 1`, shorten the title, or increase dimensions |
+| A temporal rank is rejected | None: the layout stops with an error | Check that every arrow goes to a strictly higher rank |
+| The figure differs from the preview | None | Check the export device, dimensions, and installed font |
 
 Warnings do not set `report$ok` to `FALSE`; read `report$issues` even when the
 overall status passes. An empty issues table means no implemented conflict was
