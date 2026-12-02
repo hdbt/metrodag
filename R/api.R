@@ -16,7 +16,7 @@
 #'   `ggdag::tidy_dagitty`, edge matrix, `from`/`to` data frame, or `metrodag_layout`.
 #'   ggdag tidy objects require the optional ggdag package. Imported identities,
 #'   directed edges, display labels and explicit analysis roles are retained;
-#'   source coordinates are replaced by MetroDAG's layout. Inconsistent ggdag
+#'   source coordinates are replaced by metrodag's layout. Inconsistent ggdag
 #'   data/graph components and unsupported edge kinds are rejected; DAGitty
 #'   selection nodes import as `selected`, and bidirected arcs need
 #'   `bidirected = "latent"`. Reuse a layout to keep node positions and routes fixed

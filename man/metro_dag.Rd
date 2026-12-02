@@ -32,7 +32,7 @@ metro_dag(
 \code{ggdag::tidy_dagitty}, edge matrix, \code{from}/\code{to} data frame, or \code{metrodag_layout}.
 ggdag tidy objects require the optional ggdag package. Imported identities,
 directed edges, display labels and explicit analysis roles are retained;
-source coordinates are replaced by MetroDAG's layout. Inconsistent ggdag
+source coordinates are replaced by metrodag's layout. Inconsistent ggdag
 data/graph components and unsupported edge kinds are rejected; DAGitty
 selection nodes import as \code{selected}, and bidirected arcs need
 \code{bidirected = "latent"}. Reuse a layout to keep node positions and routes fixed
@@ -97,7 +97,7 @@ that reorder or drop the roles, and a shape scale added together with a
 shape guide, are not supported.}
 
 \item{node_groups}{Optional named list of non-empty character vectors of node
-names, for example \code{list("Selection factors" = "U1", "Other factors" = "U2")}.
+names, for example \code{list("Socioeconomic factors" = "U1", "Other factors" = "U2")}.
 Categories are display annotations, independent of analysis roles and
 observability. Each node may belong to one category. Small numbered marks
 inside stations identify categories in every style, including monochrome.

@@ -49,7 +49,7 @@
 }
 
 
-# Normalize each axis independently so its units do not set crossing
+# Normalise each axis independently so its units do not set crossing
 # tolerances. Ignore points when choosing spans, but retain their coordinates
 # for original route endpoints. Translate first to retain large-origin detail.
 .normalize_crossing_coordinates <- function(e) {
@@ -91,11 +91,11 @@
 #' each distinct intersection point other than a shared original endpoint
 #' counts. Gaps between segments remain gaps: a route with gaps is compared
 #' piece by piece, and only connected collinear segments merge.
-#' Calculations normalize each coordinate axis independently and use
+#' Calculations normalise each coordinate axis independently and use
 #' floating-point precision for boundary contacts and repeated intersections.
 #' Distinct nearby crossings are not merged by rounding coordinates to a fixed
 #' number of decimal places.
-#' Zero-length segments do not contribute crossings or set the normalization
+#' Zero-length segments do not contribute crossings or set the normalisation
 #' scales; their original endpoint positions are retained.
 #'
 #' @param x A `metrodag_layout`, or its edge-segment data frame. Requires

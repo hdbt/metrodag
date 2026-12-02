@@ -1335,7 +1335,7 @@ print.metrodag_plot <- function(x, newpage = is.null(vp), vp = NULL, ...) {
 }
 
 # Use the S3 method directly so both classes retain its graphics recording
-# behavior, including notebooks that draw and diagnose plots in later chunks.
+# behaviour, including notebooks that draw and diagnose plots in later chunks.
 #' @export
 print.metrodag_comparison <- print.metrodag_plot
 

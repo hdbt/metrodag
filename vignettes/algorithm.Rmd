@@ -1,8 +1,8 @@
 ---
-title: "MetroDAG algorithm and constraints"
+title: "Algorithm and constraints"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{MetroDAG algorithm and constraints}
+  %\VignetteIndexEntry{Algorithm and constraints}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -72,7 +72,7 @@ DAGitty graph retains its named labels without loading ggdag. The embedded
 DAGitty graph defines the model and roles, while tidy-table labels take
 precedence over matching graph labels. Inconsistent node/edge/status data is
 rejected. Imports preserve identities, directed edges, labels and explicit
-roles, then compute MetroDAG coordinates. DAGitty `[selected]` nodes import
+roles, then compute new coordinates. DAGitty `[selected]` nodes import
 with the `selected` role. Bidirected arcs are rejected unless
 `bidirected = "latent"` draws each as an unlabelled unobserved common cause;
 undirected and partially directed edges are not supported.
@@ -140,7 +140,7 @@ NULL role arguments inherit existing annotations. A supplied vector replaces
 that role's previous set; `character(0)` clears it. `unadjusted = TRUE` clears
 all inherited adjustment markers while retaining exposure, outcome and
 unobserved status. Omit layout-computation arguments when reusing a layout.
-Use `legend = FALSE` to suppress the legend or `ggplot2::labs()` to customize
+Use `legend = FALSE` to suppress the legend or `ggplot2::labs()` to customise
 the analysis title and subtitle.
 
 Custom display categories are separate from these analysis annotations:
@@ -207,14 +207,14 @@ that name in brackets. A component whose work exceeds a stage's budget skips
 that stage.
 
 1. Validate a non-empty, simple directed acyclic graph and assign strict ranks.
-   Longest-path layering initializes the default; supplied numeric ranks retain their
+   Longest-path layering initialises the default; supplied numeric ranks retain their
    order, including fractional ranks. Sink-aligned ranks are available through
    `layering = "sinks"`. The deprecated `"shortest"` option now uses sink-aligned
    ranks because shortest-path ranks are not generally monotone along edges.
 2. Expand each long edge into private waypoints, one at each intermediate rank.
    Crossing reduction can now account for each occupied rank. Waypoints are
    excluded from the public node table and from the original graph.
-3. Use alternating barycenter or median sweeps, retain the best crossing count,
+3. Use alternating barycentre or median sweeps, retain the best crossing count,
    and perform local swaps that strictly improve it.
 4. Align neighbouring ranks with isotonic compaction, preserving order and
    station separation. Choose each rank gap independently.

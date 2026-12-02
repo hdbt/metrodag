@@ -102,7 +102,7 @@
 #'   names them. DAGitty input requires
 #'   the optional dagitty package; ggdag tidy input also requires ggdag. Both
 #'   must contain only directed edges with supported analysis annotations.
-#'   Vertex names are normalized to character identifiers in UTF-8, including
+#'   Vertex names are normalised to character identifiers in UTF-8, including
 #'   numeric igraph names. Whole numbers are written in full, so the node
 #'   100000 is named `"100000"`, not `"1e+05"`. Names that differ only by white
 #'   space at their ends, such as `"Smoking "` and `"Smoking"`, stay separate
@@ -128,14 +128,17 @@
 #'   `"shortest"` is a deprecated alias for `"sinks"`;
 #'   shortest-path ranks do not in general define a valid DAG layering.
 #'   The choice is validated even when explicit `rank` values determine layers.
-#' @param ordering `"barycenter"`, `"median"`, or `"none"`.
+#' @param ordering How each rank is ordered to reduce crossings: by the
+#'   barycentre of each node's neighbours (`"barycenter"`), by their median
+#'   (`"median"`), or not at all (`"none"`), which keeps the supplied vertex
+#'   order.
 #' @param sweeps Number of crossing-reduction sweeps; a non-negative integer.
 #' @param align Optional list of disjoint character vectors naming nodes to
 #'   align across ranks, for example `list(c("X1", "X2", "X3"))`. Each group
 #'   shares a row in a right/left drawing or a column in a down/up drawing.
 #'   Members must occupy different ranks. Their ranks stay fixed during layout;
 #'   supply `rank` for survey waves. Straight arrows between aligned members
-#'   are retained when unrelated stations do not block them. Alignment prioritizes
+#'   are retained when unrelated stations do not block them. Alignment prioritises
 #'   consistent rows/columns and may increase area, crossings or bends.
 #'   Alignment does not change the graph or imply a causal relationship.
 #' @param bidirected How to import DAGitty bidirected arcs (`A <-> B`):

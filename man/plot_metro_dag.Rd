@@ -161,7 +161,7 @@ positive offsets move right/up. Nodes and routes are unchanged. Resulting
 label collisions are still reported at draw time.}
 
 \item{node_groups}{Optional named list of non-empty character vectors of node
-names, for example \code{list("Selection factors" = "U1", "Other factors" = "U2")}.
+names, for example \code{list("Socioeconomic factors" = "U1", "Other factors" = "U2")}.
 Categories are display annotations, independent of analysis roles and
 observability. Each node may belong to one category. Small numbered marks
 inside stations identify categories in every style, including monochrome.

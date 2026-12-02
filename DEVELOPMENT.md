@@ -109,7 +109,7 @@ passes 545 assertions, including the existing crossing/geometry regressions.
 All six regenerated gallery PNGs and SVGs, geometry metrics and diagnostic
 tables are byte-identical to main, with all 78 arrowheads present. Existing
 label warnings in DAGs 2 and 5 are unchanged. Reference pages and the rendered
-algorithm vignette document the behavior.
+algorithm vignette document the behaviour.
 The complete test suite passes 6,728 assertions with no failures, errors or
 warnings; five optional DAGitty tests are skipped because it is unavailable.
 
@@ -161,7 +161,7 @@ other upstream variables despite connecting only to Arterial plaques. Local
 node arrangement preserves rank membership, so another pass could not remove
 that source of whitespace. A final bounded search now reconsiders automatic
 ranks using legal single-node moves that reduce total incident rank span.
-Prioritize larger reductions, then lower degree and node name. Rebuild each
+Prioritise larger reductions, then lower degree and node name. Rebuild each
 candidate with its ranks fixed, preventing recursive search or fan placement
 from undoing the proposed rank move.
 
@@ -391,7 +391,7 @@ renderer reports unresolved collisions. Explicit visual roles do not establish
 an estimand, identify effects, or recommend an adjustment set.
 
 The earlier notes below describe the initial 0.1 baseline. See the current
-vignette and benchmark report for the implemented behavior and measured limits.
+vignette and benchmark report for the implemented behaviour and measured limits.
 
 ## 2026-10-01 — scope and architecture
 
@@ -399,7 +399,7 @@ The first milestone uses the established layered-drawing decomposition:
 
 1. validate a directed acyclic input;
 2. assign strict topological layers;
-3. reduce crossings with alternating barycenter/median sweeps;
+3. reduce crossings with alternating barycentre/median sweeps;
 4. place nodes on a regular grid;
 5. identify visually preferred continuations with a deterministic greedy path
    cover; and
@@ -412,20 +412,20 @@ when needed so every endpoint pair admits an octilinear monotone path.
 ## Focused prior-art review
 
 * Sugiyama, Tagawa, and Toda introduced the canonical layered framework:
-  hierarchy/rank assignment, ordering, then coordinate assignment. MetroDAG is
+  hierarchy/rank assignment, ordering, then coordinate assignment. metrodag is
   an application of that framework, not a replacement for it.
 * Gansner et al.'s `dot` describes a practical four-pass implementation:
   ranking, within-rank ordering, coordinate assignment, and spline generation.
 * Brandes and Köpf address fast horizontal coordinate assignment while balancing
   straight inner segments. Their alignment/conflict machinery is a likely next
-  improvement over the MVP's centered integer coordinates.
-* Barycenter and median sweeps are fast heuristics for the NP-hard two-layer
+  improvement over the MVP's centred integer coordinates.
+* Barycentre and median sweeps are fast heuristics for the NP-hard two-layer
   crossing problem. They provide a defensible interactive default, but no
   optimality guarantee.
 * Upward drawing supplies the relevant semantic constraint: directed edges must
   be monotone in a common direction. Orthogonal/octilinear drawing alone is not
   sufficient because it is normally direction-agnostic.
-* Stott et al. formulate metro schematization as multicriteria optimization of
+* Stott et al. formulate metro schematisation as multicriteria optimisation of
   angular resolution, edge length, line straightness, and octilinearity. This
   vocabulary is useful, but geographical displacement and metro-line topology
   are not the governing constraints for a causal DAG.
@@ -440,13 +440,13 @@ lengths, line straightness, and octilinearity. The source explicitly marks line
 straightness as unimplemented and its documentation warns about instability and
 parallel edges. It returns node coordinates, not routed polylines. It neither
 assigns DAG ranks nor enforces upward monotonicity, so it is prior art for the
-soft schematization terms rather than a suitable DAG engine. No code was copied.
+soft schematisation terms rather than a suitable DAG engine. No code was copied.
 
 ## Alternatives considered
 
-* **Generic metro optimization:** rejected because it can invert causal
+* **Generic metro optimisation:** rejected because it can invert causal
   direction and assumes a meaningful geographical starting layout.
-* **Force-directed initialization:** rejected as the deterministic default; it
+* **Force-directed initialisation:** rejected as the deterministic default; it
   ignores rank semantics and makes repeated figures unstable.
 * **Strict orthogonal routing:** retained for future comparison, but horizontal
   segments can make progression ambiguous. Restricted monotone octilinear
@@ -474,15 +474,15 @@ be evaluated by a combined objective rather than intuition.
 RQ1–RQ2 cannot honestly be answered without a controlled perceptual study. The
 implementation enables such a study but does not substitute geometric metrics
 for human evidence. RQ3 is explicit in the planned cost function. RQ4 currently
-favors no shared trunks because traceability is a hard concern. RQ5 remains
+favours no shared trunks because traceability is a hard concern. RQ5 remains
 graph-family dependent. For RQ6, established literature and initial design
 analysis indicate that ordering is the most cost-effective first step. RQ7
 requires comparison with an exact small-graph formulation.
 
 ## Novelty assessment
 
-Layering, median/barycenter ordering, dummy vertices, path covers, upward
-drawing, octilinear routing, and metro-map multicriteria optimization are all
+Layering, median/barycentre ordering, dummy vertices, path covers, upward
+drawing, octilinear routing, and metro-map multicriteria optimisation are all
 established. Merely combining them is not enough to claim novelty. A potentially
 publishable contribution would require a precisely defined monotone-octilinear
 causal-DAG objective, a routing/continuation algorithm with a new guarantee or
@@ -535,7 +535,7 @@ The detailed entries below record the layout and rendering changes made before t
   no larger, beside the deepest component, so an isolated variable no longer
   appears downstream of the outcome. Within-component geometry is unchanged.
 - Accept all-missing role columns in node tables as unspecified, including
-  logical and numeric NA placeholders, and normalize table subclasses before
+  logical and numeric NA placeholders, and normalise table subclasses before
   selecting named identifier columns. Keep unknown non-missing roles rejected.
 - Add explicit `metro_graph()` node/edge tables and
   `metro_graph_from_adjacency()` named binary adjacency matrices, retaining
@@ -581,7 +581,7 @@ The detailed entries below record the layout and rendering changes made before t
   crossings, bends, shared length and route clearance. Reject extra transverse
   reversals even when they would save area. DAG 3 loses two crossings and one
   bend; DAGs 1, 2, 4 and 5 also lose bends. Explicit constraints stay unchanged.
-- Reconsider nearby label pairs jointly so one label cannot monopolize another
+- Reconsider nearby label pairs jointly so one label cannot monopolise another
   station's clear slot. Prefer association with the correct station; try up to
   two narrower physical reflows for unresolved collisions. Preserve words,
   original text and intentional newlines, and retain diagnostics when no clear
@@ -742,7 +742,7 @@ The detailed entries below record the layout and rendering changes made before t
   ggplot2's last plot, so a later default `ggsave()` saves the checked figure.
   Internal layout conversion and failed rendering checks preserve that plot.
 - Honour `newpage` and `vp` when printing comparisons, allowing several
-  comparisons on one page. Share viewport and notebook recording behavior
+  comparisons on one page. Share viewport and notebook recording behaviour
   with single MetroDAG plots.
 - Use node identifiers in adjustment subtitles when selected covariates have
   blank display labels, keeping the selected set named even when labels are hidden.
@@ -766,7 +766,7 @@ The detailed entries below record the layout and rendering changes made before t
 
 - Register completed single plots as ggplot2's last plot so default `ggsave()`
   retains device-aware annotation wrapping even before the plot is printed.
-- Normalize numeric igraph vertex names to character identifiers, preventing
+- Normalise numeric igraph vertex names to character identifiers, preventing
   failures in rendering, adjustment checks and disconnected-component packing.
 - Account for `coord_flip()` when choosing automatic export height, avoiding
   undersized vertical exports from originally horizontal layouts.
@@ -807,7 +807,7 @@ The detailed entries below record the layout and rendering changes made before t
   `save_metro_dag()`. Place long labels within the final theme's actual margins,
   including zero and asymmetric margins, and report nudges outside those bounds.
 - Add `compare_metro_dags()` for aligned analysis panels with equal physical
-  scale, synchronized annotation heights and a shared role legend.
+  scale, synchronised annotation heights and a shared role legend.
 - Import directed DAGitty DAGs, preserving isolated vertices and analysis
   roles. Add the optional `check_metro_adjustment()` total-effect criterion
   check; visual estimand labels remain independent of identification checks.
@@ -847,7 +847,7 @@ The detailed entries below record the layout and rendering changes made before t
 - Route long edges through private waypoints to avoid unrelated stations;
   improve rank ordering, compaction, and occupied-track handling.
 - Make publication styling the default. Use `style = "metro"` to request
-  colourful path-cover lines; `style = "monochrome"` supports grayscale output.
+  colourful path-cover lines; `style = "monochrome"` supports greyscale output.
 - Measure and place labels on the output device. Trim arrowheads to station
   rims and separate incident arrow tips at high-degree nodes.
 - Count grid-point crossings, report node–edge collisions, and merge straight

@@ -29,7 +29,7 @@ Self-loops, repeated arrows and cycles are rejected with a message that
 names them. DAGitty input requires
 the optional dagitty package; ggdag tidy input also requires ggdag. Both
 must contain only directed edges with supported analysis annotations.
-Vertex names are normalized to character identifiers in UTF-8, including
+Vertex names are normalised to character identifiers in UTF-8, including
 numeric igraph names. Whole numbers are written in full, so the node
 100000 is named \code{"100000"}, not \code{"1e+05"}. Names that differ only by white
 space at their ends, such as \code{"Smoking "} and \code{"Smoking"}, stay separate
@@ -59,7 +59,10 @@ starting points; one is kept only when its drawing is better.
 shortest-path ranks do not in general define a valid DAG layering.
 The choice is validated even when explicit \code{rank} values determine layers.}
 
-\item{ordering}{\code{"barycenter"}, \code{"median"}, or \code{"none"}.}
+\item{ordering}{How each rank is ordered to reduce crossings: by the
+barycentre of each node's neighbours (\code{"barycenter"}), by their median
+(\code{"median"}), or not at all (\code{"none"}), which keeps the supplied vertex
+order.}
 
 \item{sweeps}{Number of crossing-reduction sweeps; a non-negative integer.}
 
@@ -68,7 +71,7 @@ align across ranks, for example \code{list(c("X1", "X2", "X3"))}. Each group
 shares a row in a right/left drawing or a column in a down/up drawing.
 Members must occupy different ranks. Their ranks stay fixed during layout;
 supply \code{rank} for survey waves. Straight arrows between aligned members
-are retained when unrelated stations do not block them. Alignment prioritizes
+are retained when unrelated stations do not block them. Alignment prioritises
 consistent rows/columns and may increase area, crossings or bends.
 Alignment does not change the graph or imply a causal relationship.}
 

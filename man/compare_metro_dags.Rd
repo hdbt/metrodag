@@ -68,7 +68,7 @@ example with the knitr chunk option \code{fig.alt}.
 Computes one layout and displays analysis views in aligned panels with equal
 physical panel sizes and a single role legend. Every panel retains the same
 nodes, edges, coordinate limits and scale. Panel titles and subtitles are
-wrapped on the drawing device, and their heights are synchronized.
+wrapped on the drawing device, and their heights are synchronised.
 }
 \examples{
 edges <- data.frame(from = c("C", "C", "X"), to = c("X", "Y", "Y"))

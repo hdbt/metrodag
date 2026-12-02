@@ -4,7 +4,7 @@
 }
 
 # DAGitty has no public R accessor for selection status. Its canonical DOT
-# serialization lists node attributes as `id [attr,...]`, with quoted ids for
+# serialisation lists node attributes as `id [attr,...]`, with quoted ids for
 # names containing spaces. Quoted attribute values are removed before matching
 # so display text cannot be mistaken for the bare `selected` flag.
 .dagitty_selected <- function(graph) {

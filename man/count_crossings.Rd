@@ -31,11 +31,11 @@ monotone along one axis (which every layout from \code{\link[=layout_metro_dag]{
 each distinct intersection point other than a shared original endpoint
 counts. Gaps between segments remain gaps: a route with gaps is compared
 piece by piece, and only connected collinear segments merge.
-Calculations normalize each coordinate axis independently and use
+Calculations normalise each coordinate axis independently and use
 floating-point precision for boundary contacts and repeated intersections.
 Distinct nearby crossings are not merged by rounding coordinates to a fixed
 number of decimal places.
-Zero-length segments do not contribute crossings or set the normalization
+Zero-length segments do not contribute crossings or set the normalisation
 scales; their original endpoint positions are retained.
 }
 \examples{
