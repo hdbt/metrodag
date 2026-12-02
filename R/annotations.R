@@ -185,8 +185,13 @@
   shown <- trimws(gsub("[[:space:]]+", " ", shown))
   shown[!nzchar(shown)] <- nm[!nzchar(shown)]
   shown <- stats::setNames(vapply(shown, .metro_alt_label, character(1), USE.NAMES = FALSE), nm)
-  role <- function(label, nodes) if (length(nodes))
-    sprintf("%s: %s.", label, .metro_quote_list(shown[nodes], quote = "", distinct = FALSE))
+  # A list that already ends a sentence, with a cut label's "..." or a label's
+  # own full stop, ellipsis, question or exclamation mark, takes no full stop.
+  ends <- paste0("[.!?", intToUtf8(c(0x2026, 0x3002, 0xff01, 0xff1f)), "]$")
+  role <- function(label, nodes) if (length(nodes)) {
+    x <- .metro_quote_list(shown[nodes], quote = "", distinct = FALSE)
+    paste0(label, ": ", x, if (grepl(ends, x)) "" else ".")
+  }
   plural <- function(word, nodes) if (length(nodes) > 1L) paste0(word, "s") else word
   adjusted <- if (isTRUE(analysis$adjustment_specified) && !length(analysis$adjusted))
     "Unadjusted: no covariates." else role("Adjusted for", analysis$adjusted)

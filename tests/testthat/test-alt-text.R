@@ -116,6 +116,32 @@ test_that("long labels and long role lists stay readable", {
     "Directed acyclic graph with 2 variables and 1 arrow. Exposure: Blood pressure. Outcome: Y.")
 })
 
+test_that("a role that already ends a sentence takes no second full stop", {
+  xy <- layout_metro_dag(data.frame(from = "X", to = "Y"))
+  alt <- function(x, y = "Y") ggplot2::get_alt_text(plot_metro_dag(xy, labels = c(X = x, Y = y),
+    exposure = "X", outcome = "Y"))
+  start <- "Directed acyclic graph with 2 variables and 1 arrow."
+  # A cut label ends a role, and the whole text, with its "...".
+  expect_identical(alt("Health consciousness measured at the first study visit"),
+    paste(start, "Exposure: Health consciousness measured at the... Outcome: Y."))
+  expect_identical(alt("X", "Lung cancer diagnosed within ten years of follow-up"),
+    paste(start, "Exposure: X. Outcome: Lung cancer diagnosed within ten..."))
+  # So does a label's own full stop, question mark or ellipsis.
+  expect_identical(alt("Dose (mg)."), paste(start, "Exposure: Dose (mg). Outcome: Y."))
+  expect_identical(alt("Ever smoked?"), paste(start, "Exposure: Ever smoked? Outcome: Y."))
+  ellipsis <- paste0("Other", intToUtf8(0x2026))
+  expect_identical(alt(ellipsis), paste0(start, " Exposure: ", ellipsis, " Outcome: Y."))
+  for (label in c("Dose 2", "Tofu", "Dose (approx.)"))
+    expect_identical(alt(label), paste0(start, " Exposure: ", label, ". Outcome: Y."))
+  # The fifth of five adjusted labels is cut.
+  star <- layout_metro_dag(data.frame(from = c(paste0("C", 1:5), "X"), to = "Y"))
+  text <- ggplot2::get_alt_text(plot_metro_dag(star,
+    labels = c(C5 = "Confounder 5 measured at the first study visit"),
+    exposure = "X", outcome = "Y", adjusted = paste0("C", 1:5)))
+  expect_true(endsWith(text, "Adjusted for: C1, C2, C3, C4 and Confounder 5 measured at the first..."))
+  expect_false(grepl("....", text, fixed = TRUE))
+})
+
 test_that("bidirected arcs are counted as arcs, and highlighting keeps the text", {
   skip_if_not_installed("dagitty")
   graph <- dagitty::dagitty("dag { X -> Y; Z -> X; X <-> Y; Z <-> Y }")
