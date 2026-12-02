@@ -32,7 +32,7 @@ examples and temporary-file exports run during vignette builds; only installatio
 commands and the example writing into a user's project directory are unevaluated.
 
 Enable **GitHub Actions** as the publishing source under **Settings > Pages**.
-The repository is private, so Pages availability depends on its GitHub plan.
+The repository is public, so Pages is available on any GitHub plan.
 Review the public site contents and the URL in `_pkgdown.yml` before enabling
 Pages. Once Pages is configured, pushes to `main` publish the built site while
 `DESCRIPTION` has a release version such as 0.3.0. After a release,
