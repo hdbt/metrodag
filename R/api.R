@@ -16,7 +16,7 @@
 #'   `ggdag::tidy_dagitty`, edge matrix, `from`/`to` data frame, or `metrodag_layout`.
 #'   ggdag tidy objects require the optional ggdag package. Imported identities,
 #'   directed edges, display labels and explicit analysis roles are retained;
-#'   source coordinates are replaced by MetroDAG's layout. Inconsistent ggdag
+#'   source coordinates are replaced by metrodag's layout. Inconsistent ggdag
 #'   data/graph components and unsupported edge kinds are rejected; DAGitty
 #'   selection nodes import as `selected`, and bidirected arcs need
 #'   `bidirected = "latent"`. Reuse a layout to keep node positions and routes fixed
@@ -35,7 +35,9 @@
 #' @inheritDotParams plot_metro_dag -layout -labels -exposure -outcome -adjusted -unobserved -unadjusted -estimand -legend -node_groups -node_group_colours -selected
 #' @return A ggplot. Its `metrodag_layout` attribute contains the geometry and
 #'   the display labels; `metrodag_analysis` records the selected roles,
-#'   adjustment set and target label.
+#'   adjustment set and target label. Its alt text gives the numbers of
+#'   variables and arrows and the roles; see [plot_metro_dag()].
+#' @family functions to create and draw a DAG
 #' @examples
 #' g <- metrodag_examples("causal")
 #' p <- metro_dag(g, exposure = "X", outcome = "Y", unobserved = "U",
@@ -80,6 +82,14 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 
 #' Export a DAG at publication dimensions
 #'
+#' Writes a MetroDAG plot, layout, comparison or patchwork composition to a
+#' PDF, SVG, EPS, PNG or TIFF file at a journal width, with an automatic
+#' height by default. Labels, titles and arrow clearances are fitted again on
+#' the export device. A figure that cannot fit every arrow and station, or
+#' whose text runs off the page, stops the export with an informative error
+#' and leaves any existing file unchanged, unless `on_error = "warn"`.
+#'
+#' @details
 #' PDF and SVG are vector formats; PNG and TIFF default to 600 dpi. Height is
 #' chosen from the displayed panel proportions if omitted, accounting for
 #' fixed coordinate ratios, theme aspect ratios and `coord_flip()` in single
@@ -155,6 +165,7 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #'   installed; otherwise [grDevices::svg()] draws text as outlines, which
 #'   cannot be edited or searched, and a warning says so.
 #' @return Invisibly, the output filename.
+#' @family functions to inspect and export figures
 #' @examples
 #' p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y")
 #' out <- tempfile(fileext = ".pdf")

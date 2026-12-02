@@ -37,10 +37,11 @@ plotting. This checks graphical identification by covariate adjustment for
 a total effect; it does not validate the graph, positivity, measurement, or
 the statistical estimator. It does not check direct or indirect effects.
 Plotting never calls this function implicitly.
-Graphs with selected (conditioned-on) nodes are rejected: this check
-covers covariate adjustment only, and selection must not be ignored.
 }
 \details{
+Graphs with selected (conditioned-on) nodes are rejected: this check
+covers covariate adjustment only, and selection must not be ignored.
+
 With several exposures or outcomes, the check concerns their joint total
 effect, the effect of setting all the exposures at once, and the printed
 result says so. Passing it does not make each exposure's coefficient in a
@@ -54,3 +55,9 @@ if (requireNamespace("dagitty", quietly = TRUE)) {
   check_metro_adjustment(g, exposure = "X", outcome = "Y", adjusted = "C")
 }
 }
+\seealso{
+Other functions to compare analyses and check adjustment: 
+\code{\link{compare_metro_dags}()},
+\code{\link{highlight_paths}()}
+}
+\concept{functions to compare analyses and check adjustment}

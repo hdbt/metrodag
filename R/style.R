@@ -102,6 +102,7 @@
 #'   each setting above, holding the preset's value where an argument is
 #'   `NULL`. Pass it as `style` to [metro_dag()] or [plot_metro_dag()];
 #'   printing it lists the main settings.
+#' @family functions to create and draw a DAG
 #' @examples
 #' journal <- metro_style(exposure_fill = "#1B9E77", outcome_fill = "#7570B3",
 #'   legend_labels = c(exposure = "Treatment", outcome = "Response"),

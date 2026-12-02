@@ -32,7 +32,7 @@ metro_dag(
 \code{ggdag::tidy_dagitty}, edge matrix, \code{from}/\code{to} data frame, or \code{metrodag_layout}.
 ggdag tidy objects require the optional ggdag package. Imported identities,
 directed edges, display labels and explicit analysis roles are retained;
-source coordinates are replaced by MetroDAG's layout. Inconsistent ggdag
+source coordinates are replaced by metrodag's layout. Inconsistent ggdag
 data/graph components and unsupported edge kinds are rejected; DAGitty
 selection nodes import as \code{selected}, and bidirected arcs need
 \code{bidirected = "latent"}. Reuse a layout to keep node positions and routes fixed
@@ -86,7 +86,7 @@ Title the role legend with \code{metro_style(legend_title = )} or
 \code{ggplot2::labs(shape = )}. The role legend and \code{edge_legend} use the
 shape and linetype scales, which layers added to the plot should not
 map. A shape scale added to the plot keeps the legend's labels unless it
-is given labels of its own, but only where MetroDAG draws the plot: in a
+is given labels of its own, but only where metrodag draws the plot: in a
 patchwork composition, which patchwork draws, such a scale shows the
 keys' internal names, such as \code{"exposure"} and \code{".metro_group_1"}. Place
 the plot there with \code{patchwork::wrap_elements(full = as_metro_grob(p))},
@@ -97,7 +97,7 @@ that reorder or drop the roles, and a shape scale added together with a
 shape guide, are not supported.}
 
 \item{node_groups}{Optional named list of non-empty character vectors of node
-names, for example \code{list("Selection factors" = "U1", "Other factors" = "U2")}.
+names, for example \code{list("Socioeconomic factors" = "U1", "Other factors" = "U2")}.
 Categories are display annotations, independent of analysis roles and
 observability. Each node may belong to one category. Small numbered marks
 inside stations identify categories in every style, including monochrome.
@@ -203,7 +203,8 @@ Check the composition's other text with \code{\link[=diagnose_metro_dag]{diagnos
 \value{
 A ggplot. Its \code{metrodag_layout} attribute contains the geometry and
 the display labels; \code{metrodag_analysis} records the selected roles,
-adjustment set and target label.
+adjustment set and target label. Its alt text gives the numbers of
+variables and arrows and the roles; see \code{\link[=plot_metro_dag]{plot_metro_dag()}}.
 }
 \description{
 Accepts an igraph (including tidygraph), DAGitty or ggdag DAG, a two-column
@@ -227,3 +228,13 @@ p
 fixed <- attr(p, "metrodag_layout")
 metro_dag(fixed, adjusted = c("C", "S"), estimand = "Total effect of X on Y")
 }
+\seealso{
+Other functions to create and draw a DAG: 
+\code{\link{layout_metro_dag}()},
+\code{\link{metro_graph}()},
+\code{\link{metro_graph_from_adjacency}()},
+\code{\link{metro_style}()},
+\code{\link{metrodag_examples}()},
+\code{\link{plot_metro_dag}()}
+}
+\concept{functions to create and draw a DAG}

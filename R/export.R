@@ -1335,7 +1335,7 @@ print.metrodag_plot <- function(x, newpage = is.null(vp), vp = NULL, ...) {
 }
 
 # Use the S3 method directly so both classes retain its graphics recording
-# behavior, including notebooks that draw and diagnose plots in later chunks.
+# behaviour, including notebooks that draw and diagnose plots in later chunks.
 #' @export
 print.metrodag_comparison <- print.metrodag_plot
 
@@ -1567,6 +1567,7 @@ makeContent.metrodag_measure_grob <- function(x) {
 #' @return A grid `gTree` of class `metrodag_plot_grob`, or
 #'   `metrodag_comparison_grob` for a comparison. It holds the figure and lays
 #'   it out each time it is drawn, at the size of the viewport it is drawn in.
+#' @family functions to inspect and export figures
 #' @examples
 #' p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y")
 #' g <- as_metro_grob(p)

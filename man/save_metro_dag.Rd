@@ -74,6 +74,14 @@ text.}
 Invisibly, the output filename.
 }
 \description{
+Writes a MetroDAG plot, layout, comparison or patchwork composition to a
+PDF, SVG, EPS, PNG or TIFF file at a journal width, with an automatic
+height by default. Labels, titles and arrow clearances are fitted again on
+the export device. A figure that cannot fit every arrow and station, or
+whose text runs off the page, stops the export with an informative error
+and leaves any existing file unchanged, unless \code{on_error = "warn"}.
+}
+\details{
 PDF and SVG are vector formats; PNG and TIFF default to 600 dpi. Height is
 chosen from the displayed panel proportions if omitted, accounting for
 fixed coordinate ratios, theme aspect ratios and \code{coord_flip()} in single
@@ -111,3 +119,11 @@ save_metro_dag(out, p)
 save_metro_dag("dag.svg", p, width = "single", path = tempdir())
 unlink(c(out, file.path(tempdir(), "dag.svg")))
 }
+\seealso{
+Other functions to inspect and export figures: 
+\code{\link{as_metro_grob}()},
+\code{\link{count_crossings}()},
+\code{\link{diagnose_metro_dag}()},
+\code{\link{layout_metrics}()}
+}
+\concept{functions to inspect and export figures}

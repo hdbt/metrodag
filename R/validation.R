@@ -1,4 +1,4 @@
-#' Validate and normalize a DAG
+#' Validate and normalise a DAG
 #'
 #' `warn_spaces = FALSE` leaves the warning about names that differ only by
 #' white space to a later check of the same graph.
@@ -221,7 +221,7 @@
     accepted, hint), call. = FALSE)
 }
 
-# Normalize all public graph inputs consistently, including numeric identifiers.
+# Normalise all public graph inputs consistently, including numeric identifiers.
 # `layout` and `plot` only describe what the calling entry point also accepts
 # in error messages: metro_dag() and compare_metro_dags() take a layout too.
 # `warn_spaces` is passed to .as_dag().

@@ -59,12 +59,16 @@ so a subsequent \code{ggsave()} without \code{plot} saves every panel.
 Failed construction preserves the previous last plot. Printing accepts
 \code{newpage} and \code{vp}, as for single MetroDAG plots, to compose comparisons
 in \code{\link[grid:viewport]{grid::viewport()}} regions.
+Each plot in \code{plots} has the alt text of \code{\link[=plot_metro_dag]{plot_metro_dag()}} for its own
+view. The comparison itself is not a ggplot and has no alt text that
+\code{ggplot2::get_alt_text()} can read: give it one where it is shown, for
+example with the knitr chunk option \code{fig.alt}.
 }
 \description{
 Computes one layout and displays analysis views in aligned panels with equal
 physical panel sizes and a single role legend. Every panel retains the same
 nodes, edges, coordinate limits and scale. Panel titles and subtitles are
-wrapped on the drawing device, and their heights are synchronized.
+wrapped on the drawing device, and their heights are synchronised.
 }
 \examples{
 edges <- data.frame(from = c("C", "C", "X"), to = c("X", "Y", "Y"))
@@ -74,3 +78,9 @@ views <- list(
 )
 compare_metro_dags(edges, views)
 }
+\seealso{
+Other functions to compare analyses and check adjustment: 
+\code{\link{check_metro_adjustment}()},
+\code{\link{highlight_paths}()}
+}
+\concept{functions to compare analyses and check adjustment}

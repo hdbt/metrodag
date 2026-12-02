@@ -4,7 +4,7 @@
 }
 
 # DAGitty has no public R accessor for selection status. Its canonical DOT
-# serialization lists node attributes as `id [attr,...]`, with quoted ids for
+# serialisation lists node attributes as `id [attr,...]`, with quoted ids for
 # names containing spaces. Quoted attribute values are removed before matching
 # so display text cannot be mistaken for the bare `selected` flag.
 .dagitty_selected <- function(graph) {
@@ -67,6 +67,8 @@
 #' a total effect; it does not validate the graph, positivity, measurement, or
 #' the statistical estimator. It does not check direct or indirect effects.
 #' Plotting never calls this function implicitly.
+#'
+#' @details
 #' Graphs with selected (conditioned-on) nodes are rejected: this check
 #' covers covariate adjustment only, and selection must not be ignored.
 #'
@@ -87,6 +89,7 @@
 #'   as in [metro_dag()].
 #' @return A `metrodag_adjustment_check` list with `valid`, `effect`, `exposure`,
 #'   `outcome`, and `adjusted`. `valid` is DAGitty's logical criterion result.
+#' @family functions to compare analyses and check adjustment
 #' @examples
 #' if (requireNamespace("dagitty", quietly = TRUE)) {
 #'   g <- dagitty::dagitty("dag { C -> X; C -> Y; X -> Y }")
