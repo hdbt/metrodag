@@ -156,13 +156,26 @@ test_that("a long group name beside the drawing takes as many lines as its room 
   # The legend stays on the page (see the next test).
   expect_true(diagnose_metro_dag(grouped, width = 85)$ok)
   expect_true(diagnose_metro_dag(grouped, width = 120)$ok)
-  # The dense example, with three groups beside it, exports from 100 mm, as
-  # in 0.3.1; before, it failed until 115 mm.
+  # Beside the dense example, with three groups, the first name took two
+  # lines at 100 and 110 mm, which left the drawing too little room, and the
+  # figure failed its size checks until 115 mm; 0.3.1 exported it from 100
+  # mm. The name now takes more lines at these widths, as pdf() measures
+  # the text alike on every platform, and the legend fits beside the
+  # drawing and on the page. The narrowest width at which the figure
+  # exports depends on the fonts of the device: 97 mm with those of
+  # Windows, while with those of Linux and macOS 100 or 110 mm have failed.
+  # At 120 mm the drawing has about 5 mm more width than it needs.
+  groups <- c("Baseline covariates measured at enrolment", "Follow-up measures", "Outcomes")
   dense <- metro_dag(metrodag_examples("dense"), style = metro_style(legend_position = "right"),
-    node_groups = list("Baseline covariates measured at enrolment" = c("A", "B"),
-      "Follow-up measures" = c("E", "F"), Outcomes = c("G", "H")))
-  expect_true(diagnose_metro_dag(dense, width = 100)$ok)
-  expect_true(diagnose_metro_dag(dense, width = 110)$ok)
+    node_groups = stats::setNames(list(c("A", "B"), c("E", "F"), c("G", "H")), groups))
+  for (width in c(100, 110)) {
+    drawn <- .reflow_arrangement(dense, width)
+    expect_identical(gsub("\n", " ", drawn$labels, fixed = TRUE), c("Observed", groups))
+    expect_gt(lengths(strsplit(drawn$labels[[2L]], "\n", fixed = TRUE)), 2L)
+    expect_lte(drawn$width, drawn$panel - 1)
+    expect_lte(drawn$legend_height, drawn$height)
+  }
+  expect_true(diagnose_metro_dag(dense, width = 120)$ok)
 })
 
 test_that("labels beside the drawing take more lines only while the legend stays on the page", {
