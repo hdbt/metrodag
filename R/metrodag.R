@@ -1,11 +1,12 @@
 #' Compute a monotone schematic DAG layout
 #'
 #' Places the variables of a DAG in ranks along the causal direction and
-#' routes every arrow along vertical and 45-degree tracks, without drawing
-#' anything. The layout is deterministic: the same graph and arguments give
-#' the same geometry on every platform. Draw it with [plot_metro_dag()],
-#' `plot()` or `ggplot2::autoplot()`, or pass it to [metro_dag()] or
-#' [compare_metro_dags()] to draw several analyses on the same geometry.
+#' routes every arrow along tracks that run in that direction or at 45
+#' degrees to it, without drawing anything. The layout is deterministic: the
+#' same graph and arguments give the same geometry on every platform. Draw it
+#' with [plot_metro_dag()], `plot()` or `ggplot2::autoplot()`, or pass it to
+#' [metro_dag()] or [compare_metro_dags()] to draw several analyses on the
+#' same geometry.
 #'
 #' @details
 #' Geometry is computed downward, then rotated to `direction`. Long arrows

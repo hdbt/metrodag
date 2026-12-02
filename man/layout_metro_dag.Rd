@@ -99,11 +99,12 @@ Printing the layout lists the stages its work budgets skipped.
 }
 \description{
 Places the variables of a DAG in ranks along the causal direction and
-routes every arrow along vertical and 45-degree tracks, without drawing
-anything. The layout is deterministic: the same graph and arguments give
-the same geometry on every platform. Draw it with \code{\link[=plot_metro_dag]{plot_metro_dag()}},
-\code{plot()} or \code{ggplot2::autoplot()}, or pass it to \code{\link[=metro_dag]{metro_dag()}} or
-\code{\link[=compare_metro_dags]{compare_metro_dags()}} to draw several analyses on the same geometry.
+routes every arrow along tracks that run in that direction or at 45
+degrees to it, without drawing anything. The layout is deterministic: the
+same graph and arguments give the same geometry on every platform. Draw it
+with \code{\link[=plot_metro_dag]{plot_metro_dag()}}, \code{plot()} or \code{ggplot2::autoplot()}, or pass it to
+\code{\link[=metro_dag]{metro_dag()}} or \code{\link[=compare_metro_dags]{compare_metro_dags()}} to draw several analyses on the
+same geometry.
 }
 \details{
 Geometry is computed downward, then rotated to \code{direction}. Long arrows
