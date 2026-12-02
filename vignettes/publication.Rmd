@@ -127,18 +127,12 @@ compact
 
 Use labels that a reader can understand without consulting the R code. If one
 label still needs a small adjustment after choosing the final size, use a named
-nudge. Positive values move right and up, in millimetres:
-
-```{r nudge}
-nudged <- metro_dag(fixed, labels = short_labels, label_wrap = NULL,
-  style = "monochrome", label_nudge = list(C = c(0, 2)))
-nudge_report <- diagnose_metro_dag(nudged, width = 180, device = "svg")
-nudge_report$issues
-```
-
-A nudge moves only the label. It may introduce a new conflict, so diagnose and
-inspect the result. The original `compact` plot remains available. Avoid using
-many nudges to compensate for a figure that is simply too small.
+nudge: `label_nudge = list(C = c(0, 2))` moves the label of `C` 2 mm up.
+Positive values move right and up, in millimetres. A nudge moves only the
+label, so it can create a new conflict: diagnose the figure again after
+nudging. It cannot make room that the drawing lacks, as the downward layout
+below shows; shorten the label or give the figure more space instead. Avoid
+using many nudges to compensate for a figure that is simply too small.
 
 ## Add a title or caption
 
@@ -165,8 +159,29 @@ when constructing the layout. To change orientation, rebuild from
 the graph rather than passing `direction` alongside an existing layout:
 
 ```{r orientation, fig.height=5.5, fig.cap="A downward layout can suit a taller page region.", fig.alt="The same four-variable graph laid out with causal arrows progressing downward."}
-metro_dag(edges, direction = "down", labels = short_labels, label_wrap = NULL,
+down <- metro_dag(edges, direction = "down", labels = short_labels,
+  label_wrap = NULL, exposure = "X", outcome = "Y", adjusted = "C")
+down
+```
+
+Check a new orientation at the size you will export, not only in the
+preview. At 120 mm wide, with the height that `save_metro_dag()` would choose,
+the arrow `X -> Y` runs between `M` and its label, which readers may then
+attach to another variable:
+
+```{r orientation-check}
+down_report <- diagnose_metro_dag(down, width = 120, device = "svg")
+down_report$issues[, c("type", "node", "from", "to")]
+```
+
+The routes beside `M` leave too little room for a two-line label, so no nudge
+brings it back beside its station. A shorter label fits:
+
+```{r orientation-fix}
+down <- metro_dag(edges, direction = "down",
+  labels = replace(short_labels, "M", "Tar"), label_wrap = NULL,
   exposure = "X", outcome = "Y", adjusted = "C")
+nrow(diagnose_metro_dag(down, width = 120, device = "svg")$issues)
 ```
 
 For longitudinal graphs, explicit `rank` values can represent survey waves.
