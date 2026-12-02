@@ -15,8 +15,10 @@
 # to the descent of its own glyphs (.metro_label_crossing()), without the
 # pixel that R's Cairo devices add (.metro_text_padding()). The line that
 # .svg_text_off_page() takes in the tests, three quarters of the font size
-# above the baseline and a quarter below, reaches further: by about 0.1 mm
-# on each side at the sizes of figure text, and below a label without
+# above the baseline and a quarter below, reaches further: by up to about
+# 0.06 of the font size on each side, as capitals are 0.69 to 0.73 of it
+# tall in the fonts that draw "sans" and descenders reach 0.21 of it below
+# (0.1 to 0.2 mm at the sizes of figure text), and below a label without
 # descenders by up to a quarter of the font size. Text that such a line
 # puts past the top or bottom edge by less than the tolerance plus that
 # difference is not reported.
@@ -340,28 +342,44 @@ drawDetails.metrodag_text_probe <- function(x, recording) {
 #' @export
 drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$record)
 
-# What helps text of the kind `kind` that crosses the edges `edges` of the
-# page, as drawing the causal example at other sizes and with other text
-# showed: a taller figure never helps text that runs off the left or
-# right edge, nor a wider one a legend beside the drawing that runs off the
-# top or bottom. `beside` says whether the plot's legend is beside the
-# drawing. Below the drawing, a legend makes the drawing shorter: that helps
-# only where the height follows the figure, in an export with an automatic
-# height. `fixed` is TRUE for any other page: an export with an explicit
-# height, and a plot that is printed or drawn in any other way, which has
-# the height of its device or viewport. There, a legend moved below the
-# drawing can leave the drawing too little height.
-.metro_text_advice <- function(kind, edges = character(), beside = FALSE, fixed = TRUE) {
+# What helps text of the kind `kind`, drawn by the MetroDAG panel with the
+# configuration `config`, that crosses the edges `edges` of the page, as
+# drawing the causal example at other sizes and with other text showed: a
+# taller figure never helps text that runs off the left or right edge, nor
+# a wider one a legend beside the drawing that runs off the top or bottom.
+# Labels, which are drawn in the panel, are told the same. For a label that
+# runs off the left or right edge, a wider page gives it room where the
+# height limits the drawing, while a taller one enlarges the drawing, which
+# can carry the label further off; where the width limits the drawing, a
+# taller page changes nothing beside it. The same holds for the top and
+# bottom edges the other way round. Labels that cross edges both ways are
+# told to make the page wider and taller.
+# `beside` says whether the plot's legend is beside the drawing. Below the
+# drawing, a legend makes the drawing shorter: that helps only where the
+# height follows the figure, in an export with an automatic height. On any
+# other page, an export with an explicit height or a plot that is printed
+# or drawn in any other way, which has the height of its device or
+# viewport, a legend moved below the drawing can leave the drawing too
+# little height. An export names the export width or height, as its other
+# size problems do. A plot drawn in any other way is told to make the
+# figure wider, taller or larger.
+.metro_text_advice <- function(kind, config = list(), edges = character(), beside = FALSE) {
   across <- any(edges %in% c("left", "right"))
+  down <- any(edges %in% c("top", "bottom"))
+  export <- !is.null(config$export)
+  fixed <- !isTRUE(config$export$automatic_height)
+  wider <- if (export) "Increase the export width" else "Make the figure wider"
+  taller <- if (export) "Increase the export height" else "Make the figure taller"
+  larger <- if (export) "Increase the export width and height" else "Make the figure larger"
   below <- "put the legend below the drawing with metro_style(legend_position = \"bottom\")"
   switch(kind,
-    legend = if (across) paste("Make the figure wider, or shorten the legend's entries or break them over",
-      "lines with \"\\n\".") else if (beside && !fixed) paste0("Make the figure taller, or ", below, ".") else
-      "Make the figure taller.",
-    header = if (!across) "Make the figure taller." else paste0("Make the figure wider, or shorten",
-      " rank_labels or break them over lines with \"\\n\"", if (beside && !fixed) paste0(", or ", below), "."),
-    label = "Make the figure larger, shorten the label, or move it inwards with label_nudge.",
-    paste0(if (across) "Make the figure wider" else "Make the figure taller", ", or shorten the text."))
+    legend = if (across) paste0(wider, ", or shorten the legend's entries or break them over lines with \"\\n\".")
+      else if (beside && !fixed) paste0(taller, ", or ", below, ".") else paste0(taller, "."),
+    header = if (!across) paste0(taller, ".") else paste0(wider, ", or shorten rank_labels or break them over",
+      " lines with \"\\n\"", if (beside && !fixed) paste0(", or ", below), "."),
+    label = paste0(if (across && down) larger else if (across) wider else taller,
+      ", shorten the label, or move it inwards with label_nudge."),
+    paste0(if (across) wider else taller, ", or shorten the text."))
 }
 
 # Report the text of `record` that reaches past the page by more than
@@ -391,8 +409,8 @@ drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$
         named[[info$kind]])
       config <- info$config
       config$diagnostic_state <- .metro_live_state(config$diagnostic_state)
-      advice <- .metro_text_advice(info$kind, names(crossing)[crossing > .metro_text_tolerance], info$beside,
-        !isTRUE(config$export$automatic_height))
+      advice <- .metro_text_advice(info$kind, config, names(crossing)[crossing > .metro_text_tolerance],
+        info$beside)
       .metro_render_report(config, "text_bounds", .metro_text_severity(config),
         paste0(.metro_text_crossing(what, crossing), ". ", advice), suggestion = advice)
     }

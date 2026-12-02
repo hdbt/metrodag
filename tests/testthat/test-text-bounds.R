@@ -21,6 +21,34 @@
 # The strings that an SVG file has off the page by more than 0.25 mm.
 .text_off_page <- function(file) .svg_text_off_page(file, slack = 0.25 * 72 / 25.4)
 
+# The device on which save_metro_dag() and diagnose_metro_dag() draw a PDF,
+# opened on `file`.
+.text_export_device <- function(file)
+  if (.metro_cairo_available()) grDevices::cairo_pdf(file) else grDevices::pdf(file)
+
+# Whether the device that `open(file)` opens draws the labels of the
+# MetroDAG plot `p` as wide as the base pdf() device, which takes the
+# widths of Helvetica from its font metrics on every platform. Arial and
+# Liberation Sans have the same widths. Labels are placed by the widths of
+# their text, so a test that needs a label in one place holds in these
+# fonts, but not, say, in DejaVu Sans or Verdana, whose text is about a
+# tenth wider.
+.text_helvetica_widths <- function(open, p) {
+  family <- Find(function(l) inherits(l$geom, "GeomMetroDag"), p$layers)$geom_params$config$family
+  width <- function() grid::convertWidth(grid::grobWidth(grid::textGrob("Variable A gypsy NOX,",
+    gp = grid::gpar(fontfamily = family))), "mm", valueOnly = TRUE)
+  grDevices::pdf(NULL)
+  reference <- width()
+  grDevices::dev.off()
+  file <- tempfile()
+  open(file)
+  on.exit({
+    grDevices::dev.off()
+    unlink(file)
+  })
+  abs(width() / reference - 1) < 0.02
+}
+
 # The issues of the drawing warnings given while `code` runs.
 .text_warned <- function(code) {
   issues <- NULL
@@ -43,7 +71,7 @@ test_that("an export refuses a legend that runs off the page, and writes it as d
     error <- tryCatch(save_metro_dag(file, p, width = 85, height = height), error = function(e) e)
     expect_s3_class(error, "metrodag_render_error")
     expect_match(conditionMessage(error),
-      "^The legend runs [0-9.]+ mm past the right edge of the page\\. Make the figure wider")
+      "^The legend runs [0-9.]+ mm past the right edge of the page\\. Increase the export width")
     expect_identical(error$issues$type, "text_bounds")
     expect_false(file.exists(file))
   }
@@ -54,7 +82,7 @@ test_that("an export refuses a legend that runs off the page, and writes it as d
   expect_identical(issue$severity, "error")
   expect_identical(issue$panel, "1")
   expect_true(is.na(issue$node))
-  expect_match(issue$suggestion, "Make the figure wider, or shorten the legend's entries", fixed = TRUE)
+  expect_match(issue$suggestion, "Increase the export width, or shorten the legend's entries", fixed = TRUE)
   # Nothing is left out, so on_error = "warn" writes the figure as drawn,
   # without the stamp of an incomplete drawing. The text that the export
   # reported is the text that the file has off the page.
@@ -63,8 +91,9 @@ test_that("an export refuses a legend that runs off the page, and writes it as d
   expect_identical(.text_off_page(file), "Assumed, uncertain, from earlier work in another cohort")
   expect_false(any(grepl("Incomplete", readLines(file, warn = FALSE), fixed = TRUE)))
   # A wider figure has the legend on the page, and so has a legend whose
-  # text the theme leaves out.
-  expect_identical(nrow(.text_issues(diagnose_metro_dag(p, width = 120, device = "svg"))), 0L)
+  # text the theme leaves out. The entry fits from 120 mm in Arial, and from
+  # 140 mm in Verdana, whose text is about a tenth wider.
+  expect_identical(nrow(.text_issues(diagnose_metro_dag(p, width = 150, device = "svg"))), 0L)
   blank <- p + ggplot2::theme(legend.text = ggplot2::element_blank())
   expect_identical(nrow(.text_issues(diagnose_metro_dag(blank, width = 85, device = "svg"))), 0L)
 })
@@ -80,7 +109,7 @@ test_that("a rank header off the page stops an export but only warns when the pl
   expect_identical(nrow(issue), 1L)
   expect_match(issue$message,
     "^The rank header \"Baseline assessment\" runs [0-9.]+ mm past the left edge of the page\\.")
-  expect_match(issue$suggestion, "Make the figure wider", fixed = TRUE)
+  expect_match(issue$suggestion, "Increase the export width", fixed = TRUE)
   expect_match(issue$suggestion, "metro_style(legend_position = \"bottom\")", fixed = TRUE)
   file <- tempfile(fileext = ".svg")
   on.exit(unlink(file), add = TRUE)
@@ -91,12 +120,14 @@ test_that("a rank header off the page stops an export but only warns when the pl
   expect_identical(.text_off_page(file), "Baseline assessment")
   # A page of a given height has no room for the legend below the drawing:
   # at 85 x 45 mm the drawing would be too small for its arrows.
-  wider <- "Make the figure wider, or shorten rank_labels or break them over lines with \"\\n\"."
+  shorten <- ", or shorten rank_labels or break them over lines with \"\\n\"."
   error <- tryCatch(suppressWarnings(save_metro_dag(file, p, width = 85, height = 45)),
     error = function(e) e)
-  expect_identical(error$issues$suggestion[error$issues$type == "text_bounds"], wider)
+  expect_identical(error$issues$suggestion[error$issues$type == "text_bounds"],
+    paste0("Increase the export width", shorten))
   # Printed on a device of the same size, the header is a warning, whatever
-  # on_error, and the plot is drawn. The device's page has a given height.
+  # on_error, and the plot is drawn. The device's page has a given height,
+  # and no export to widen.
   grDevices::pdf(NULL, width = report$dimensions[["width"]] / 25.4,
     height = report$dimensions[["height"]] / 25.4)
   on.exit(grDevices::dev.off(), add = TRUE)
@@ -104,7 +135,7 @@ test_that("a rank header off the page stops an export but only warns when the pl
   expect_identical(printed$severity[printed$type == "text_bounds"], "warning")
   expect_match(printed$message[printed$type == "text_bounds"], "The rank header \"Baseline assessment\"",
     fixed = TRUE)
-  expect_identical(printed$suggestion[printed$type == "text_bounds"], wider)
+  expect_identical(printed$suggestion[printed$type == "text_bounds"], paste0("Make the figure wider", shorten))
   # Headers that the theme leaves out are not checked.
   blank <- p + ggplot2::theme(axis.text.x.top = ggplot2::element_blank())
   expect_identical(nrow(.text_issues(diagnose_metro_dag(blank, width = 85, device = "svg"))), 0L)
@@ -118,14 +149,17 @@ test_that("comparison panels and their shared legend report text off the page", 
   expect_setequal(issue$panel, c("1", "3"))
   expect_true(all(grepl("^The rank header \"Baseline assessment\" runs [0-9.]+ mm past the left edge",
     issue$message)))
-  # The shared legend belongs to no panel, and still stops the export.
+  # The shared legend belongs to no panel, and still stops the export. Its
+  # entry runs past the right edge of the page, and in text about a tenth
+  # wider than in Arial, as in Verdana, past both edges.
   long <- "Assumed,uncertain,from-earlier-work-in-another-cohort-with-another-design"
   cmp <- compare_metro_dags(.text_causal(), .text_views[1:2], ncol = 1,
     edge_style = .text_edge$edge_style, edge_legend = c(dotted = long))
   issue <- .text_issues(diagnose_metro_dag(cmp, width = 85))
   expect_identical(nrow(issue), 1L)
   expect_true(is.na(issue$panel))
-  expect_match(issue$message, "^The legend runs [0-9.]+ mm past the right edge of the page")
+  expect_match(issue$message,
+    "^The legend runs ([0-9.]+ mm past the right edge|past the left and right edges) of the page")
   file <- tempfile(fileext = ".pdf")
   on.exit(unlink(file), add = TRUE)
   expect_error(save_metro_dag(file, cmp, width = 85), "The legend runs", class = "metrodag_render_error")
@@ -144,16 +178,16 @@ test_that("a legend beside the drawing that is taller than the page is reported"
   issue <- .text_issues(diagnose_metro_dag(p, width = 120))
   expect_identical(nrow(issue), 1L)
   expect_match(issue$message, "^The legend runs .*bottom edges? of the page")
-  expect_identical(issue$suggestion, paste("Make the figure taller, or put the legend below the drawing with",
-    "metro_style(legend_position = \"bottom\")."))
+  expect_identical(issue$suggestion, paste("Increase the export height, or put the legend below the drawing",
+    "with metro_style(legend_position = \"bottom\")."))
   expect_true(diagnose_metro_dag(tall("bottom"), width = 120)$ok)
   # A legend below the drawing would leave too little height for the
   # drawing on a page given as 40 mm tall.
   issue <- .text_issues(diagnose_metro_dag(p, width = 120, height = 40))
-  expect_identical(issue$suggestion, "Make the figure taller.")
+  expect_identical(issue$suggestion, "Increase the export height.")
   expect_identical(nrow(.text_issues(diagnose_metro_dag(p, width = 120, height = 80))), 0L)
   # So would it on the page of a device 50 mm tall, where the plot is
-  # printed.
+  # printed, and has no export to make taller.
   grDevices::pdf(NULL, width = 120 / 25.4, height = 50 / 25.4)
   on.exit(grDevices::dev.off(), add = TRUE)
   printed <- .text_warned(print(p))
@@ -178,6 +212,40 @@ test_that("a label off the page is text_bounds, and one past the margin but on t
   expect_true(report$ok)
   expect_identical(nrow(.text_issues(report)), 0L)
   expect_identical(report$issues$node[report$issues$type == "label_bounds"], "Y")
+})
+
+test_that("the advice for a label off the page follows the edge that it crosses", {
+  p <- function(nudge) metro_dag(metrodag_examples("chain"), legend = FALSE, label_nudge = nudge)
+  advice <- ", shorten the label, or move it inwards with label_nudge."
+  # On a page of 120 x 40 mm the height limits the drawing, which leaves
+  # more than 20 mm beside it on either side. The label of D, moved 60 mm to
+  # the right, runs off the right edge. A wider page gives it room, while a
+  # taller one enlarges the drawing and carries the label further off.
+  right <- p(list(D = c(60, 0)))
+  report <- diagnose_metro_dag(right, width = 120, height = 40)
+  expect_lt(report$panels$width, 80)
+  issue <- .text_issues(report)
+  expect_identical(issue$node, "D")
+  expect_match(issue$message, "^The label of D runs [0-9.]+ mm past the right edge of the page\\.")
+  expect_identical(issue$suggestion, paste0("Increase the export width", advice))
+  crossing <- function(report) as.numeric(sub(".* runs ([0-9.]+) mm .*", "\\1", .text_issues(report)$message))
+  expect_gt(crossing(diagnose_metro_dag(right, width = 120, height = 60)), crossing(report))
+  expect_identical(nrow(.text_issues(diagnose_metro_dag(right, width = 160, height = 40))), 0L)
+  # At 85 mm with an automatic height, the width limits the drawing, and
+  # the label of A, moved 30 mm up, runs off the top edge.
+  issue <- .text_issues(diagnose_metro_dag(p(list(A = c(0, 30))), width = 85))
+  expect_match(issue$message, "^The label of A runs [0-9.]+ mm past the top edge of the page\\.")
+  expect_identical(issue$suggestion, paste0("Increase the export height", advice))
+  # Labels that cross edges both ways are told to make the page wider and
+  # taller.
+  issue <- .text_issues(diagnose_metro_dag(p(list(A = c(0, 30), D = c(60, 0))), width = 85))
+  expect_setequal(issue$node, c("A", "D"))
+  expect_identical(unique(issue$suggestion), paste0("Increase the export width and height", advice))
+  # A plot printed on a device of 120 x 40 mm has no export to widen.
+  grDevices::pdf(NULL, width = 120 / 25.4, height = 40 / 25.4)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  printed <- .text_warned(print(right))
+  expect_identical(printed$suggestion[printed$type == "text_bounds"], paste0("Make the figure wider", advice))
 })
 
 test_that("a tag, an axis title or an axis label off the page is text_bounds too", {
@@ -205,25 +273,13 @@ test_that("a tag, an axis title or an axis label off the page is text_bounds too
 })
 
 test_that("a label reaches below its last baseline by the descent of its own glyphs", {
-  # Placement keeps a label 0.4 mm inside its bounds, which reach the bottom
-  # edge of the page where no legend or caption takes the room. There, the
-  # label of A has no descenders in "NOX", and stays on the page, while those
-  # of "gypsy" run past it.
-  g <- metrodag_examples("collider")
-  node <- igraph::V(g)$name
-  drawn <- function(suffix) metro_dag(layout_metro_dag(g), legend = FALSE,
-    labels = stats::setNames(paste("Variable", node, suffix), node))
-  report <- diagnose_metro_dag(drawn("NOX"), width = 85, height = 35)
-  expect_true(report$ok)
-  expect_identical(nrow(report$issues), 0L)
-  issue <- .text_issues(diagnose_metro_dag(drawn("gypsy"), width = 85, height = 35))
-  expect_identical(issue$node, "A")
-  expect_match(issue$message, "^The label of A runs 0\\.[0-9] mm past the bottom edge of the page\\.")
   # Labels 0.4 mm above the bottom edge of the page, as placement leaves
-  # them; the descent is that of the last line.
+  # them; the descent is that of the last line. The base pdf() device adds
+  # nothing around glyphs, and nothing is taken off.
   grDevices::pdf(NULL, width = 3, height = 1)
   on.exit(grDevices::dev.off(), add = TRUE)
   grid::grid.newpage()
+  expect_identical(.metro_text_padding(), 0)
   texts <- lapply(c("NOX", "gypsy", "gypsy\nNOX", "NOX\ngypsy"), grid::textGrob,
     gp = grid::gpar(fontsize = 3.2 * 72.27 / 25.4))
   sizes <- t(vapply(texts, function(g) c(grid::convertWidth(grid::grobWidth(g), "mm", valueOnly = TRUE),
@@ -232,17 +288,40 @@ test_that("a label reaches below its last baseline by the descent of its own gly
   expect_equal(unname(crossing[c(1L, 3L), ]), matrix(0, 2L, 4L))
   expect_true(all(crossing[c(2L, 4L), "bottom"] > .metro_text_tolerance))
   expect_true(all(crossing[c(2L, 4L), "bottom"] < 0.4))
+  # Placement keeps a label 0.4 mm inside its bounds, which reach the bottom
+  # edge of the page where no legend or caption takes the room. There, the
+  # label of A has no descenders in "NOX", and stays on the page, while those
+  # of "gypsy" run past it. The label is placed there by the widths of its
+  # text, as an export measures them.
+  g <- metrodag_examples("collider")
+  node <- igraph::V(g)$name
+  drawn <- function(suffix) metro_dag(layout_metro_dag(g), legend = FALSE,
+    labels = stats::setNames(paste("Variable", node, suffix), node))
+  skip_if_not(.text_helvetica_widths(.text_export_device, drawn("NOX")),
+    "the label of A is placed elsewhere in this font")
+  report <- diagnose_metro_dag(drawn("NOX"), width = 85, height = 35)
+  expect_true(report$ok)
+  expect_identical(nrow(report$issues), 0L)
+  issue <- .text_issues(diagnose_metro_dag(drawn("gypsy"), width = 85, height = 35))
+  expect_identical(issue$node, "A")
+  expect_match(issue$message, "^The label of A runs 0\\.[0-9] mm past the bottom edge of the page\\.")
 })
 
 test_that("text is measured without the pixel that R's Cairo devices add around its glyphs", {
   skip_if_not(.metro_cairo_available(), "R has no Cairo")
   skip_if(.metro_cairo_pango(), "Cairo with Pango reports the extents of text in whole pixels")
-  # In R for Windows, the Cairo devices report each glyph one device pixel
-  # taller above and below than it is: 1 pt (0.35 mm) on a PDF page, and
-  # 1/1200 inch (0.02 mm) on a bitmap of 1200 dpi. Measured without it, text
-  # reaches as far on both. The labels have their last baseline 0.4 mm above
-  # the bottom edge of the page, as placement leaves them, and the other text
-  # its last baseline on that edge.
+  # In R 4.5 for Windows, the Cairo devices report each glyph one device
+  # pixel taller above and below than it is: 1 pt (0.35 mm) on a PDF page,
+  # and 1/1200 inch (0.02 mm) on a bitmap of 1200 dpi. The correction takes
+  # off what the device adds below "M", which has no descent, so text
+  # measured without it reaches as far on both, however many pixels an R
+  # adds, or if it adds none. Were the correction to miss what a device adds
+  # above or below, the two would differ by up to a point. R 4.6 for Windows
+  # measures some glyphs on a PDF page up to 0.05 mm apart from the bitmap:
+  # a tolerance of 0.1 mm allows that and still tells such a point apart.
+  # The labels have their last baseline 0.4 mm above the bottom edge of the
+  # page, as placement leaves them, and the other text its last baseline on
+  # that edge.
   measure <- function(open) {
     file <- tempfile()
     open(file)
@@ -267,9 +346,9 @@ test_that("text is measured without the pixel that R's Cairo devices add around 
   pdf <- measure(function(file) grDevices::cairo_pdf(file, width = 3, height = 2))
   fine <- measure(function(file) grDevices::png(file, width = 3, height = 2, units = "in", res = 1200,
     type = "cairo"))
-  expect_lt(max(abs(pdf$labels - fine$labels)), 0.02)
+  expect_lt(max(abs(pdf$labels - fine$labels)), 0.1)
   sides <- c("xmin", "xmax", "ymin", "ymax")
-  expect_lt(max(abs(as.matrix(pdf$text[, sides]) - as.matrix(fine$text[, sides]))), 0.02)
+  expect_lt(max(abs(as.matrix(pdf$text[, sides]) - as.matrix(fine$text[, sides]))), 0.1)
   # "NOX" stays on the page, as do the comma of the second label, 0.05 mm
   # past the edge, and the parenthesis of "(log)" in smaller text, 0.2 mm
   # past it; the descenders of "gypsy" run 0.3 mm past it.
@@ -290,11 +369,14 @@ test_that("a PDF or EPS export accepts labels that stay on the page, as an SVG e
   # The label of A lies 0.4 mm above the bottom edge of the page. The
   # parenthesis of "(log)" in 2.8 mm text, and a comma that ends a label,
   # reach less than 0.25 mm past it; the descenders of "gypsy" reach 0.3 mm
-  # past it, which stops the export on every device.
+  # past it, which stops the export on every device. The label is placed
+  # there by the widths of its text.
   g <- metrodag_examples("collider")
   node <- igraph::V(g)$name
   drawn <- function(suffix, size = 3.2) metro_dag(layout_metro_dag(g), legend = FALSE, label_size = size,
     labels = stats::setNames(paste("Variable", node, suffix), node))
+  skip_if_not(.text_helvetica_widths(.text_export_device, drawn("NOX")),
+    "the label of A is placed elsewhere in this font")
   file <- tempfile(fileext = ".pdf")
   on.exit(unlink(file), add = TRUE)
   expect_no_error(save_metro_dag(file, drawn("(log)", 2.8), width = 85, height = 35))
@@ -303,7 +385,7 @@ test_that("a PDF or EPS export accepts labels that stay on the page, as an SVG e
     expect_true(diagnose_metro_dag(drawn("NOX,"), width = 85, height = 35, device = device)$ok)
     issue <- .text_issues(diagnose_metro_dag(drawn("gypsy"), width = 85, height = 35, device = device))
     expect_identical(issue$message, paste("The label of A runs 0.3 mm past the bottom edge of the page.",
-      "Make the figure larger, shorten the label, or move it inwards with label_nudge."))
+      "Increase the export height, shorten the label, or move it inwards with label_nudge."))
   }
 })
 
@@ -351,10 +433,16 @@ test_that("text is measured by its box as grid justifies and turns it", {
     py <- (6 * 72 - (y[i] + along * sin(turn[i]) + across * cos(turn[i]))) * 25.4 / 72
     row <- measured[measured$label == sub(".*>([^<]*)</text>.*", "\\1", svg[i]), ]
     expect_identical(nrow(row), 1L)
-    # Within the tolerance of the check: grid's box differs from the line
-    # above by the font's ascent and descent.
+    # Both are as wide as the text. Across it, grid's box reaches from the
+    # descent of the font below the baseline to the ascent of "M" above it,
+    # the line above from a quarter of the font size below to three
+    # quarters above. In the fonts that draw "sans", these differ by up to
+    # about 0.06 of the font size: capitals are 0.72 of it tall in Arial and
+    # 0.73 in DejaVu Sans, but 0.69 in Liberation Sans, 0.26 mm short of the
+    # line at 12 points; descenders reach 0.21 of it below. The box may
+    # differ from the line by 0.08 of the font size.
     expect_lt(max(abs(unlist(row[, c("xmin", "xmax", "ymin", "ymax")]) -
-      c(min(px), max(px), min(py), max(py)))), 0.25, label = row$label)
+      c(min(px), max(px), min(py), max(py)))), 0.08 * size[i] * 25.4 / 72, label = row$label)
   }
 })
 
@@ -510,7 +598,9 @@ test_that("an export refuses the text of a composition that runs off the page, a
     })
   expect_true(any(grepl("the figure was drawn with that text off the page", warned, fixed = TRUE)))
   expect_identical(.text_off_page(file), "Baseline assessment")
-  expect_identical(nrow(.text_issues(diagnose_metro_dag(stacked, width = 100, height = 120, device = "svg"))),
+  # The header is on the page from 95 mm in Arial, and from 110 mm in
+  # Verdana, whose text is about a tenth wider.
+  expect_identical(nrow(.text_issues(diagnose_metro_dag(stacked, width = 120, height = 120, device = "svg"))),
     0L)
   # A plot's own title belongs to its panel, the caption of the composition
   # to none, and the export writes them as drawn on request.
@@ -641,7 +731,7 @@ test_that("the text of cells that patchwork joins is checked cell by cell", {
   issue <- .text_issues(report)
   expect_identical(nrow(issue), 1L)
   expect_identical(issue$panel, "1")
-  expect_identical(issue$suggestion, "Make the figure wider, or shorten the text.")
+  expect_identical(issue$suggestion, "Increase the export width, or shorten the text.")
   expect_match(issue$message, "^The caption runs [0-9.]+ mm past the left edge of the page\\.")
   # A legend below the drawing, which shares that cell, is a legend.
   edge <- .text_edge

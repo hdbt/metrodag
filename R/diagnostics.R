@@ -32,7 +32,7 @@
       "arrivals from one side may need a much larger station.") else
     if (type == "label_association")
     sprintf("Increase %s, shorten labels, or move the label with label_nudge.", dimension) else
-    if (type == "text_bounds") "Make the figure larger, or shorten the text." else
+    if (type == "text_bounds") sprintf("Increase %s, or shorten the text.", dimension) else
     if (startsWith(type, "label_"))
     "Increase width/height, shorten labels, or adjust label_nudge." else
     if (type %in% c("station_bounds", "edge_bounds"))

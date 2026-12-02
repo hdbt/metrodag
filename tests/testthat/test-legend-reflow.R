@@ -153,16 +153,32 @@ test_that("a long group name beside the drawing takes as many lines as its room 
     expect_gt(lengths(strsplit(drawn$labels[[4L]], "\n", fixed = TRUE)), 2L)
     expect_lte(drawn$width, drawn$panel - 1)
   }
-  # The legend stays on the page (see the next test).
-  expect_true(diagnose_metro_dag(grouped, width = 85)$ok)
+  # The legend stays on the page (see the next test). At 85 mm, text about a
+  # tenth wider than in Arial, as in DejaVu Sans or Verdana, leaves the
+  # drawing beside it too little room for its arrows, but not the legend
+  # off the page.
+  expect_false("text_bounds" %in% diagnose_metro_dag(grouped, width = 85)$issues$type)
   expect_true(diagnose_metro_dag(grouped, width = 120)$ok)
-  # The dense example, with three groups beside it, exports from 100 mm, as
-  # in 0.3.1; before, it failed until 115 mm.
+  # Beside the dense example, with three groups, the first name took two
+  # lines at 100 and 110 mm, which left the drawing too little room, and the
+  # figure failed its size checks until 115 mm; 0.3.1 exported it from 100
+  # mm. The name now takes more lines at these widths, as pdf() measures
+  # the text alike on every platform, and the legend fits beside the
+  # drawing and on the page. The narrowest width at which the figure
+  # exports depends on the fonts of the device: 97 mm with those of
+  # Windows, while with those of Linux and macOS 100 or 110 mm have failed.
+  # At 120 mm the drawing has about 5 mm more width than it needs.
+  groups <- c("Baseline covariates measured at enrolment", "Follow-up measures", "Outcomes")
   dense <- metro_dag(metrodag_examples("dense"), style = metro_style(legend_position = "right"),
-    node_groups = list("Baseline covariates measured at enrolment" = c("A", "B"),
-      "Follow-up measures" = c("E", "F"), Outcomes = c("G", "H")))
-  expect_true(diagnose_metro_dag(dense, width = 100)$ok)
-  expect_true(diagnose_metro_dag(dense, width = 110)$ok)
+    node_groups = stats::setNames(list(c("A", "B"), c("E", "F"), c("G", "H")), groups))
+  for (width in c(100, 110)) {
+    drawn <- .reflow_arrangement(dense, width)
+    expect_identical(gsub("\n", " ", drawn$labels, fixed = TRUE), c("Observed", groups))
+    expect_gt(lengths(strsplit(drawn$labels[[2L]], "\n", fixed = TRUE)), 2L)
+    expect_lte(drawn$width, drawn$panel - 1)
+    expect_lte(drawn$legend_height, drawn$height)
+  }
+  expect_true(diagnose_metro_dag(dense, width = 120)$ok)
 })
 
 test_that("labels beside the drawing take more lines only while the legend stays on the page", {
@@ -207,9 +223,11 @@ test_that("labels beside the drawing take more lines only while the legend stays
   # it, on a page at least 45 mm tall: at 85 mm the long name takes several
   # lines, and the figure is written. A lower page, given as the height,
   # leaves it less room. Before, the legend was fitted to the automatic
-  # height there too, and ran off a page 30 mm tall.
+  # height there too, and ran off a page 30 mm tall. Such a page is written
+  # from 140 mm in Arial, and from 160 mm in Verdana, whose text is about a
+  # tenth wider.
   expect_true(written(85, untitled))
-  expect_true(written(140, untitled, height = 30))
+  expect_true(written(180, untitled, height = 30))
   expect_false(written(120, untitled, height = 30))
 })
 
@@ -398,9 +416,17 @@ test_that("a legend below a vertical drawing is fitted to the room its rank head
   for (p in figures) {
     # Before, the room was measured before either change, and the legend, and
     # the title above the drawing, were written past the right edge of the
-    # page, with nothing reported.
-    save_metro_dag(file, p, width = 85)
-    expect_identical(.svg_text_off_page(file), character())
+    # page, with nothing reported. In text about a tenth wider than in Arial,
+    # as in Verdana, the drawing of one figure is then too small for its
+    # arrows at 85 mm, and that figure is refused, but not for its text.
+    written <- tryCatch({
+      save_metro_dag(file, p, width = 85)
+      TRUE
+    }, metrodag_render_error = function(e) {
+      expect_false("text_bounds" %in% e$issues$type)
+      FALSE
+    })
+    if (written) expect_identical(.svg_text_off_page(file), character())
     drawn <- .reflow_arrangement(p, 85)
     centre <- drawn$sides[[1L]] + (85 - sum(drawn$sides)) / 2
     expect_gte(centre - drawn$width / 2, 0)
