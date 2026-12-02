@@ -112,19 +112,27 @@
 
 ## Clearer inputs, messages and diagnostics
 
-- `save_metro_dag()` refuses to write a figure whose title, subtitle,
-  caption, legend, rank header or label runs off the page, and
-  `diagnose_metro_dag()` reports such text as a new issue type,
+- `save_metro_dag()` refuses to write a figure whose text runs off the
+  page: any text that ggplot2 draws around the panel, such as a title,
+  subtitle, caption, legend, rank header, axis title, axis label or tag, or
+  a label. `diagnose_metro_dag()` reports such text as a new issue type,
   `text_bounds`, which names the text, the edge it crosses and by how much,
   and says what helps. Text is measured where the device draws it, against
   the whole page: in comparisons too, and in patchwork compositions, where
-  the text of every plot, added directly or with `as_metro_grob()`, and the
-  composition's own titles are checked. At 85 mm a long `edge_legend`
+  the text of every plot, added directly, with `as_metro_grob()` or as an
+  inset, the composition's own titles and the legends that it collects,
+  also into a `guide_area()`, are checked. At 85 mm a long `edge_legend`
   entry, or the first rank header beside a drawing that a legend narrows,
   used to run off the page without a word, and a legend beside the drawing
   taller than the page was cut off at its foot. `on_error = "warn"` writes
   such a figure as it is drawn, without the "Incomplete" mark, and a
-  printed plot only warns, so that a small preview still shows it. A label
+  printed plot only warns, so that a small preview still shows it.
+  Printing or knitting a patchwork composition, which patchwork's `print()`
+  method draws, checks only the labels of its MetroDAG plots, except a plot
+  placed with `as_metro_grob()`, which checks all its own text, as it does
+  when printed alone. `save_metro_dag()` and `diagnose_metro_dag()` check
+  all the text of a composition, as do `grid::grid.draw()` and
+  `ggplot2::ggsave()` of one whose last plot is a MetroDAG plot. A label
   that reaches past the margin but stays on the page is still a
   `label_bounds` warning.
 - Text outside Latin-1, such as subscript digits or Chinese, Hebrew or
