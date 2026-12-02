@@ -20,8 +20,8 @@ library(metrodag)
 ## Start with the space the figure must occupy
 
 The same DAG may need to fit a manuscript column, a slide, or a supplementary
-page. Decide the intended width, output format, and font early. Metrodag places
-labels when the figure is drawn, so a clear RStudio preview is not a substitute
+page. Decide the intended width, output format, and font early. Labels are
+placed when the figure is drawn, so a clear RStudio preview is not a substitute
 for checking the exported file.
 
 This guide is self-contained and continues the illustrative smoking example
@@ -136,8 +136,8 @@ using many nudges to compensate for a figure that is simply too small.
 
 ## Add a title or caption
 
-Standard ggplot annotations work. Metrodag wraps them using the output device's
-font metrics:
+Standard ggplot annotations work, and metrodag wraps them using the output
+device's font metrics:
 
 ```{r title, fig.height=3.8, fig.cap="Titles and captions are part of the figure's available physical space.", fig.alt="The smoking DAG with a title describing the assumed pathways and a caption identifying it as a teaching example."}
 captioned <- mono + ggplot2::labs(
@@ -403,7 +403,7 @@ final figure without it.
 
 MetroDAG plots are ggplots, so patchwork and `ggplot2::ggplotGrob()` work and
 labels keep the plot's own margins. Titles are wrapped to the final width only
-when the figure is drawn through MetroDAG, so wrap a titled figure with
+when metrodag draws the figure, so wrap a titled figure with
 `as_metro_grob()` before composing it. Side by side at 180 mm, the titled
 figure would be too narrow to keep its arrows clear of the stations, so the
 two figures are stacked, and the composition is checked at its final size

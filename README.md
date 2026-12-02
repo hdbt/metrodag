@@ -224,7 +224,7 @@ assumed graph.
 | Specify temporal ranks | `rank = c(A = 0, B = 1, C = 2)` |
 | Keep repeated measures on one row | `align = list(c("X1", "X2", "X3"))` |
 | Name the ranks, such as survey waves | `rank_labels = c("Baseline", "Wave 1", "Wave 2")` |
-| Distinguish display categories | `node_groups = list("Selection factors" = "S")` |
+| Distinguish display categories | `node_groups = list("Socioeconomic factors" = "C")` |
 | Single- or double-column figure | `save_metro_dag("dag.pdf", p, width = "single")` or `"double"` |
 | Vector output for a journal | `.pdf`, `.svg`, or `.eps` filename |
 | Add a title or caption | `p + ggplot2::labs(title = "...", caption = "...")` |
