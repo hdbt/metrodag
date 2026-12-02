@@ -340,28 +340,36 @@ drawDetails.metrodag_text_probe <- function(x, recording) {
 #' @export
 drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$record)
 
-# What helps text of the kind `kind` that crosses the edges `edges` of the
-# page, as drawing the causal example at other sizes and with other text
-# showed: a taller figure never helps text that runs off the left or
-# right edge, nor a wider one a legend beside the drawing that runs off the
-# top or bottom. `beside` says whether the plot's legend is beside the
-# drawing. Below the drawing, a legend makes the drawing shorter: that helps
-# only where the height follows the figure, in an export with an automatic
-# height. `fixed` is TRUE for any other page: an export with an explicit
-# height, and a plot that is printed or drawn in any other way, which has
-# the height of its device or viewport. There, a legend moved below the
-# drawing can leave the drawing too little height.
-.metro_text_advice <- function(kind, edges = character(), beside = FALSE, fixed = TRUE) {
+# What helps text of the kind `kind`, drawn by the MetroDAG panel with the
+# configuration `config`, that crosses the edges `edges` of the page, as
+# drawing the causal example at other sizes and with other text showed: a
+# taller figure never helps text that runs off the left or right edge, nor
+# a wider one a legend beside the drawing that runs off the top or bottom.
+# `beside` says whether the plot's legend is beside the drawing. Below the
+# drawing, a legend makes the drawing shorter: that helps only where the
+# height follows the figure, in an export with an automatic height. On any
+# other page, an export with an explicit height or a plot that is printed
+# or drawn in any other way, which has the height of its device or
+# viewport, a legend moved below the drawing can leave the drawing too
+# little height. An export names the export width or height, as its other
+# size problems do; a label needs a larger drawing, which the dimension
+# that limits the drawing gives (.metro_size_dimension()). A plot drawn in
+# any other way is told to make the figure wider, taller or larger.
+.metro_text_advice <- function(kind, config = list(), edges = character(), beside = FALSE) {
   across <- any(edges %in% c("left", "right"))
+  export <- !is.null(config$export)
+  fixed <- !isTRUE(config$export$automatic_height)
+  wider <- if (export) "Increase the export width" else "Make the figure wider"
+  taller <- if (export) "Increase the export height" else "Make the figure taller"
   below <- "put the legend below the drawing with metro_style(legend_position = \"bottom\")"
   switch(kind,
-    legend = if (across) paste("Make the figure wider, or shorten the legend's entries or break them over",
-      "lines with \"\\n\".") else if (beside && !fixed) paste0("Make the figure taller, or ", below, ".") else
-      "Make the figure taller.",
-    header = if (!across) "Make the figure taller." else paste0("Make the figure wider, or shorten",
-      " rank_labels or break them over lines with \"\\n\"", if (beside && !fixed) paste0(", or ", below), "."),
-    label = "Make the figure larger, shorten the label, or move it inwards with label_nudge.",
-    paste0(if (across) "Make the figure wider" else "Make the figure taller", ", or shorten the text."))
+    legend = if (across) paste0(wider, ", or shorten the legend's entries or break them over lines with \"\\n\".")
+      else if (beside && !fixed) paste0(taller, ", or ", below, ".") else paste0(taller, "."),
+    header = if (!across) paste0(taller, ".") else paste0(wider, ", or shorten rank_labels or break them over",
+      " lines with \"\\n\"", if (beside && !fixed) paste0(", or ", below), "."),
+    label = paste0(if (export) paste("Increase", .metro_size_dimension(config)) else "Make the figure larger",
+      ", shorten the label, or move it inwards with label_nudge."),
+    paste0(if (across) wider else taller, ", or shorten the text."))
 }
 
 # Report the text of `record` that reaches past the page by more than
@@ -391,8 +399,8 @@ drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$
         named[[info$kind]])
       config <- info$config
       config$diagnostic_state <- .metro_live_state(config$diagnostic_state)
-      advice <- .metro_text_advice(info$kind, names(crossing)[crossing > .metro_text_tolerance], info$beside,
-        !isTRUE(config$export$automatic_height))
+      advice <- .metro_text_advice(info$kind, config, names(crossing)[crossing > .metro_text_tolerance],
+        info$beside)
       .metro_render_report(config, "text_bounds", .metro_text_severity(config),
         paste0(.metro_text_crossing(what, crossing), ". ", advice), suggestion = advice)
     }

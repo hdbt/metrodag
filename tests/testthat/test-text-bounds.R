@@ -43,7 +43,7 @@ test_that("an export refuses a legend that runs off the page, and writes it as d
     error <- tryCatch(save_metro_dag(file, p, width = 85, height = height), error = function(e) e)
     expect_s3_class(error, "metrodag_render_error")
     expect_match(conditionMessage(error),
-      "^The legend runs [0-9.]+ mm past the right edge of the page\\. Make the figure wider")
+      "^The legend runs [0-9.]+ mm past the right edge of the page\\. Increase the export width")
     expect_identical(error$issues$type, "text_bounds")
     expect_false(file.exists(file))
   }
@@ -54,7 +54,7 @@ test_that("an export refuses a legend that runs off the page, and writes it as d
   expect_identical(issue$severity, "error")
   expect_identical(issue$panel, "1")
   expect_true(is.na(issue$node))
-  expect_match(issue$suggestion, "Make the figure wider, or shorten the legend's entries", fixed = TRUE)
+  expect_match(issue$suggestion, "Increase the export width, or shorten the legend's entries", fixed = TRUE)
   # Nothing is left out, so on_error = "warn" writes the figure as drawn,
   # without the stamp of an incomplete drawing. The text that the export
   # reported is the text that the file has off the page.
@@ -80,7 +80,7 @@ test_that("a rank header off the page stops an export but only warns when the pl
   expect_identical(nrow(issue), 1L)
   expect_match(issue$message,
     "^The rank header \"Baseline assessment\" runs [0-9.]+ mm past the left edge of the page\\.")
-  expect_match(issue$suggestion, "Make the figure wider", fixed = TRUE)
+  expect_match(issue$suggestion, "Increase the export width", fixed = TRUE)
   expect_match(issue$suggestion, "metro_style(legend_position = \"bottom\")", fixed = TRUE)
   file <- tempfile(fileext = ".svg")
   on.exit(unlink(file), add = TRUE)
@@ -91,12 +91,14 @@ test_that("a rank header off the page stops an export but only warns when the pl
   expect_identical(.text_off_page(file), "Baseline assessment")
   # A page of a given height has no room for the legend below the drawing:
   # at 85 x 45 mm the drawing would be too small for its arrows.
-  wider <- "Make the figure wider, or shorten rank_labels or break them over lines with \"\\n\"."
+  shorten <- ", or shorten rank_labels or break them over lines with \"\\n\"."
   error <- tryCatch(suppressWarnings(save_metro_dag(file, p, width = 85, height = 45)),
     error = function(e) e)
-  expect_identical(error$issues$suggestion[error$issues$type == "text_bounds"], wider)
+  expect_identical(error$issues$suggestion[error$issues$type == "text_bounds"],
+    paste0("Increase the export width", shorten))
   # Printed on a device of the same size, the header is a warning, whatever
-  # on_error, and the plot is drawn. The device's page has a given height.
+  # on_error, and the plot is drawn. The device's page has a given height,
+  # and no export to widen.
   grDevices::pdf(NULL, width = report$dimensions[["width"]] / 25.4,
     height = report$dimensions[["height"]] / 25.4)
   on.exit(grDevices::dev.off(), add = TRUE)
@@ -104,7 +106,7 @@ test_that("a rank header off the page stops an export but only warns when the pl
   expect_identical(printed$severity[printed$type == "text_bounds"], "warning")
   expect_match(printed$message[printed$type == "text_bounds"], "The rank header \"Baseline assessment\"",
     fixed = TRUE)
-  expect_identical(printed$suggestion[printed$type == "text_bounds"], wider)
+  expect_identical(printed$suggestion[printed$type == "text_bounds"], paste0("Make the figure wider", shorten))
   # Headers that the theme leaves out are not checked.
   blank <- p + ggplot2::theme(axis.text.x.top = ggplot2::element_blank())
   expect_identical(nrow(.text_issues(diagnose_metro_dag(blank, width = 85, device = "svg"))), 0L)
@@ -144,16 +146,16 @@ test_that("a legend beside the drawing that is taller than the page is reported"
   issue <- .text_issues(diagnose_metro_dag(p, width = 120))
   expect_identical(nrow(issue), 1L)
   expect_match(issue$message, "^The legend runs .*bottom edges? of the page")
-  expect_identical(issue$suggestion, paste("Make the figure taller, or put the legend below the drawing with",
-    "metro_style(legend_position = \"bottom\")."))
+  expect_identical(issue$suggestion, paste("Increase the export height, or put the legend below the drawing",
+    "with metro_style(legend_position = \"bottom\")."))
   expect_true(diagnose_metro_dag(tall("bottom"), width = 120)$ok)
   # A legend below the drawing would leave too little height for the
   # drawing on a page given as 40 mm tall.
   issue <- .text_issues(diagnose_metro_dag(p, width = 120, height = 40))
-  expect_identical(issue$suggestion, "Make the figure taller.")
+  expect_identical(issue$suggestion, "Increase the export height.")
   expect_identical(nrow(.text_issues(diagnose_metro_dag(p, width = 120, height = 80))), 0L)
   # So would it on the page of a device 50 mm tall, where the plot is
-  # printed.
+  # printed, and has no export to make taller.
   grDevices::pdf(NULL, width = 120 / 25.4, height = 50 / 25.4)
   on.exit(grDevices::dev.off(), add = TRUE)
   printed <- .text_warned(print(p))
@@ -303,7 +305,7 @@ test_that("a PDF or EPS export accepts labels that stay on the page, as an SVG e
     expect_true(diagnose_metro_dag(drawn("NOX,"), width = 85, height = 35, device = device)$ok)
     issue <- .text_issues(diagnose_metro_dag(drawn("gypsy"), width = 85, height = 35, device = device))
     expect_identical(issue$message, paste("The label of A runs 0.3 mm past the bottom edge of the page.",
-      "Make the figure larger, shorten the label, or move it inwards with label_nudge."))
+      "Increase the export height, shorten the label, or move it inwards with label_nudge."))
   }
 })
 
@@ -641,7 +643,7 @@ test_that("the text of cells that patchwork joins is checked cell by cell", {
   issue <- .text_issues(report)
   expect_identical(nrow(issue), 1L)
   expect_identical(issue$panel, "1")
-  expect_identical(issue$suggestion, "Make the figure wider, or shorten the text.")
+  expect_identical(issue$suggestion, "Increase the export width, or shorten the text.")
   expect_match(issue$message, "^The caption runs [0-9.]+ mm past the left edge of the page\\.")
   # A legend below the drawing, which shares that cell, is a legend.
   edge <- .text_edge

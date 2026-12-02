@@ -18,13 +18,19 @@
   node = character(), other_node = character(), from = character(), to = character(),
   message = character(), suggestion = character(), stringsAsFactors = FALSE)
 
+# The dimension of the figure that limits the drawing of the panel with the
+# configuration `config`, as size advice names it: "the export width" or
+# "the export height" when the panel knows the figure it fills, and
+# otherwise "width/height".
+.metro_size_dimension <- function(config) switch(if (is.null(config$limiting)) "" else config$limiting,
+  width = "the export width", height = "the export height", "width/height")
+
 # `suggestion`, when given, replaces the suggestion for `type`.
 .metro_render_report <- function(config, type, severity, message,
   node = NA_character_, other_node = NA_character_, from = NA_character_, to = NA_character_,
   suggestion = NULL) {
   panel <- if (is.null(config$diagnostic_panel)) "1" else config$diagnostic_panel
-  dimension <- switch(if (is.null(config$limiting)) "" else config$limiting,
-    width = "the export width", height = "the export height", "width/height")
+  dimension <- .metro_size_dimension(config)
   if (is.null(suggestion)) suggestion <- if (type == "rank_header_overlap")
     "Shorten rank_labels, break them over lines with \"\\n\", or increase width." else
     if (type == "arrowhead_overlap")
@@ -32,7 +38,7 @@
       "arrivals from one side may need a much larger station.") else
     if (type == "label_association")
     sprintf("Increase %s, shorten labels, or move the label with label_nudge.", dimension) else
-    if (type == "text_bounds") "Make the figure larger, or shorten the text." else
+    if (type == "text_bounds") sprintf("Increase %s, or shorten the text.", dimension) else
     if (startsWith(type, "label_"))
     "Increase width/height, shorten labels, or adjust label_nudge." else
     if (type %in% c("station_bounds", "edge_bounds"))
