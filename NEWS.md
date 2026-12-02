@@ -53,6 +53,17 @@
   may draw it as a blank line above the keys; place such a plot with
   `patchwork::wrap_elements(full = as_metro_grob(p))`.
 
+- Plots from `metro_dag()` and `plot_metro_dag()` have a default alt text,
+  which `ggplot2::get_alt_text()` returns. It gives the numbers of
+  variables and arrows, then names the roles given (exposure, outcome,
+  adjustment set, unobserved and selected variables) by display label, at
+  most five per role. It infers nothing, and `ggplot2::labs(alt = ...)`
+  replaces it. Neither knitr nor `shiny::renderPlot()` reads it from the
+  plot, so pass it on: as the chunk option `fig.alt`, or as
+  `renderPlot(..., alt = ggplot2::get_alt_text(p))`. Each panel of
+  `compare_metro_dags()` has its own alt text; the comparison itself has
+  none. Nothing is drawn differently.
+
 ## Bug fixes
 
 - The role legend keeps each key's symbol beside its label when a shape
@@ -202,6 +213,49 @@
   `2 * route steps * arrows <= 12000`, and not by the routes of the final
   half-grid pass. Layouts are unchanged, except with the internal setting
   that switches the half-grid pass off.
+
+- Each help page opens with a description of two to four sentences, with
+  the details after it; `?layout_metro_dag` no longer opens with 177 lines
+  of stage rules. Its new section "Search budgets" lists every refinement
+  under the name that `layout$parameters$stages` reports, with the most it
+  tries and its work budget, and says which stages explicit ranks, `align`,
+  `ordering = "none"` and `sweeps = 0` skip. The algorithm guide, now
+  titled "Algorithm and constraints", refers to that table instead of
+  repeating its numbers. It now describes the third starting point that
+  the layout tries after a V-shaped detour, which it had left out, and its
+  figures have alt text. Each help page links to the others of its
+  reference section, and the examples of `layout_metro_dag()` show
+  `direction`, `rank`, `align` and `plot()` of a layout.
+- "Preparing figures for publication" shows what happens when a figure does
+  not fit: `save_metro_dag()` refuses two analyses side by side in a single
+  column, `diagnose_metro_dag()` lists each problem and gives a size that
+  fits in `min_size`, and stacking the panels fits the column. It also shows
+  a legend entry that runs off the page (`text_bounds`) and a real label
+  warning (`label_association`), each with its fix, and its table of
+  symptoms names the issue type of each.
+- Two new website articles. "Frequently asked questions" covers fonts that
+  are not installed, SVG text from svglite and `grDevices::svg()`,
+  characters that a device cannot draw, reusing, saving and caching
+  layouts, `on_error = "warn"` as a drafting aid, and sizing figures in
+  R Markdown and Quarto. "Gallery of annotated DAGs" gives the code that
+  draws each of the six annotated DAGs and draws the longitudinal DAG with
+  and without `align`. Each caption says whether the adjustment set drawn
+  meets the adjustment criterion, as `check_metro_adjustment()` reports.
+  The README, the home page and the guides link to it.
+- The home page figure and the gallery images have alt text, and the home
+  page has a sentence that describes its figure, which the site's
+  `llms.txt` now includes.
+- "Getting started with metrodag" defines station, arrow, route, rank,
+  role, node group and analysis view. The help and the guides write
+  "backdoor" and call the package "metrodag", and the help pages and the
+  algorithm guide use British spelling. The example of `node_groups` names
+  "Socioeconomic factors" instead of "Selection factors": a group never
+  encodes selection, which is the role `selected`. The table of common
+  adjustments in the README shows how to mirror a drawing top to bottom
+  while keeping its padding.
+- The vignettes and NEWS no longer link to files that are not in the
+  package; the guides link to the gallery article on the documentation
+  site instead.
 
 # metrodag 0.3.1
 
