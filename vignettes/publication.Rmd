@@ -377,9 +377,10 @@ save_metro_dag("dotted.pdf", dotted, path = figure_dir, width = "single")
 ```
 
 The error names the text, the edge it crosses and by how much, and
-`diagnose_metro_dag()` lists it as `text_bounds`. Legend entries are not
-wrapped: shorten the entry, break it over lines with `"\n"`, or widen the
-figure. A short entry, with the details in the figure caption, fits:
+`diagnose_metro_dag()` lists it as `text_bounds`. Entries of `edge_legend` are
+not wrapped (the role legend's labels are): shorten the entry, break it over
+lines with `"\n"`, or widen the figure. A short entry, with the details in the
+figure caption, fits:
 
 ```{r off-page-fix}
 dotted <- metro_dag(fixed, labels = display_labels,
