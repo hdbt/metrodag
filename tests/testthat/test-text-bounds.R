@@ -222,10 +222,12 @@ test_that("a label reaches below its last baseline by the descent of its own gly
   expect_identical(issue$node, "A")
   expect_match(issue$message, "^The label of A runs 0\\.[0-9] mm past the bottom edge of the page\\.")
   # Labels 0.4 mm above the bottom edge of the page, as placement leaves
-  # them; the descent is that of the last line.
+  # them; the descent is that of the last line. The base pdf() device adds
+  # nothing around glyphs, and nothing is taken off.
   grDevices::pdf(NULL, width = 3, height = 1)
   on.exit(grDevices::dev.off(), add = TRUE)
   grid::grid.newpage()
+  expect_identical(.metro_text_padding(), 0)
   texts <- lapply(c("NOX", "gypsy", "gypsy\nNOX", "NOX\ngypsy"), grid::textGrob,
     gp = grid::gpar(fontsize = 3.2 * 72.27 / 25.4))
   sizes <- t(vapply(texts, function(g) c(grid::convertWidth(grid::grobWidth(g), "mm", valueOnly = TRUE),
@@ -239,12 +241,18 @@ test_that("a label reaches below its last baseline by the descent of its own gly
 test_that("text is measured without the pixel that R's Cairo devices add around its glyphs", {
   skip_if_not(.metro_cairo_available(), "R has no Cairo")
   skip_if(.metro_cairo_pango(), "Cairo with Pango reports the extents of text in whole pixels")
-  # In R for Windows, the Cairo devices report each glyph one device pixel
-  # taller above and below than it is: 1 pt (0.35 mm) on a PDF page, and
-  # 1/1200 inch (0.02 mm) on a bitmap of 1200 dpi. Measured without it, text
-  # reaches as far on both. The labels have their last baseline 0.4 mm above
-  # the bottom edge of the page, as placement leaves them, and the other text
-  # its last baseline on that edge.
+  # In R 4.5 for Windows, the Cairo devices report each glyph one device
+  # pixel taller above and below than it is: 1 pt (0.35 mm) on a PDF page,
+  # and 1/1200 inch (0.02 mm) on a bitmap of 1200 dpi. The correction takes
+  # off what the device adds below "M", which has no descent, so text
+  # measured without it reaches as far on both, however many pixels an R
+  # adds, or if it adds none. Were the correction to miss what a device adds
+  # above or below, the two would differ by up to a point. R 4.6 for Windows
+  # measures some glyphs on a PDF page up to 0.05 mm apart from the bitmap:
+  # a tolerance of 0.1 mm allows that and still tells such a point apart.
+  # The labels have their last baseline 0.4 mm above the bottom edge of the
+  # page, as placement leaves them, and the other text its last baseline on
+  # that edge.
   measure <- function(open) {
     file <- tempfile()
     open(file)
@@ -269,9 +277,9 @@ test_that("text is measured without the pixel that R's Cairo devices add around 
   pdf <- measure(function(file) grDevices::cairo_pdf(file, width = 3, height = 2))
   fine <- measure(function(file) grDevices::png(file, width = 3, height = 2, units = "in", res = 1200,
     type = "cairo"))
-  expect_lt(max(abs(pdf$labels - fine$labels)), 0.02)
+  expect_lt(max(abs(pdf$labels - fine$labels)), 0.1)
   sides <- c("xmin", "xmax", "ymin", "ymax")
-  expect_lt(max(abs(as.matrix(pdf$text[, sides]) - as.matrix(fine$text[, sides]))), 0.02)
+  expect_lt(max(abs(as.matrix(pdf$text[, sides]) - as.matrix(fine$text[, sides]))), 0.1)
   # "NOX" stays on the page, as do the comma of the second label, 0.05 mm
   # past the edge, and the parenthesis of "(log)" in smaller text, 0.2 mm
   # past it; the descenders of "gypsy" run 0.3 mm past it.
