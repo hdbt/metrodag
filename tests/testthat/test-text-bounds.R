@@ -353,10 +353,16 @@ test_that("text is measured by its box as grid justifies and turns it", {
     py <- (6 * 72 - (y[i] + along * sin(turn[i]) + across * cos(turn[i]))) * 25.4 / 72
     row <- measured[measured$label == sub(".*>([^<]*)</text>.*", "\\1", svg[i]), ]
     expect_identical(nrow(row), 1L)
-    # Within the tolerance of the check: grid's box differs from the line
-    # above by the font's ascent and descent.
+    # Both are as wide as the text. Across it, grid's box reaches from the
+    # descent of the font below the baseline to the ascent of "M" above it,
+    # the line above from a quarter of the font size below to three
+    # quarters above. In the fonts that draw "sans", these differ by up to
+    # about 0.06 of the font size: capitals are 0.72 of it tall in Arial and
+    # 0.73 in DejaVu Sans, but 0.69 in Liberation Sans, 0.26 mm short of the
+    # line at 12 points; descenders reach 0.21 of it below. The box may
+    # differ from the line by 0.08 of the font size.
     expect_lt(max(abs(unlist(row[, c("xmin", "xmax", "ymin", "ymax")]) -
-      c(min(px), max(px), min(py), max(py)))), 0.25, label = row$label)
+      c(min(px), max(px), min(py), max(py)))), 0.08 * size[i] * 25.4 / 72, label = row$label)
   }
 })
 

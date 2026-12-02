@@ -15,8 +15,10 @@
 # to the descent of its own glyphs (.metro_label_crossing()), without the
 # pixel that R's Cairo devices add (.metro_text_padding()). The line that
 # .svg_text_off_page() takes in the tests, three quarters of the font size
-# above the baseline and a quarter below, reaches further: by about 0.1 mm
-# on each side at the sizes of figure text, and below a label without
+# above the baseline and a quarter below, reaches further: by up to about
+# 0.06 of the font size on each side, as capitals are 0.69 to 0.73 of it
+# tall in the fonts that draw "sans" and descenders reach 0.21 of it below
+# (0.1 to 0.2 mm at the sizes of figure text), and below a label without
 # descenders by up to a quarter of the font size. Text that such a line
 # puts past the top or bottom edge by less than the tolerance plus that
 # difference is not reported.
