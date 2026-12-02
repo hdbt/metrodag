@@ -347,6 +347,13 @@ drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$
 # drawing the causal example at other sizes and with other text showed: a
 # taller figure never helps text that runs off the left or right edge, nor
 # a wider one a legend beside the drawing that runs off the top or bottom.
+# Labels, which are drawn in the panel, are told the same. For a label that
+# runs off the left or right edge, a wider page gives it room where the
+# height limits the drawing, while a taller one enlarges the drawing, which
+# can carry the label further off; where the width limits the drawing, a
+# taller page changes nothing beside it. The same holds for the top and
+# bottom edges the other way round. Labels that cross edges both ways are
+# told to make the page wider and taller.
 # `beside` says whether the plot's legend is beside the drawing. Below the
 # drawing, a legend makes the drawing shorter: that helps only where the
 # height follows the figure, in an export with an automatic height. On any
@@ -354,22 +361,23 @@ drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$
 # or drawn in any other way, which has the height of its device or
 # viewport, a legend moved below the drawing can leave the drawing too
 # little height. An export names the export width or height, as its other
-# size problems do; a label needs a larger drawing, which the dimension
-# that limits the drawing gives (.metro_size_dimension()). A plot drawn in
-# any other way is told to make the figure wider, taller or larger.
+# size problems do. A plot drawn in any other way is told to make the
+# figure wider, taller or larger.
 .metro_text_advice <- function(kind, config = list(), edges = character(), beside = FALSE) {
   across <- any(edges %in% c("left", "right"))
+  down <- any(edges %in% c("top", "bottom"))
   export <- !is.null(config$export)
   fixed <- !isTRUE(config$export$automatic_height)
   wider <- if (export) "Increase the export width" else "Make the figure wider"
   taller <- if (export) "Increase the export height" else "Make the figure taller"
+  larger <- if (export) "Increase the export width and height" else "Make the figure larger"
   below <- "put the legend below the drawing with metro_style(legend_position = \"bottom\")"
   switch(kind,
     legend = if (across) paste0(wider, ", or shorten the legend's entries or break them over lines with \"\\n\".")
       else if (beside && !fixed) paste0(taller, ", or ", below, ".") else paste0(taller, "."),
     header = if (!across) paste0(taller, ".") else paste0(wider, ", or shorten rank_labels or break them over",
       " lines with \"\\n\"", if (beside && !fixed) paste0(", or ", below), "."),
-    label = paste0(if (export) paste("Increase", .metro_size_dimension(config)) else "Make the figure larger",
+    label = paste0(if (across && down) larger else if (across) wider else taller,
       ", shorten the label, or move it inwards with label_nudge."),
     paste0(if (across) wider else taller, ", or shorten the text."))
 }

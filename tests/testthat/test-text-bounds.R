@@ -214,6 +214,40 @@ test_that("a label off the page is text_bounds, and one past the margin but on t
   expect_identical(report$issues$node[report$issues$type == "label_bounds"], "Y")
 })
 
+test_that("the advice for a label off the page follows the edge that it crosses", {
+  p <- function(nudge) metro_dag(metrodag_examples("chain"), legend = FALSE, label_nudge = nudge)
+  advice <- ", shorten the label, or move it inwards with label_nudge."
+  # On a page of 120 x 40 mm the height limits the drawing, which leaves
+  # more than 20 mm beside it on either side. The label of D, moved 60 mm to
+  # the right, runs off the right edge. A wider page gives it room, while a
+  # taller one enlarges the drawing and carries the label further off.
+  right <- p(list(D = c(60, 0)))
+  report <- diagnose_metro_dag(right, width = 120, height = 40)
+  expect_lt(report$panels$width, 80)
+  issue <- .text_issues(report)
+  expect_identical(issue$node, "D")
+  expect_match(issue$message, "^The label of D runs [0-9.]+ mm past the right edge of the page\\.")
+  expect_identical(issue$suggestion, paste0("Increase the export width", advice))
+  crossing <- function(report) as.numeric(sub(".* runs ([0-9.]+) mm .*", "\\1", .text_issues(report)$message))
+  expect_gt(crossing(diagnose_metro_dag(right, width = 120, height = 60)), crossing(report))
+  expect_identical(nrow(.text_issues(diagnose_metro_dag(right, width = 160, height = 40))), 0L)
+  # At 85 mm with an automatic height, the width limits the drawing, and
+  # the label of A, moved 30 mm up, runs off the top edge.
+  issue <- .text_issues(diagnose_metro_dag(p(list(A = c(0, 30))), width = 85))
+  expect_match(issue$message, "^The label of A runs [0-9.]+ mm past the top edge of the page\\.")
+  expect_identical(issue$suggestion, paste0("Increase the export height", advice))
+  # Labels that cross edges both ways are told to make the page wider and
+  # taller.
+  issue <- .text_issues(diagnose_metro_dag(p(list(A = c(0, 30), D = c(60, 0))), width = 85))
+  expect_setequal(issue$node, c("A", "D"))
+  expect_identical(unique(issue$suggestion), paste0("Increase the export width and height", advice))
+  # A plot printed on a device of 120 x 40 mm has no export to widen.
+  grDevices::pdf(NULL, width = 120 / 25.4, height = 40 / 25.4)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  printed <- .text_warned(print(right))
+  expect_identical(printed$suggestion[printed$type == "text_bounds"], paste0("Make the figure wider", advice))
+})
+
 test_that("a tag, an axis title or an axis label off the page is text_bounds too", {
   # The help of save_metro_dag() and diagnose_metro_dag() names them.
   p <- metro_dag(.text_causal(), exposure = "X", outcome = "Y", legend = FALSE)

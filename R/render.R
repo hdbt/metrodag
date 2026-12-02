@@ -1878,7 +1878,9 @@ makeContent.metrodag_grob <- function(x)
     off <- apply(crossing > .metro_text_tolerance, 1L, any)
   }
   if (any(off)) {
-    advice <- .metro_text_advice("label", cfg)
+    # The edges of the page that these labels cross say what helps them.
+    crossed <- colnames(crossing)[colSums(crossing[off, , drop = FALSE] > .metro_text_tolerance) > 0L]
+    advice <- .metro_text_advice("label", cfg, crossed)
     report("text_bounds", .metro_text_severity(cfg), paste0(.metro_text_crossing(sprintf("The label of %s",
       label_nodes[off][1L]), crossing[which(off)[1L], ]),
       if (sum(off) > 1L) sprintf("; %d labels are affected", sum(off)) else "", ". ", advice),

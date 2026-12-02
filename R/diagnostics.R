@@ -18,19 +18,13 @@
   node = character(), other_node = character(), from = character(), to = character(),
   message = character(), suggestion = character(), stringsAsFactors = FALSE)
 
-# The dimension of the figure that limits the drawing of the panel with the
-# configuration `config`, as size advice names it: "the export width" or
-# "the export height" when the panel knows the figure it fills, and
-# otherwise "width/height".
-.metro_size_dimension <- function(config) switch(if (is.null(config$limiting)) "" else config$limiting,
-  width = "the export width", height = "the export height", "width/height")
-
 # `suggestion`, when given, replaces the suggestion for `type`.
 .metro_render_report <- function(config, type, severity, message,
   node = NA_character_, other_node = NA_character_, from = NA_character_, to = NA_character_,
   suggestion = NULL) {
   panel <- if (is.null(config$diagnostic_panel)) "1" else config$diagnostic_panel
-  dimension <- .metro_size_dimension(config)
+  dimension <- switch(if (is.null(config$limiting)) "" else config$limiting,
+    width = "the export width", height = "the export height", "width/height")
   if (is.null(suggestion)) suggestion <- if (type == "rank_header_overlap")
     "Shorten rank_labels, break them over lines with \"\\n\", or increase width." else
     if (type == "arrowhead_overlap")
