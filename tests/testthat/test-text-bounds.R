@@ -21,6 +21,34 @@
 # The strings that an SVG file has off the page by more than 0.25 mm.
 .text_off_page <- function(file) .svg_text_off_page(file, slack = 0.25 * 72 / 25.4)
 
+# The device on which save_metro_dag() and diagnose_metro_dag() draw a PDF,
+# opened on `file`.
+.text_export_device <- function(file)
+  if (.metro_cairo_available()) grDevices::cairo_pdf(file) else grDevices::pdf(file)
+
+# Whether the device that `open(file)` opens draws the labels of the
+# MetroDAG plot `p` as wide as the base pdf() device, which takes the
+# widths of Helvetica from its font metrics on every platform. Arial and
+# Liberation Sans have the same widths. Labels are placed by the widths of
+# their text, so a test that needs a label in one place holds in these
+# fonts, but not, say, in DejaVu Sans or Verdana, whose text is about a
+# tenth wider.
+.text_helvetica_widths <- function(open, p) {
+  family <- Find(function(l) inherits(l$geom, "GeomMetroDag"), p$layers)$geom_params$config$family
+  width <- function() grid::convertWidth(grid::grobWidth(grid::textGrob("Variable A gypsy NOX,",
+    gp = grid::gpar(fontfamily = family))), "mm", valueOnly = TRUE)
+  grDevices::pdf(NULL)
+  reference <- width()
+  grDevices::dev.off()
+  file <- tempfile()
+  open(file)
+  on.exit({
+    grDevices::dev.off()
+    unlink(file)
+  })
+  abs(width() / reference - 1) < 0.02
+}
+
 # The issues of the drawing warnings given while `code` runs.
 .text_warned <- function(code) {
   issues <- NULL
@@ -211,20 +239,6 @@ test_that("a tag, an axis title or an axis label off the page is text_bounds too
 })
 
 test_that("a label reaches below its last baseline by the descent of its own glyphs", {
-  # Placement keeps a label 0.4 mm inside its bounds, which reach the bottom
-  # edge of the page where no legend or caption takes the room. There, the
-  # label of A has no descenders in "NOX", and stays on the page, while those
-  # of "gypsy" run past it.
-  g <- metrodag_examples("collider")
-  node <- igraph::V(g)$name
-  drawn <- function(suffix) metro_dag(layout_metro_dag(g), legend = FALSE,
-    labels = stats::setNames(paste("Variable", node, suffix), node))
-  report <- diagnose_metro_dag(drawn("NOX"), width = 85, height = 35)
-  expect_true(report$ok)
-  expect_identical(nrow(report$issues), 0L)
-  issue <- .text_issues(diagnose_metro_dag(drawn("gypsy"), width = 85, height = 35))
-  expect_identical(issue$node, "A")
-  expect_match(issue$message, "^The label of A runs 0\\.[0-9] mm past the bottom edge of the page\\.")
   # Labels 0.4 mm above the bottom edge of the page, as placement leaves
   # them; the descent is that of the last line. The base pdf() device adds
   # nothing around glyphs, and nothing is taken off.
@@ -240,6 +254,23 @@ test_that("a label reaches below its last baseline by the descent of its own gly
   expect_equal(unname(crossing[c(1L, 3L), ]), matrix(0, 2L, 4L))
   expect_true(all(crossing[c(2L, 4L), "bottom"] > .metro_text_tolerance))
   expect_true(all(crossing[c(2L, 4L), "bottom"] < 0.4))
+  # Placement keeps a label 0.4 mm inside its bounds, which reach the bottom
+  # edge of the page where no legend or caption takes the room. There, the
+  # label of A has no descenders in "NOX", and stays on the page, while those
+  # of "gypsy" run past it. The label is placed there by the widths of its
+  # text, as an export measures them.
+  g <- metrodag_examples("collider")
+  node <- igraph::V(g)$name
+  drawn <- function(suffix) metro_dag(layout_metro_dag(g), legend = FALSE,
+    labels = stats::setNames(paste("Variable", node, suffix), node))
+  skip_if_not(.text_helvetica_widths(.text_export_device, drawn("NOX")),
+    "the label of A is placed elsewhere in this font")
+  report <- diagnose_metro_dag(drawn("NOX"), width = 85, height = 35)
+  expect_true(report$ok)
+  expect_identical(nrow(report$issues), 0L)
+  issue <- .text_issues(diagnose_metro_dag(drawn("gypsy"), width = 85, height = 35))
+  expect_identical(issue$node, "A")
+  expect_match(issue$message, "^The label of A runs 0\\.[0-9] mm past the bottom edge of the page\\.")
 })
 
 test_that("text is measured without the pixel that R's Cairo devices add around its glyphs", {
@@ -304,11 +335,14 @@ test_that("a PDF or EPS export accepts labels that stay on the page, as an SVG e
   # The label of A lies 0.4 mm above the bottom edge of the page. The
   # parenthesis of "(log)" in 2.8 mm text, and a comma that ends a label,
   # reach less than 0.25 mm past it; the descenders of "gypsy" reach 0.3 mm
-  # past it, which stops the export on every device.
+  # past it, which stops the export on every device. The label is placed
+  # there by the widths of its text.
   g <- metrodag_examples("collider")
   node <- igraph::V(g)$name
   drawn <- function(suffix, size = 3.2) metro_dag(layout_metro_dag(g), legend = FALSE, label_size = size,
     labels = stats::setNames(paste("Variable", node, suffix), node))
+  skip_if_not(.text_helvetica_widths(.text_export_device, drawn("NOX")),
+    "the label of A is placed elsewhere in this font")
   file <- tempfile(fileext = ".pdf")
   on.exit(unlink(file), add = TRUE)
   expect_no_error(save_metro_dag(file, drawn("(log)", 2.8), width = 85, height = 35))
