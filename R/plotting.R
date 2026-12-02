@@ -227,12 +227,15 @@
 #'   Coordinate and scale limits must retain all stations, routes and arrowheads;
 #'   clipping away part of the graph produces an error at draw time.
 #'   The plot has an alt text (`ggplot2::labs(alt = )`), which
-#'   `ggplot2::get_alt_text()` returns, for example to `shiny::renderPlot()`.
-#'   It gives the numbers of variables and arrows and the roles of the
-#'   analysis, by display label, and infers nothing; at most five variables
-#'   are named for each role. Add `ggplot2::labs(alt = ...)` to replace it.
-#'   knitr does not read it: give a figure in R Markdown the chunk option
-#'   `fig.alt`.
+#'   `ggplot2::get_alt_text()` returns. It gives the numbers of variables and
+#'   arrows and the roles of the analysis, by display label, and infers
+#'   nothing; at most five variables are named for each role. Add
+#'   `ggplot2::labs(alt = ...)` to replace it. Neither knitr nor
+#'   `shiny::renderPlot()` reads it from the plot, so pass it on: in R
+#'   Markdown as the chunk option `fig.alt`, and in Shiny as
+#'   `renderPlot(..., alt = ggplot2::get_alt_text(p))`. For a patchwork
+#'   composition, `ggplot2::get_alt_text()` returns the text of its last plot
+#'   only.
 #' @family functions to create and draw a DAG
 #' @examples
 #' layout <- layout_metro_dag(metrodag_examples("causal"))

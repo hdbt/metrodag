@@ -156,12 +156,14 @@
 }
 
 # The alt text that plot_metro_dag() gives a plot (ggplot2::labs(alt = )),
-# which ggplot2::get_alt_text() returns and Shiny's renderPlot() hands to
-# screen readers: the numbers of variables and arrows, and the roles of the
-# analysis, by display label as the adjustment subtitle names them. It
-# restates what the caller gave and infers nothing. Each role names at most
-# five variables and counts the others, and a long label is cut, so that the
-# text stays short enough to be read aloud.
+# which ggplot2::get_alt_text() returns: the numbers of variables and arrows,
+# and the roles of the analysis, by display label as the adjustment subtitle
+# names them. It restates what the caller gave and infers nothing. Each role
+# names at most five variables and counts the others, and a long label is
+# cut, so that the text stays short enough to be read aloud. Shiny's
+# renderPlot() does not read it: Shiny takes alt text only from what its own
+# print.ggplot() returns, and print.metrodag_plot() is used instead, so an
+# app passes the text as renderPlot(alt = ).
 .metro_alt_text <- function(layout) {
   graph <- layout$graph
   analysis <- layout$analysis

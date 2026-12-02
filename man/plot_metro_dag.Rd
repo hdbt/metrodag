@@ -243,12 +243,15 @@ ggplot2's last plot, so \code{ggsave()} without \code{plot} retains its renderin
 Coordinate and scale limits must retain all stations, routes and arrowheads;
 clipping away part of the graph produces an error at draw time.
 The plot has an alt text (\code{ggplot2::labs(alt = )}), which
-\code{ggplot2::get_alt_text()} returns, for example to \code{shiny::renderPlot()}.
-It gives the numbers of variables and arrows and the roles of the
-analysis, by display label, and infers nothing; at most five variables
-are named for each role. Add \code{ggplot2::labs(alt = ...)} to replace it.
-knitr does not read it: give a figure in R Markdown the chunk option
-\code{fig.alt}.
+\code{ggplot2::get_alt_text()} returns. It gives the numbers of variables and
+arrows and the roles of the analysis, by display label, and infers
+nothing; at most five variables are named for each role. Add
+\code{ggplot2::labs(alt = ...)} to replace it. Neither knitr nor
+\code{shiny::renderPlot()} reads it from the plot, so pass it on: in R
+Markdown as the chunk option \code{fig.alt}, and in Shiny as
+\code{renderPlot(..., alt = ggplot2::get_alt_text(p))}. For a patchwork
+composition, \code{ggplot2::get_alt_text()} returns the text of its last plot
+only.
 }
 \description{
 Draws a layout from \code{\link[=layout_metro_dag]{layout_metro_dag()}} as a ggplot, with the analysis
