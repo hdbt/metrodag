@@ -84,7 +84,7 @@ box, and draw right-to-left text reversed. metrodag warns about such text,
 and `diagnose_metro_dag()` lists it as `text_glyph`:
 
 ```{r glyphs, eval = FALSE}
-subscripts <- metro_dag(edges, labels = c(X = "X₁", Y = "Y₂"))
+subscripts <- metro_dag(edges, labels = c(X = "X\u2081", Y = "Y\u2082"))
 save_metro_dag("subscripts.pdf", subscripts)  # warns where the font lacks them
 save_metro_dag("subscripts.svg", subscripts)  # svglite: no warning
 ```
