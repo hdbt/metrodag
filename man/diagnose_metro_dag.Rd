@@ -135,10 +135,10 @@ drawing, so with
 without marking it. A plot that is printed, or drawn in any other way
 than by an export, reports this as a warning. What helps depends on
 the text, as \code{suggestion} says: a wider figure for text that runs off
-the left or right edge, a taller one for a legend beside the drawing
-that runs off the top or bottom, shorter text, the legend below the
-drawing with \code{metro_style(legend_position = "bottom")}, or a label
-moved inwards with \code{label_nudge}. In a patchwork composition,
+the left or right edge, a taller one for text that runs off the top or
+bottom, shorter text, the legend below the drawing with
+\code{metro_style(legend_position = "bottom")}, or a label moved inwards
+with \code{label_nudge}. In a patchwork composition,
 \code{\link[=save_metro_dag]{save_metro_dag()}} and \code{diagnose_metro_dag()} check the titles, legends
 and axes of every plot, and the composition's own titles and collected
 legend, as do \code{grid::grid.draw()} and \code{ggplot2::ggsave()} of a
