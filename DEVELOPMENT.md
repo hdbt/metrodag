@@ -73,6 +73,16 @@ CRAN selection against ggplot2 3.4.4 before merging. The GitHub README and its
 benchmark figures stay in the repository. The source tarball includes the four
 built vignettes and the canonical metrics used by a regression test.
 
+The README and the guides link to articles on the documentation site, such as
+the gallery, and the site has an article only from the release that adds it.
+While `DESCRIPTION` has a development version, the weekly URL check reports a
+link to an article added since the release as not yet published, without
+failing. Before submitting, push the release commit to `main`, which publishes
+the site, then start the weekly run by hand and check that its URL summary
+lists no problems. `R CMD check --as-cran` also checks the links in the built
+vignettes, so a link to an article that the site lacks gives a NOTE in CRAN's
+incoming checks.
+
 Before submitting, verify the maintainer address and all public links, and
 update `cran-comments.md` with the results for the exact tarball. Use the
 [CRAN submission form](https://cran.r-project.org/submit.html) and confirm
