@@ -32,7 +32,7 @@ user ranks retain alignment across components.
 Route refinement caches unchanged obstacles and compares numeric unit-grid
 keys, reducing repeated work without changing its acceptance criteria.
 
-```{r causal-example, fig.cap="Publication defaults with explicitly supplied variable roles."}
+```{r causal-example, fig.cap="Publication defaults with explicitly supplied variable roles.", fig.alt="Six variables from left to right. X, the exposure in blue, points through M to Y, the outcome in vermilion. C and S each point to X and to Y, and U, unobserved and drawn dashed, points to C and X."}
 library(metrodag)
 g <- metrodag_examples("causal")
 p <- metro_dag(g, exposure = "X", outcome = "Y", unobserved = "U")
@@ -105,7 +105,7 @@ An omitted estimand label inherits from the layout when exposure and outcome
 stay the same. A string replaces it and explicit NULL clears it. Changing the
 exposure or outcome clears an omitted label.
 
-```{r adjustment-views, fig.width=7, fig.height=5}
+```{r adjustment-views, fig.width=7, fig.height=5, fig.alt=c("A graph of four variables titled Unadjusted X-Y association: C points to X and to Y, and X points to Y directly and through M. C is a hollow circle, observed but not adjusted for, and the subtitle reads Unadjusted: no covariates.", "The same layout titled Total effect of X on Y, with C drawn as a filled square and the subtitle Adjusted for: C.")}
 theory <- igraph::graph_from_edgelist(rbind(
   c("C", "X"), c("C", "Y"), c("X", "M"), c("M", "Y"), c("X", "Y")
 ), directed = TRUE)
@@ -145,7 +145,7 @@ the analysis title and subtitle.
 
 Custom display categories are separate from these analysis annotations:
 
-```{r node-groups, fig.width=7, fig.height=4.8}
+```{r node-groups, fig.width=7, fig.height=4.8, fig.alt="The six-variable example with numbered marks in its stations: C and S carry mark 1 and dark green outlines for Background factors, and the dashed station U carries mark 2 for Unmeasured influences. The legend lists both categories after the roles."}
 grouped <- metro_dag(attr(p, "metrodag_layout"),
   node_groups = list("Background factors" = c("C", "S"),
     "Unmeasured influences" = "U"),
@@ -170,7 +170,7 @@ reflowed from the original category labels on each output device.
 
 For a single figure with aligned panels and a shared legend:
 
-```{r comparison, fig.width=7, fig.height=4}
+```{r comparison, fig.width=7, fig.height=4, fig.alt="Two panels draw the four-variable graph on the same layout: Unadjusted, where C is a hollow circle, and Total effect of X on Y, where C is a filled square, adjusted for. One legend below both panels explains the symbols."}
 compare_metro_dags(fixed, list(
   Unadjusted = list(exposure = "X", outcome = "Y", unadjusted = TRUE),
   Adjusted = list(exposure = "X", outcome = "Y", adjusted = "C",
