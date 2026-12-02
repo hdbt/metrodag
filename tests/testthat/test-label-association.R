@@ -215,10 +215,12 @@ test_that("a label that reads as another station's moves only to a clean slot", 
 
 test_that("a comparison panel keeps a label off its neighbours when its own station is free", {
   skip_on_cran()
-  # In the 60 mm panels of gallery 01's comparison at 120 mm, the cheapest
-  # slot for "Smoking at baseline" on two lines lies 9 mm out, beside H and
-  # S, where it reads as theirs. The label must go elsewhere, over no
-  # station but its own square.
+  # In the 48 mm panels of gallery 01's comparison at 120 mm, the cheapest
+  # slot for "Smoking at baseline" on two lines in the Adjusted panel lies
+  # 9 mm from D, beside H and S, where it reads as theirs. The label must
+  # go elsewhere, over no station but its own. The reflow puts it on three
+  # lines below X and M, where it still reads as theirs, and in the Crude
+  # panel as I's too; this test allows that.
   # Where it goes depends on the widths of its text, so the figure is drawn
   # on the base pdf() device, as without Cairo, which takes the font metrics
   # of Helvetica on every platform; there the label keeps clear with its
