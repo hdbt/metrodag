@@ -1,4 +1,7 @@
-# Six annotated examples used by the README evaluation gallery.
+# Six annotated examples: the evaluation gallery of the README and the home
+# page. vignettes/articles/gallery.Rmd shows the code that draws each and
+# checks its adjustment set; its build stops if its graphs differ from
+# tests/testthat/helper-gallery.R, which this script reads.
 # From the package root: R CMD INSTALL .
 # Then: Rscript data-raw/annotated_gallery.R
 # Source this file interactively to inspect gallery_plots and gallery_layouts.

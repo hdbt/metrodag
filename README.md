@@ -208,6 +208,7 @@ assumed graph.
 | Need | Argument / function |
 |:---|:---|
 | Different orientation | `direction = "down"`, `"up"`, or `"left"` |
+| Mirror the drawing top to bottom, keeping its padding | `p + ggplot2::scale_y_reverse(expand = ggplot2::layer_scales(p)$y$expand)` |
 | Shorter display names | `labels = c(node_name = "Display name")` |
 | Preserve manual line breaks | `label_wrap = NULL` |
 | Black and white | `style = "monochrome"` |
@@ -224,7 +225,7 @@ assumed graph.
 | Specify temporal ranks | `rank = c(A = 0, B = 1, C = 2)` |
 | Keep repeated measures on one row | `align = list(c("X1", "X2", "X3"))` |
 | Name the ranks, such as survey waves | `rank_labels = c("Baseline", "Wave 1", "Wave 2")` |
-| Distinguish display categories | `node_groups = list("Selection factors" = "S")` |
+| Distinguish display categories | `node_groups = list("Socioeconomic factors" = "C")` |
 | Single- or double-column figure | `save_metro_dag("dag.pdf", p, width = "single")` or `"double"` |
 | Vector output for a journal | `.pdf`, `.svg`, or `.eps` filename |
 | Add a title or caption | `p + ggplot2::labs(title = "...", caption = "...")` |
@@ -239,17 +240,19 @@ size.
 ## Gallery
 
 Six annotated DAGs provide a stable evaluation set for the layout algorithm;
-their edges, labels and roles stay fixed across releases. Browse the images,
-metrics and diagnostics in [the visual review](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/VISUAL_REFINEMENT.md),
-or regenerate them with `Rscript data-raw/annotated_gallery.R`.
+their edges, labels and roles stay fixed across releases. The
+[gallery](https://hdbt.github.io/metrodag/articles/gallery.html) shows each
+with the code that draws it, and says whether the adjustment set drawn meets
+the adjustment criterion. Regenerate the images with
+`Rscript data-raw/annotated_gallery.R`.
 
-[![DAG 4: Statin therapy and vascular events](https://raw.githubusercontent.com/hdbt/metrodag/main/inst/benchmarks/figures/annotated_04_statin_events.png)](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/figures/annotated_04_statin_events.svg)
+[![DAG of statin therapy and vascular events, drawn from left to right: a longer mediation chain with healthy-user confounding. Exposure: Statin therapy given. Outcome: Vascular events. Adjusted: Household income, Comorbidity profile and Age at baseline visit. Unobserved: Health consciousness.](https://raw.githubusercontent.com/hdbt/metrodag/main/inst/benchmarks/figures/annotated_04_statin_events.png)](https://hdbt.github.io/metrodag/articles/gallery.html#statin)
 
 The gallery shows layouts, not recommended analyses. In DAG 4, unmeasured
 health consciousness (dashed) affects both statin therapy and arterial plaques,
 so no set of measured variables meets the adjustment criterion for the total
-effect under this graph; `check_metro_adjustment()` reports this for the set
-drawn.
+effect under this graph, and the set drawn does not either;
+`check_metro_adjustment()` reports this for the set drawn.
 
 ## Documentation
 
@@ -262,7 +265,9 @@ The rendered guides and function reference are on the
 | [Variables and analysis views](https://hdbt.github.io/metrodag/articles/analysis-views.html) | Observability, adjustment, custom groups and research targets; compare analyses and run DAGitty checks |
 | [Publication figures](https://hdbt.github.io/metrodag/articles/publication.html) | Styles, fonts, labels, temporal ranks, alignment, and output dimensions |
 | [Recipes for common causal structures](https://hdbt.github.io/metrodag/articles/recipes.html) | Confounding and mediation, M-bias, instruments, selection bias, measurement error and treatment-confounder feedback, each with explicit roles |
+| [Gallery of annotated DAGs](https://hdbt.github.io/metrodag/articles/gallery.html) | Six larger health-research DAGs with the code that draws them, and whether each adjustment set drawn meets the adjustment criterion |
 | [Coming from ggdag or dagitty](https://hdbt.github.io/metrodag/articles/coming-from-ggdag.html) | Familiar ggdag and dagitty calls in metrodag, drawing each adjustment set you choose, and reporting a DAG |
+| [Frequently asked questions](https://hdbt.github.io/metrodag/articles/faq.html) | Fonts, speed, drafting with `on_error`, and sizing figures in R Markdown and Quarto |
 | [Algorithm and constraints](https://hdbt.github.io/metrodag/articles/algorithm.html) | How the layout heuristic works and where it stops |
 
 Locally, install with `build_vignettes = TRUE` and run:

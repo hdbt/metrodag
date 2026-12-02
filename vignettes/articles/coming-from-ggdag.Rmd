@@ -64,7 +64,7 @@ as they draw it. metrodag keeps drawing and analysis apart:
 The bow-tie DAG below, also called the butterfly, has two minimal adjustment
 sets for the total effect of `X` on `Y`. `Z3` is a common cause of `X` and
 `Y`, and also a collider on the path `X <- Z1 -> Z3 <- Z2 -> Y`. Adjusting for
-`Z3` closes the other back-door paths, which all pass through it, but opens
+`Z3` closes the other backdoor paths, which all pass through it, but opens
 that one, which `Z1` or `Z2` then closes. Ding and Miratrix (2015) discuss the
 bias this structure creates when `Z1` and `Z2` are not measured.
 
