@@ -145,7 +145,7 @@ Title the role legend with \code{metro_style(legend_title = )} or
 \code{ggplot2::labs(shape = )}. The role legend and \code{edge_legend} use the
 shape and linetype scales, which layers added to the plot should not
 map. A shape scale added to the plot keeps the legend's labels unless it
-is given labels of its own, but only where MetroDAG draws the plot: in a
+is given labels of its own, but only where metrodag draws the plot: in a
 patchwork composition, which patchwork draws, such a scale shows the
 keys' internal names, such as \code{"exposure"} and \code{".metro_group_1"}. Place
 the plot there with \code{patchwork::wrap_elements(full = as_metro_grob(p))},

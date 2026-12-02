@@ -13,9 +13,9 @@ metro_graph(nodes, edges = NULL)
 Other columns are retained as edge attributes. NULL creates isolated nodes.}
 }
 \value{
-A validated directed acyclic igraph, accepted by every MetroDAG graph
-entry point. Input tables are not modified. Duplicate edges and cycles are
-rejected rather than simplified.
+A validated directed acyclic igraph, accepted by every function of
+metrodag that takes a graph. Input tables are not modified. Duplicate
+edges and cycles are rejected rather than simplified.
 }
 \description{
 Builds a validated graph from a table of variables and a table of arrows.

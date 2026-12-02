@@ -15,9 +15,9 @@
 #' @param nodes A data frame with a unique, non-missing, non-empty `name` column.
 #' @param edges A data frame with `from` and `to` columns naming existing nodes.
 #'   Other columns are retained as edge attributes. NULL creates isolated nodes.
-#' @return A validated directed acyclic igraph, accepted by every MetroDAG graph
-#'   entry point. Input tables are not modified. Duplicate edges and cycles are
-#'   rejected rather than simplified.
+#' @return A validated directed acyclic igraph, accepted by every function of
+#'   metrodag that takes a graph. Input tables are not modified. Duplicate
+#'   edges and cycles are rejected rather than simplified.
 #' @family functions to create and draw a DAG
 #' @examples
 #' nodes <- data.frame(name = c("X", "Y", "I"),
