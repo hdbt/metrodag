@@ -15,6 +15,21 @@
   testthat::local_mocked_bindings(.metro_device_without_fallback = function(...) device,
     .metro_font_glyphs = glyphs, .package = "metrodag", .env = env)
 
+# R CMD check --as-cran sets _R_CHECK_MBCS_CONVERSION_FAILURE_. From R 4.4,
+# the base pdf() and postscript() devices then stop with an error, instead of
+# a warning, at a character that their encoding lacks, whether they measure
+# text or draw it. Unless iconv() finds a near equivalent, as Windows does
+# for a subscript in the encoding that pdf() uses there by default, no
+# figure with such text can then be drawn on them, with or without metrodag.
+# The tests below draw such text on these devices on purpose, so they unset
+# the variable until the test ends, as in an ordinary session.
+.without_conversion_check <- function(env = parent.frame()) {
+  value <- Sys.getenv("_R_CHECK_MBCS_CONVERSION_FAILURE_", NA)
+  Sys.unsetenv("_R_CHECK_MBCS_CONVERSION_FAILURE_")
+  restore <- function() if (!is.na(value)) Sys.setenv(`_R_CHECK_MBCS_CONVERSION_FAILURE_` = value)
+  do.call(on.exit, list(as.call(list(restore)), add = TRUE), envir = env)
+}
+
 test_that("text outside Latin-1 warns on a device without font fallback", {
   skip_if_not_installed("svglite")
   .without_fallback()
@@ -293,9 +308,11 @@ test_that("rank headers drawn without the final theme are taken as text of an un
 
 test_that("the base pdf() device reports text outside Latin-1", {
   # The device test is not replaced here: pdf() has no font fallback on any
-  # platform. It also warns about each character it cannot encode.
+  # platform. Its encoding here is Latin-1, the default on Linux, in which no
+  # platform converts the subscript, and R may warn about it.
+  .without_conversion_check()
   p <- plot_metro_dag(.glyph_chain(), labels = c(A = "A\u2080"), legend = FALSE)
-  grDevices::pdf(NULL, width = 7, height = 3)
+  grDevices::pdf(NULL, width = 7, height = 3, encoding = "ISOLatin1")
   on.exit(grDevices::dev.off(), add = TRUE)
   warnings <- list()
   withCallingHandlers(print(p), warning = function(w) {
@@ -323,20 +340,28 @@ test_that("a knitr chunk is checked for the devices that it names", {
     unlink(directory, recursive = TRUE)
   }, add = TRUE)
   knitr::opts_chunk$set(fig.path = paste0(directory, "/plot-"))
+  .without_conversion_check()
   p <- plot_metro_dag(.glyph_chain(), labels = c(A = "A\u2080"), legend = FALSE)
   file <- file.path(directory, "saved.pdf")
   env <- environment()
-  knit <- function(...) paste(knitr::knit(text = c(...), envir = env, quiet = TRUE), collapse = "\n")
+  # The output of a chunk shows the warnings given while it runs, wrapped at
+  # spaces. R's own warnings about the subscript, given where pdf() cannot
+  # encode it, as on Linux, name it by its code point too, so the check looks
+  # for a word of metrodag's warning. R's warnings while knitr writes a PDF
+  # figure, after the chunk has run, are not checked.
+  knit <- function(...) suppressWarnings(paste(knitr::knit(text = c(...), envir = env, quiet = TRUE),
+    collapse = "\n"))
+  ours <- "single-byte"
   # knitr draws these chunks on pdf(NULL), and their figures with tiff() and
   # jpeg(), bitmap devices, which are not checked.
-  expect_false(grepl("(U+2080)", knit("```{r, dev = 'tiff'}", "p", "```"), fixed = TRUE))
-  expect_false(grepl("(U+2080)", knit("```{r, dev = 'jpeg'}", "p", "```"), fixed = TRUE))
+  expect_false(grepl(ours, knit("```{r, dev = 'tiff'}", "p", "```"), fixed = TRUE))
+  expect_false(grepl(ours, knit("```{r, dev = 'jpeg'}", "p", "```"), fixed = TRUE))
   # The base pdf() device is checked, whether it is the chunk's device or one
   # that the chunk opens with a file.
-  expect_match(knit("```{r, dev = 'pdf'}", "p", "```"), "(U+2080)", fixed = TRUE)
-  expect_match(knit("```{r, dev = c('png', 'pdf')}", "p", "```"), "(U+2080)", fixed = TRUE)
+  expect_match(knit("```{r, dev = 'pdf'}", "p", "```"), ours, fixed = TRUE)
+  expect_match(knit("```{r, dev = c('png', 'pdf')}", "p", "```"), ours, fixed = TRUE)
   expect_match(knit("```{r, dev = 'tiff'}", "grDevices::pdf(file)", "print(p)", "invisible(grDevices::dev.off())",
-    "```"), "(U+2080)", fixed = TRUE)
+    "```"), ours, fixed = TRUE)
 })
 
 test_that("the devices without font fallback are the base ones and Cairo ones without Pango", {
