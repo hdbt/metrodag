@@ -227,7 +227,7 @@
 #'   Coordinate and scale limits must retain all stations, routes and arrowheads;
 #'   clipping away part of the graph produces an error at draw time.
 #'   The plot has an alt text (`ggplot2::labs(alt = )`), which
-#'   `ggplot2::get_alt_text()` returns, for example to Shiny's `renderPlot()`.
+#'   `ggplot2::get_alt_text()` returns, for example to `shiny::renderPlot()`.
 #'   It gives the numbers of variables and arrows and the roles of the
 #'   analysis, by display label, and infers nothing; at most five variables
 #'   are named for each role. Add `ggplot2::labs(alt = ...)` to replace it.

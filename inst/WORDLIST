@@ -1,5 +1,4 @@
 ALDH
-Analyze
 Bidirected
 CMD
 DAGitty
@@ -18,7 +17,6 @@ LZW
 Lifecycle
 Liśkiewicz
 MetroDAG
-MetroDAG's
 Metrodag's
 Miratrix
 Naimi
@@ -42,10 +40,9 @@ Toda
 VanderWeele
 Vansteelandt
 XQuartz
-barycenter
+alt
 bidirected
 camelCase
-centers
 cff
 cleanup
 confounder
@@ -53,7 +50,6 @@ covariate's
 cowplot
 dagitty
 dagitty's
-deduplicate
 doi
 dyw
 eps
@@ -100,4 +96,3 @@ testthat's
 tidygraph
 unrelaxed
 writable
-lung cancer

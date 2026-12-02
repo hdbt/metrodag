@@ -243,7 +243,7 @@ ggplot2's last plot, so \code{ggsave()} without \code{plot} retains its renderin
 Coordinate and scale limits must retain all stations, routes and arrowheads;
 clipping away part of the graph produces an error at draw time.
 The plot has an alt text (\code{ggplot2::labs(alt = )}), which
-\code{ggplot2::get_alt_text()} returns, for example to Shiny's \code{renderPlot()}.
+\code{ggplot2::get_alt_text()} returns, for example to \code{shiny::renderPlot()}.
 It gives the numbers of variables and arrows and the roles of the
 analysis, by display label, and infers nothing; at most five variables
 are named for each role. Add \code{ggplot2::labs(alt = ...)} to replace it.
