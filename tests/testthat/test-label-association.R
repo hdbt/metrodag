@@ -216,17 +216,30 @@ test_that("a label that reads as another station's moves only to a clean slot", 
 test_that("a comparison panel keeps a label off its neighbours when its own station is free", {
   skip_on_cran()
   # In the 60 mm panels of gallery 01's comparison at 120 mm, the cheapest
-  # slot for "Smoking at baseline" lies 9 mm out, beside H and S. The label
-  # goes over its own square instead, as on main, and over no other station.
+  # slot for "Smoking at baseline" on two lines lies 9 mm out, beside H and
+  # S, where it reads as theirs. The label must go elsewhere, over no
+  # station but its own square.
+  # Where it goes depends on the widths of its text, so the figure is drawn
+  # on the base pdf() device, as without Cairo, which takes the font metrics
+  # of Helvetica on every platform; there the label keeps clear with its
+  # text 5% narrower or wider. A PNG is drawn in the platform's font: by
+  # ragg where the tests can load it, as under covr, but not under R CMD
+  # check --as-cran, which hides packages that metrodag does not declare,
+  # and by grDevices::png() otherwise. Drawn by ragg in Bitstream Vera Sans,
+  # whose letter widths DejaVu Sans keeps, the label covers station I, 0.2%
+  # of its width from keeping clear.
+  testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
   example <- .metro_gallery_examples[[1L]]
   roles <- example[intersect(names(example), c("exposure", "outcome", "adjusted", "unobserved"))]
   p <- compare_metro_dags(example$edges, list(Adjusted = roles,
     Crude = list(exposure = example$exposure, outcome = example$outcome)), labels = example$labels)
-  issues <- diagnose_metro_dag(p, width = 120, device = "png", dpi = 150)$issues
-  expect_false(any(issues$type == "label_association" & issues$node == "D" &
-    issues$other_node %in% c("H", "S")))
+  report <- diagnose_metro_dag(p, width = 120, device = "pdf")
+  expect_identical(nrow(report$panels), 2L)
+  issues <- report$issues
+  association <- issues[issues$type == "label_association" & issues$node == "D", ]
+  expect_identical(intersect(association$other_node, c("H", "S")), character())
   station <- issues[issues$type == "label_station" & issues$node == "D", ]
-  expect_true(all(station$other_node == "D"))
+  expect_identical(setdiff(station$other_node, "D"), character())
 })
 
 test_that("label placement keeps labels beside their own stations at single-column width", {
