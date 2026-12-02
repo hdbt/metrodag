@@ -233,3 +233,11 @@ p <- metro_dag(metrodag_examples("chain"))
 report <- diagnose_metro_dag(p, width = 85)
 report$issues
 }
+\seealso{
+Other functions to inspect and export figures: 
+\code{\link{as_metro_grob}()},
+\code{\link{count_crossings}()},
+\code{\link{layout_metrics}()},
+\code{\link{save_metro_dag}()}
+}
+\concept{functions to inspect and export figures}

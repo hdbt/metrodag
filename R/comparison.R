@@ -38,6 +38,7 @@
 #'   Failed construction preserves the previous last plot. Printing accepts
 #'   `newpage` and `vp`, as for single MetroDAG plots, to compose comparisons
 #'   in [grid::viewport()] regions.
+#' @family functions to compare analyses and check adjustment
 #' @examples
 #' edges <- data.frame(from = c("C", "C", "X"), to = c("X", "Y", "Y"))
 #' views <- list(

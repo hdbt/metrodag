@@ -43,3 +43,11 @@ g <- as_metro_grob(p)
 grid::grid.newpage()
 grid::grid.draw(g)
 }
+\seealso{
+Other functions to inspect and export figures: 
+\code{\link{count_crossings}()},
+\code{\link{diagnose_metro_dag}()},
+\code{\link{layout_metrics}()},
+\code{\link{save_metro_dag}()}
+}
+\concept{functions to inspect and export figures}

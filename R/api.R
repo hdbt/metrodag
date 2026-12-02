@@ -36,6 +36,7 @@
 #' @return A ggplot. Its `metrodag_layout` attribute contains the geometry and
 #'   the display labels; `metrodag_analysis` records the selected roles,
 #'   adjustment set and target label.
+#' @family functions to create and draw a DAG
 #' @examples
 #' g <- metrodag_examples("causal")
 #' p <- metro_dag(g, exposure = "X", outcome = "Y", unobserved = "U",
@@ -163,6 +164,7 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #'   installed; otherwise [grDevices::svg()] draws text as outlines, which
 #'   cannot be edited or searched, and a warning says so.
 #' @return Invisibly, the output filename.
+#' @family functions to inspect and export figures
 #' @examples
 #' p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y")
 #' out <- tempfile(fileext = ".pdf")

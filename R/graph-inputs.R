@@ -18,6 +18,7 @@
 #' @return A validated directed acyclic igraph, accepted by every MetroDAG graph
 #'   entry point. Input tables are not modified. Duplicate edges and cycles are
 #'   rejected rather than simplified.
+#' @family functions to create and draw a DAG
 #' @examples
 #' nodes <- data.frame(name = c("X", "Y", "I"),
 #'   label = c("Exposure", "Outcome", "Isolated variable"),
@@ -93,6 +94,7 @@ metro_graph <- function(nodes, edges = NULL) .metro_graph(nodes, edges)
 #'   only 0/1 or FALSE/TRUE, with unique, non-missing, non-empty row/column names.
 #' @return A validated directed acyclic igraph. Matrix values and names are not
 #'   modified. Self-loops and other cycles are rejected.
+#' @family functions to create and draw a DAG
 #' @examples
 #' adjacency <- matrix(0L, 3, 3, dimnames = list(c("X", "Y", "I"), c("X", "Y", "I")))
 #' adjacency["X", "Y"] <- 1L

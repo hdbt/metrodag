@@ -55,3 +55,9 @@ if (requireNamespace("dagitty", quietly = TRUE)) {
   check_metro_adjustment(g, exposure = "X", outcome = "Y", adjusted = "C")
 }
 }
+\seealso{
+Other functions to compare analyses and check adjustment: 
+\code{\link{compare_metro_dags}()},
+\code{\link{highlight_paths}()}
+}
+\concept{functions to compare analyses and check adjustment}

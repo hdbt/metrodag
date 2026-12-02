@@ -60,3 +60,11 @@ same graph.
 layout <- layout_metro_dag(metrodag_examples("causal"))
 layout_metrics(layout)
 }
+\seealso{
+Other functions to inspect and export figures: 
+\code{\link{as_metro_grob}()},
+\code{\link{count_crossings}()},
+\code{\link{diagnose_metro_dag}()},
+\code{\link{save_metro_dag}()}
+}
+\concept{functions to inspect and export figures}

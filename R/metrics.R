@@ -105,6 +105,7 @@
 #'   within each edge; otherwise input row order is used.
 #' @return A single non-negative integer: the number of crossings between
 #'   routes of different edges.
+#' @family functions to inspect and export figures
 #' @examples
 #' layout <- layout_metro_dag(metrodag_examples("diamond"))
 #' count_crossings(layout)
@@ -444,6 +445,7 @@ count_crossings <- function(x) {
 #'     height).
 #'   * `node_spacing_variance`, `directional_consistency`, `overlap_segments`,
 #'     `shared_track_length`, `node_edge_collisions`: as described above.
+#' @family functions to inspect and export figures
 #' @examples
 #' layout <- layout_metro_dag(metrodag_examples("causal"))
 #' layout_metrics(layout)

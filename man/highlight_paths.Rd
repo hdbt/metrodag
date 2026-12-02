@@ -88,3 +88,9 @@ if (requireNamespace("dagitty", quietly = TRUE)) {
   attr(highlight_paths(p), "metrodag_paths")
 }
 }
+\seealso{
+Other functions to compare analyses and check adjustment: 
+\code{\link{check_metro_adjustment}()},
+\code{\link{compare_metro_dags}()}
+}
+\concept{functions to compare analyses and check adjustment}

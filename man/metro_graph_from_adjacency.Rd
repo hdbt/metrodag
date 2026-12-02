@@ -34,3 +34,13 @@ adjacency <- matrix(0L, 3, 3, dimnames = list(c("X", "Y", "I"), c("X", "Y", "I")
 adjacency["X", "Y"] <- 1L
 metro_dag(metro_graph_from_adjacency(adjacency), exposure = "X", outcome = "Y")
 }
+\seealso{
+Other functions to create and draw a DAG: 
+\code{\link{layout_metro_dag}()},
+\code{\link{metro_dag}()},
+\code{\link{metro_graph}()},
+\code{\link{metro_style}()},
+\code{\link{metrodag_examples}()},
+\code{\link{plot_metro_dag}()}
+}
+\concept{functions to create and draw a DAG}

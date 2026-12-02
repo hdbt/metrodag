@@ -68,6 +68,7 @@
 #'   stopped at `limit` for some pair and may have missed a path to
 #'   highlight. Bidirected arcs drawn as hidden latent variables appear as
 #'   `<->` in the path text.
+#' @family functions to compare analyses and check adjustment
 #' @examples
 #' if (requireNamespace("dagitty", quietly = TRUE)) {
 #'   p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y",

@@ -157,6 +157,7 @@
 #'   nothing to refine, such as the half-grid pass when every arrow is
 #'   straight) or was `"disabled"`.
 #'   Printing the layout lists the stages its work budgets skipped.
+#' @family functions to create and draw a DAG
 #' @examples
 #' layout <- layout_metro_dag(metrodag_examples("long_edge"))
 #' layout

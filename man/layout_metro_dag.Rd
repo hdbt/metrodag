@@ -206,3 +206,13 @@ panel <- layout_metro_dag(waves, rank = c(X1 = 1, Y1 = 1, X2 = 2, Y2 = 2),
   align = list(c("X1", "X2"), c("Y1", "Y2")))
 plot_metro_dag(panel, rank_labels = c("1" = "Wave 1", "2" = "Wave 2"))
 }
+\seealso{
+Other functions to create and draw a DAG: 
+\code{\link{metro_dag}()},
+\code{\link{metro_graph}()},
+\code{\link{metro_graph_from_adjacency}()},
+\code{\link{metro_style}()},
+\code{\link{metrodag_examples}()},
+\code{\link{plot_metro_dag}()}
+}
+\concept{functions to create and draw a DAG}

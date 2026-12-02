@@ -89,6 +89,7 @@
 #'   as in [metro_dag()].
 #' @return A `metrodag_adjustment_check` list with `valid`, `effect`, `exposure`,
 #'   `outcome`, and `adjusted`. `valid` is DAGitty's logical criterion result.
+#' @family functions to compare analyses and check adjustment
 #' @examples
 #' if (requireNamespace("dagitty", quietly = TRUE)) {
 #'   g <- dagitty::dagitty("dag { C -> X; C -> Y; X -> Y }")

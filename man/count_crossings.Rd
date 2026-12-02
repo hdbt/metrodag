@@ -43,3 +43,11 @@ layout <- layout_metro_dag(metrodag_examples("diamond"))
 count_crossings(layout)
 count_crossings(layout$edges)
 }
+\seealso{
+Other functions to inspect and export figures: 
+\code{\link{as_metro_grob}()},
+\code{\link{diagnose_metro_dag}()},
+\code{\link{layout_metrics}()},
+\code{\link{save_metro_dag}()}
+}
+\concept{functions to inspect and export figures}

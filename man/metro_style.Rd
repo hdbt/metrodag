@@ -135,3 +135,13 @@ journal
 metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y",
   style = journal)
 }
+\seealso{
+Other functions to create and draw a DAG: 
+\code{\link{layout_metro_dag}()},
+\code{\link{metro_dag}()},
+\code{\link{metro_graph}()},
+\code{\link{metro_graph_from_adjacency}()},
+\code{\link{metrodag_examples}()},
+\code{\link{plot_metro_dag}()}
+}
+\concept{functions to create and draw a DAG}

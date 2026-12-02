@@ -74,3 +74,9 @@ views <- list(
 )
 compare_metro_dags(edges, views)
 }
+\seealso{
+Other functions to compare analyses and check adjustment: 
+\code{\link{check_metro_adjustment}()},
+\code{\link{highlight_paths}()}
+}
+\concept{functions to compare analyses and check adjustment}

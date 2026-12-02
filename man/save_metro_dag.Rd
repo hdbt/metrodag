@@ -119,3 +119,11 @@ save_metro_dag(out, p)
 save_metro_dag("dag.svg", p, width = "single", path = tempdir())
 unlink(c(out, file.path(tempdir(), "dag.svg")))
 }
+\seealso{
+Other functions to inspect and export figures: 
+\code{\link{as_metro_grob}()},
+\code{\link{count_crossings}()},
+\code{\link{diagnose_metro_dag}()},
+\code{\link{layout_metrics}()}
+}
+\concept{functions to inspect and export figures}

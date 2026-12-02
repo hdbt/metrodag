@@ -28,6 +28,7 @@
 #'   generator included.
 #' @return A directed acyclic `igraph` object with named nodes and no other
 #'   node or edge attributes.
+#' @family functions to create and draw a DAG
 #' @examples
 #' metrodag_examples("causal")
 #' metro_dag(metrodag_examples("collider"))

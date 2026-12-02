@@ -226,6 +226,7 @@
 #'   ggplot2's last plot, so `ggsave()` without `plot` retains its rendering.
 #'   Coordinate and scale limits must retain all stations, routes and arrowheads;
 #'   clipping away part of the graph produces an error at draw time.
+#' @family functions to create and draw a DAG
 #' @examples
 #' layout <- layout_metro_dag(metrodag_examples("causal"))
 #' plot_metro_dag(layout, exposure = "X", outcome = "Y", unobserved = "U")

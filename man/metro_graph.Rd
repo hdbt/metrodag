@@ -37,3 +37,13 @@ nodes <- data.frame(name = c("X", "Y", "I"),
 g <- metro_graph(nodes, data.frame(from = "X", to = "Y"))
 metro_dag(g)
 }
+\seealso{
+Other functions to create and draw a DAG: 
+\code{\link{layout_metro_dag}()},
+\code{\link{metro_dag}()},
+\code{\link{metro_graph_from_adjacency}()},
+\code{\link{metro_style}()},
+\code{\link{metrodag_examples}()},
+\code{\link{plot_metro_dag}()}
+}
+\concept{functions to create and draw a DAG}

@@ -643,6 +643,7 @@
 #'   NULL when no size up to that search fits or no estimate is available, as
 #'   for patchwork compositions. An empty issues table means
 #'   no conflicts were detected; it does not prove an optimal layout.
+#' @family functions to inspect and export figures
 #' @examples
 #' p <- metro_dag(metrodag_examples("chain"))
 #' report <- diagnose_metro_dag(p, width = 85)

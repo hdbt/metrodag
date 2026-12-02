@@ -50,3 +50,13 @@ metrodag_examples("causal")
 metro_dag(metrodag_examples("collider"))
 metrodag_examples("random", n = 8, probability = 0.3, seed = 2)
 }
+\seealso{
+Other functions to create and draw a DAG: 
+\code{\link{layout_metro_dag}()},
+\code{\link{metro_dag}()},
+\code{\link{metro_graph}()},
+\code{\link{metro_graph_from_adjacency}()},
+\code{\link{metro_style}()},
+\code{\link{plot_metro_dag}()}
+}
+\concept{functions to create and draw a DAG}
