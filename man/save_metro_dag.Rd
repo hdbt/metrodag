@@ -66,7 +66,9 @@ label; \code{"warn"} writes what fits,
 marked in one corner (for example "Incomplete: 2 arrows not drawn"),
 and warns. Text that runs off the page is written as it is drawn and is
 not marked. Printing only warns about such text, and printing a
-patchwork composition checks only the labels of its MetroDAG plots.}
+patchwork composition checks only the labels of the MetroDAG plots
+added to it directly; a plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}} checks all
+its own text.}
 }
 \value{
 Invisibly, the output filename.

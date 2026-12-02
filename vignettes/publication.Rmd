@@ -346,8 +346,9 @@ composition, and the composition's own titles, are measured against the
 whole page. Printing only warns about such text, so that a small preview pane
 still shows the figure, and `on_error = "warn"` writes it as it is drawn,
 without a mark. Printing or knitting a composition, which patchwork draws,
-checks only the labels of its MetroDAG plots; `diagnose_metro_dag()`, as
-above, checks all its text.
+checks only the labels of the MetroDAG plots added to it directly; a plot
+placed with `as_metro_grob()` checks all its own text. `diagnose_metro_dag()`,
+as above, checks all the text of the composition.
 
 ## Diagnose problems systematically
 

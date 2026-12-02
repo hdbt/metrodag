@@ -536,7 +536,7 @@ test_that("an export refuses the text of a composition that runs off the page, a
   expect_match(issue$message, "^The legend runs past the left and right edges of the page")
 })
 
-test_that("printing a composition checks only the labels of its MetroDAG plots", {
+test_that("printing a composition checks only the labels of the MetroDAG plots added to it directly", {
   skip_if_not_installed("patchwork")
   skip_if_not_installed("svglite")
   skip_if(utils::packageVersion("ggplot2") < "3.5.2", "patchwork needs ggplot2 3.5.2 or later")
@@ -566,6 +566,20 @@ test_that("printing a composition checks only the labels of its MetroDAG plots",
   printed <- drawn(print(nudged + plain))
   expect_identical(printed$node[printed$type == "text_bounds"], "C")
   expect_identical(unique(printed$severity[printed$type == "text_bounds"]), "warning")
+  # A plot placed with as_metro_grob() checks all its own text, as it does
+  # when printed alone. The dotted arrow's legend entry runs off the page
+  # either way, but only such a plot reports it.
+  legend <- do.call(metro_dag, c(list(.text_causal(), exposure = "X", outcome = "Y"), .text_edge))
+  entry <- "Assumed, uncertain, from earlier work in another cohort"
+  printed <- drawn(print(plain + legend))
+  expect_false("text_bounds" %in% printed$type)
+  expect_true(entry %in% .text_off_page(file))
+  printed <- drawn(print(plain + patchwork::wrap_elements(full = as_metro_grob(legend))))
+  issue <- printed[printed$type == "text_bounds", , drop = FALSE]
+  expect_identical(nrow(issue), 1L)
+  expect_match(issue$message, "^The legend runs [0-9.]+ mm past the right edge of the page")
+  expect_identical(issue$severity, "warning")
+  expect_true(entry %in% .text_off_page(file))
 })
 
 test_that("the legends that a composition collects into a guide area are checked as one legend", {
