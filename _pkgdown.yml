@@ -37,6 +37,7 @@ articles:
       - articles/recipes
       - articles/gallery
       - articles/coming-from-ggdag
+      - articles/faq
   - title: Technical background
     navbar: Technical background
     contents:

@@ -1,0 +1,238 @@
+---
+title: "Frequently asked questions"
+description: "Fonts, speed, drafting with on_error, and sizing figures in R Markdown and Quarto."
+---
+
+```{r setup, include = FALSE}
+# pkgdown sets fig.asp for articles, which would override each chunk's
+# fig.height.
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", error = FALSE,
+  fig.width = 7, fig.height = 3, fig.asp = NULL, fig.align = "center",
+  dev = if (requireNamespace("svglite", quietly = TRUE)) "svglite" else "png",
+  fig.ext = if (requireNamespace("svglite", quietly = TRUE)) "svg" else "png",
+  dev.args = list(bg = "white"))
+library(metrodag)
+has_systemfonts <- requireNamespace("systemfonts", quietly = TRUE)
+```
+
+The answers use the smoking example of
+[Getting started](../articles/metrodag.html):
+
+```{r graph}
+edges <- data.frame(
+  from = c("C", "C", "X", "X", "M"),
+  to   = c("X", "Y", "M", "Y", "Y")
+)
+display_labels <- c(C = "Socioeconomic background", X = "Cigarettes per day",
+  M = "Tar deposits", Y = "Lung cancer")
+```
+
+## Fonts
+
+### Which fonts can I use?
+
+`family` takes the generic families `"sans"` (the default), `"serif"` and
+`"mono"`, or the name of an installed font family. Each device maps the
+generic families to a font of its own, so they can look different in PDF,
+SVG and PNG files. Any other family must be installed on the computer that
+draws the figure. The optional systemfonts package lists the families that it
+finds:
+
+```{r font-list, eval = FALSE}
+sort(unique(systemfonts::system_fonts()$family))
+```
+
+Name a family rather than one of its styles: on Windows, devices draw
+`"Arial Black"` in Arial.
+
+### What happens when a font is not installed?
+
+Devices draw the text in another font without saying so, and labels are
+measured in that font. With systemfonts installed, metrodag warns when it
+cannot find the family, and names the font that it finds instead:
+
+```{r font-missing, eval = has_systemfonts}
+p <- metro_dag(edges, labels = display_labels, family = "No Such Font")
+```
+
+Check the spelling, install the font, or use a generic family. Without
+systemfonts, metrodag does not check the family.
+
+### Why can I not edit or search the text of my SVG file?
+
+`save_metro_dag()` writes SVG files with the optional svglite package. svglite
+keeps text as text: it can be edited and searched, and the program that shows
+the file draws it in the font that the file names. If that program lacks the
+font, it uses another, whose letters can be wider than those that metrodag
+measured. Without svglite, `save_metro_dag()` uses `grDevices::svg()`, which
+draws every letter as an outline in the font that it measured, and warns: the
+file looks the same everywhere, but its text cannot be edited or searched.
+Install svglite to keep text editable:
+
+```{r install-svglite, eval = FALSE}
+install.packages("svglite")
+```
+
+### Why are some characters drawn as boxes or dots?
+
+Text outside Latin-1, such as subscript digits or Chinese, Hebrew or Arabic
+script, can be drawn wrongly by some devices, without an error. The base
+`pdf()` and `postscript()` devices draw such characters as dots or similar
+characters. On Windows and macOS, the Cairo devices that `save_metro_dag()`
+uses for PDF and EPS files draw a character that the font lacks as an empty
+box, and draw right-to-left text reversed. metrodag warns about such text,
+and `diagnose_metro_dag()` lists it as `text_glyph`:
+
+```{r glyphs, eval = FALSE}
+subscripts <- metro_dag(edges, labels = c(X = "X₁", Y = "Y₂"))
+save_metro_dag("subscripts.pdf", subscripts)  # warns where the font lacks them
+save_metro_dag("subscripts.svg", subscripts)  # svglite: no warning
+```
+
+Save such figures as SVG with svglite or as PNG with ragg, which fall back to
+other fonts, or choose a `family` whose font has the characters. In R
+Markdown and Quarto, use a device such as `dev = "ragg_png"`, or
+`dev = "svglite"` for HTML output. The
+[publication guide](../articles/publication.html#export-at-the-intended-dimensions)
+explains which devices draw which characters.
+
+## Speed
+
+### Why does `metro_dag()` take a few seconds?
+
+Most of the time goes into the layout: ordering the variables to reduce
+crossings, and routing every arrow, in passes whose work is bounded. Drawing
+a layout that exists is quick. So compute the layout once, and reuse it for
+every view of the graph, every style and every size. Roles, labels and styles
+never move a node or an arrow:
+
+```{r reuse}
+fixed <- layout_metro_dag(edges)
+crude <- metro_dag(fixed, labels = display_labels,
+  exposure = "X", outcome = "Y", unadjusted = TRUE)
+adjusted <- metro_dag(fixed, labels = display_labels,
+  exposure = "X", outcome = "Y", adjusted = "C")
+```
+
+A plot keeps its layout in `attr(p, "metrodag_layout")`, and
+`compare_metro_dags()` lays out the graph once for all its views.
+
+### Can I keep a layout between R sessions?
+
+Yes. A layout is an ordinary R object: save it with `saveRDS()` and read it
+back with `readRDS()`, and figures drawn from it keep its geometry.
+
+```{r keep-layout}
+file <- tempfile(fileext = ".rds")
+saveRDS(fixed, file)
+restored <- readRDS(file)
+identical(restored$nodes, fixed$nodes)
+```
+
+A saved layout keeps the geometry that it was computed with. A later version
+of metrodag can lay out the same graph differently; compute the layout again
+after an update to get the new one.
+
+### How do I avoid computing the layout each time I knit?
+
+knitr's chunk option `cache = TRUE` saves the objects that a chunk creates
+and reuses them as long as the chunk's code does not change. Compute the
+layout in a cached chunk, together with the graph, so that changing an arrow
+changes the chunk and computes the layout again. `cache.extra` computes it
+again when metrodag is updated too:
+
+````markdown
+`r ''````{r layout, cache = TRUE, cache.extra = packageVersion("metrodag")}
+edges <- data.frame(
+  from = c("C", "C", "X", "X", "M"),
+  to   = c("X", "Y", "M", "Y", "Y")
+)
+fixed <- layout_metro_dag(edges)
+```
+````
+
+Draw the figures from `fixed` in chunks that are not cached.
+
+## Drafting
+
+### My figure does not appear in a small plot pane. What can I do?
+
+A figure that cannot fit every arrow and station at the size of the device
+stops with an error that says how large it must be. Enlarge the pane, or,
+while drafting, pass `on_error = "warn"`: the figure is drawn with what fits,
+the problems are reported once, and a mark in one corner says what is
+missing. Here the dense example is drawn 2 inches wide:
+
+```{r draft, fig.width = 2, fig.height = 1.6, fig.alt = "A small drawing of the dense example with a mark in one corner saying that it is incomplete."}
+draft <- metro_dag(metrodag_examples("dense"), on_error = "warn")
+draft
+```
+
+Use `on_error = "warn"` only for drafts. A figure drawn this way can leave out
+arrows, which would read as assumptions that the graph does not make.
+`save_metro_dag()` refuses to write a figure that does not fit, even one made
+with `on_error = "warn"`, unless the export is given `on_error = "warn"` too,
+and then marks the file in the same way. Before you export the final figure,
+check it at its final size with `diagnose_metro_dag()`, as the
+[publication guide](../articles/publication.html#when-a-figure-does-not-fit)
+shows, and export it without `on_error`.
+
+## Figures in R Markdown and Quarto
+
+### Why does my figure have blank space above and below, or not fit?
+
+knitr draws a figure at the chunk's `fig.width` and `fig.height`, and
+metrodag places the labels at that size. `save_metro_dag()` chooses the
+height of a figure from its width; knitr does not, so a `fig.height` set by
+hand can leave blank space or be too short. There are two ways to give the
+chunk the height that the figure needs.
+
+Ask `diagnose_metro_dag()` for the dimensions at the chunk's width, in the
+format of the document's device: `"svg"` for `dev = "svglite"`, `"png"` for
+PNG devices. `dimensions` is in millimetres, and its height is the automatic
+height that `save_metro_dag()` would choose:
+
+```{r figure-size}
+p <- metro_dag(fixed, labels = display_labels,
+  exposure = "X", outcome = "Y", adjusted = "C")
+size <- diagnose_metro_dag(p, width = 7, units = "in", device = "svg")$dimensions
+size
+fig_height <- size[["height"]] / 25.4
+```
+
+Then pass that height to the chunk that draws the figure, with
+`fig.width = 7, fig.height = fig_height` in its header:
+
+```{r figure-sized, fig.width = 7, fig.height = fig_height, fig.alt = "The labelled smoking DAG drawn at the automatic height for a 7-inch width."}
+p
+```
+
+Or export the figure and include the file, so that the document shows
+exactly the file that you export. Create the folder first; `out.width` sets
+the width at which the document shows it:
+
+```{r include-file, eval = FALSE}
+dir.create("figures", showWarnings = FALSE)
+save_metro_dag("figures/smoking.svg", p, width = 180)
+knitr::include_graphics("figures/smoking.svg")
+```
+
+Use an SVG or PNG file for HTML output, and a PDF or PNG file for PDF
+documents.
+
+### Which device should I use on Windows?
+
+For HTML documents, knitr draws figures with `png()`, which on Windows uses
+the Windows GDI. Use the ragg device, which `save_metro_dag()` also uses for
+PNG files when ragg is installed, or svglite for HTML output, so that the
+figure in the document is drawn as the file that you export:
+
+```{r knitr-device, eval = FALSE}
+knitr::opts_chunk$set(dev = "ragg_png")
+# or, for HTML output
+knitr::opts_chunk$set(dev = "svglite", fig.ext = "svg")
+```
+
+Both need their packages, ragg and svglite. They also draw characters that
+the font lacks from other fonts, which `png()` on Windows, and `pdf()`, the
+default device for PDF documents, do not always do.

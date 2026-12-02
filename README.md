@@ -266,6 +266,7 @@ The rendered guides and function reference are on the
 | [Recipes for common causal structures](https://hdbt.github.io/metrodag/articles/recipes.html) | Confounding and mediation, M-bias, instruments, selection bias, measurement error and treatment-confounder feedback, each with explicit roles |
 | [Gallery of annotated DAGs](https://hdbt.github.io/metrodag/articles/gallery.html) | Six larger health-research DAGs with the code that draws them, and whether each adjustment set drawn meets the adjustment criterion |
 | [Coming from ggdag or dagitty](https://hdbt.github.io/metrodag/articles/coming-from-ggdag.html) | Familiar ggdag and dagitty calls in metrodag, drawing each adjustment set you choose, and reporting a DAG |
+| [Frequently asked questions](https://hdbt.github.io/metrodag/articles/faq.html) | Fonts, speed, drafting with `on_error`, and sizing figures in R Markdown and Quarto |
 | [Algorithm and constraints](https://hdbt.github.io/metrodag/articles/algorithm.html) | How the layout heuristic works and where it stops |
 
 Locally, install with `build_vignettes = TRUE` and run:

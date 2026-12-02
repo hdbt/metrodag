@@ -107,6 +107,7 @@ meet it either; in the other four models, the set drawn meets it.
 | Draw a standard structure such as M-bias, an instrument or selection bias | [Recipes for common causal structures](articles/recipes.html) |
 | See larger diagrams with the code that draws them | [Gallery of annotated DAGs](articles/gallery.html) |
 | Move from ggdag or dagitty | [Coming from ggdag or dagitty](articles/coming-from-ggdag.html) |
+| Fix fonts, speed up layouts, or size figures in R Markdown | [Frequently asked questions](articles/faq.html) |
 | Understand layout decisions and limitations | [Algorithm and constraints](articles/algorithm.html) |
 | Look up an argument | [Function reference](reference/index.html) |
 
