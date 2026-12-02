@@ -61,8 +61,10 @@
   replaces it. Neither knitr nor `shiny::renderPlot()` reads it from the
   plot, so pass it on: as the chunk option `fig.alt`, or as
   `renderPlot(..., alt = ggplot2::get_alt_text(p))`. Each panel of
-  `compare_metro_dags()` has its own alt text; the comparison itself has
-  none. Nothing is drawn differently.
+  `compare_metro_dags()` has its own alt text. The comparison itself has
+  none, and neither has a plot placed with `as_metro_grob()`: give a
+  composition its text with `+ ggplot2::labs(alt = )`. Nothing is drawn
+  differently.
 
 ## Bug fixes
 
@@ -254,8 +256,7 @@
   adjustments in the README shows how to mirror a drawing top to bottom
   while keeping its padding.
 - The vignettes and NEWS no longer link to files that are not in the
-  package; the guides link to the gallery article on the documentation
-  site instead.
+  package.
 
 # metrodag 0.3.1
 
