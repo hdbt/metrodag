@@ -1,5 +1,4 @@
 ALDH
-Analyze
 Bidirected
 CMD
 DAGitty
@@ -10,16 +9,17 @@ Devanagari
 Díaz
 GDI
 Gilthorpe
+HbA
 Hernán
 Hernández
 Kampen
 Kampen's
+LDL
 LZW
 Lifecycle
 Liśkiewicz
 MetroDAG
 MetroDAG's
-Metrodag's
 Miratrix
 Naimi
 Nonlinear
@@ -48,12 +48,12 @@ camelCase
 centers
 cff
 cleanup
+comorbidity
 confounder
 covariate's
 cowplot
 dagitty
 dagitty's
-deduplicate
 doi
 dyw
 eps
@@ -100,4 +100,3 @@ testthat's
 tidygraph
 unrelaxed
 writable
-lung cancer
