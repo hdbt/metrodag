@@ -208,6 +208,7 @@ assumed graph.
 | Need | Argument / function |
 |:---|:---|
 | Different orientation | `direction = "down"`, `"up"`, or `"left"` |
+| Mirror the drawing top to bottom | `p + ggplot2::scale_y_reverse()` |
 | Shorter display names | `labels = c(node_name = "Display name")` |
 | Preserve manual line breaks | `label_wrap = NULL` |
 | Black and white | `style = "monochrome"` |
