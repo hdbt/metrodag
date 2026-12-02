@@ -223,13 +223,15 @@ test_that("a comparison panel keeps a label off its neighbours when its own stat
   # panel as I's too; this test allows that.
   # Where it goes depends on the widths of its text, so the figure is drawn
   # on the base pdf() device, as without Cairo, which takes the font metrics
-  # of Helvetica on every platform; there the label keeps clear with its
-  # text 5% narrower or wider. A PNG is drawn in the platform's font: by
-  # ragg where the tests can load it, as under covr, but not under R CMD
-  # check --as-cran, which hides packages that metrodag does not declare,
-  # and by grDevices::png() otherwise. Drawn by ragg in Bitstream Vera Sans,
-  # whose letter widths DejaVu Sans keeps, the label covers station I, 0.2%
-  # of its width from keeping clear.
+  # of Helvetica on every platform. Even there the margin is small: at
+  # label_size 3.1 instead of 3.2 the label reads as H's. A PNG takes its
+  # widths from the platform's fonts. ggsave() draws it with ragg where the
+  # tests can load ragg, as under covr, and with grDevices::png() otherwise,
+  # as under R CMD check --as-cran, which gives the tests only the packages
+  # that metrodag declares and their dependencies. On Linux, png() asks for
+  # Helvetica, which fontconfig usually matches with a font of the same
+  # widths, while ragg takes fontconfig's default sans, such as DejaVu Sans,
+  # whose wider text puts the label over station I in the Crude panel.
   testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
   example <- .metro_gallery_examples[[1L]]
   roles <- example[intersect(names(example), c("exposure", "outcome", "adjusted", "unobserved"))]
