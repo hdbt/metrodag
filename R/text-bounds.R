@@ -12,7 +12,8 @@
 # advance that the device gives it, the width svglite writes. It reaches
 # from the ascent of "M" above its first baseline (accents above capitals
 # reach higher) to the descent of the font below its last, or for a label
-# to the descent of its own glyphs (.metro_label_crossing()). The line that
+# to the descent of its own glyphs (.metro_label_crossing()), without the
+# pixel that R's Cairo devices add (.metro_text_padding()). The line that
 # .svg_text_off_page() takes in the tests, three quarters of the font size
 # above the baseline and a quarter below, reaches further: by about 0.1 mm
 # on each side at the sizes of figure text, and below a label without
@@ -37,13 +38,28 @@
   list(h = if (length(g$hjust)) g$hjust else both[1L], v = if (length(g$vjust)) g$vjust else both[2L])
 }
 
+# How far (mm) the current device reports the ink of each glyph of text
+# drawn with the graphical parameters `gp` to reach beyond the ink itself,
+# above and below: the descent that it reports for "M", which has none. R's
+# Cairo devices in R for Windows add one device pixel on each side, 1 pt
+# (0.35 mm) in the files of cairo_pdf(), cairo_ps() and svg(), and 1/dpi
+# inch in a bitmap such as png(type = "cairo"); they report the ascent of
+# "M", and so grid's text height, and every descent that much too large,
+# but not the advances that give the width of text. The base pdf() device,
+# svglite and ragg add nothing.
+.metro_text_padding <- function(gp = grid::gpar())
+  max(0, grid::convertHeight(grid::grobDescent(grid::textGrob("M", gp = gp)), "mm", valueOnly = TRUE))
+
 # The extents of each label of the text grob `g`, as grid draws it in the
 # current viewport with the current graphical parameters: grid's text box,
 # as wide as the text and from the baseline of its last line to the ascent
 # of its first, extended by the font's descent below that baseline, justified
-# and turned about the label's position as grid does. A data frame of the
-# labels and their xmin, xmax, ymin and ymax in millimetres from the bottom
-# left corner of the device. Empty labels draw nothing and are left out.
+# and turned about the label's position as grid does. grid places the
+# baselines with the height and ascent that the device reports, padded or
+# not, so they are found with those; the padding is then taken off the top
+# and the descent (.metro_text_padding()). A data frame of the labels and
+# their xmin, xmax, ymin and ymax in millimetres from the bottom left corner
+# of the device. Empty labels draw nothing and are left out.
 .metro_text_extents <- function(g) {
   none <- data.frame(label = character(), xmin = numeric(), xmax = numeric(),
     ymin = numeric(), ymax = numeric())
@@ -63,10 +79,13 @@
   y <- at(grid::convertY(g$y, "inches", valueOnly = TRUE))
   width <- grid::convertWidth(grid::stringWidth(labels[keep]), "inches", valueOnly = TRUE)
   height <- grid::convertHeight(grid::stringHeight(labels[keep]), "inches", valueOnly = TRUE)
-  descent <- grid::convertHeight(grid::grobDescent(grid::textGrob("gjpqyQ")), "inches", valueOnly = TRUE)
+  pad <- .metro_text_padding() / 25.4
+  descent <- max(0, grid::convertHeight(grid::grobDescent(grid::textGrob("gjpqyQ")), "inches",
+    valueOnly = TRUE) - pad)
   # The corners of each box in the label's own frame, one row per label.
   cx <- cbind(-hjust * width, (1 - hjust) * width, -hjust * width, (1 - hjust) * width)
-  cy <- cbind(-vjust * height - descent, -vjust * height - descent, (1 - vjust) * height, (1 - vjust) * height)
+  cy <- cbind(-vjust * height - descent, -vjust * height - descent, (1 - vjust) * height - pad,
+    (1 - vjust) * height - pad)
   corners <- grid::deviceLoc(grid::unit(c(x + cx * cos(angle) - cy * sin(angle)), "inches"),
     grid::unit(c(y + cx * sin(angle) + cy * cos(angle)), "inches"), valueOnly = TRUE)
   cx <- matrix(corners$x * 25.4, length(keep))
@@ -90,14 +109,17 @@
 # the current viewport, with the widths and heights `sizes` that grid gives
 # them (mm), from the baseline of their last line to the ascent of their
 # first. Below that baseline each reaches by the descent of its own last
-# line. Placement keeps a label 0.4 mm inside its bounds, which can reach the
-# edge of the page; a label without descenders, such as "NOX", then stays on
-# the page, while the descenders of "gypsy" run past it.
+# line. The device's padding is taken off that descent and off the top
+# (.metro_text_padding()); the baselines are where grid draws them. Placement
+# keeps a label 0.4 mm inside its bounds, which can reach the edge of the
+# page; a label without descenders, such as "NOX", then stays on the page,
+# while the descenders of "gypsy" run past it.
 .metro_label_crossing <- function(texts, centres, sizes) {
-  descent <- vapply(texts, function(g) grid::convertHeight(grid::grobDescent(g), "mm", valueOnly = TRUE),
-    numeric(1))
+  pad <- vapply(texts, function(g) .metro_text_padding(g$gp), numeric(1))
+  descent <- pmax(0, vapply(texts, function(g) grid::convertHeight(grid::grobDescent(g), "mm",
+    valueOnly = TRUE), numeric(1)) - pad)
   x0 <- centres[, 1L] - sizes[, 1L] / 2; x1 <- centres[, 1L] + sizes[, 1L] / 2
-  y0 <- centres[, 2L] - sizes[, 2L] / 2 - descent; y1 <- centres[, 2L] + sizes[, 2L] / 2
+  y0 <- centres[, 2L] - sizes[, 2L] / 2 - descent; y1 <- centres[, 2L] + sizes[, 2L] / 2 - pad
   corners <- grid::deviceLoc(grid::unit(c(x0, x1, x0, x1), "mm"), grid::unit(c(y0, y0, y1, y1), "mm"),
     valueOnly = TRUE)
   cx <- matrix(corners$x * 25.4, length(texts)); cy <- matrix(corners$y * 25.4, length(texts))
@@ -161,10 +183,16 @@
 
 # The kind of text that the cell `name` of a plot's gtable holds, or NA: its
 # titles, legends, axes (`header` names the axis of the rank headers),
-# axis titles and tag. The panel draws its own labels.
+# axis titles and tag. The panel draws its own labels. A guide area of a
+# patchwork composition, patchwork::guide_area(), holds the legends that it
+# collects, each in a table of its own, as one legend. patchwork names a
+# table that joins several cells after them, as "guide-box-bottom;
+# caption" for patchwork::free(type = "space"); such a table holds no one
+# kind, and its cells are taken one by one.
 .metro_text_kind <- function(name, header = "") {
+  if (grepl(";", name, fixed = TRUE)) return(NA_character_)
   if (name %in% c("title", "subtitle", "caption", "tag")) return(name)
-  if (startsWith(name, "guide-box")) return("legend")
+  if (startsWith(name, "guide-box") || identical(name, "panel-guide_area")) return("legend")
   if (identical(name, header)) return("header")
   if (startsWith(name, "axis-")) return("axis")
   if (grepl("^(xlab|ylab)-", name)) return("axis_title")
@@ -226,38 +254,67 @@
   FALSE
 }
 
+# Whether `grob` is the table of a patchwork composition, whose cells
+# patchwork names after the plots that they belong to (see
+# .metro_probe_composition()): each plot k has a background, "background-k".
+.metro_composition_table <- function(grob)
+  inherits(grob, "gtable") && any(grepl("^background-[0-9]+$", grob$layout$name))
+
+# The owner of the text of a plot whose first MetroDAG panel has the
+# configuration `config`, in a gtable whose cells `layout` hold `grobs`:
+# that configuration, the cell of the panel's rank headers (`header`) and
+# whether its legend is beside its drawing (`beside`); `otherwise` when
+# `config` is NULL.
+.metro_text_owner <- function(config, layout, grobs, otherwise) {
+  if (is.null(config)) return(otherwise)
+  list(config = config, header = .metro_header_cell(config, isTRUE(config$flipped)),
+    beside = .metro_legend_beside(layout, grobs))
+}
+
 # The gtable `table` of a patchwork composition, as patchwork::patchworkGrob()
 # builds it, with its text measured as it is drawn, as items of `record`.
 # patchwork names the cells of the k-th plot of a composition as ggplot2 does,
 # followed by "-k". It puts the axes of a panel that keeps its aspect ratio in
-# a table in the panel's cell, and a nested composition in a table of its
-# own; both are searched. The titles, legends and axes of every plot are
-# checked, as are the composition's own titles and collected legends. The
-# text of a MetroDAG plot belongs to its panel. Other text belongs to the
-# plot `owner` that holds the table: its configuration (`config`), the cell
-# of its rank headers (`header`) and whether its legend is beside its
-# drawing (`beside`). For the composition itself, that is no panel, as for
-# the shared legend of a comparison.
-.metro_probe_composition <- function(table, record, owner) {
+# a table in the panel's cell, a nested composition in a table of its own,
+# the plot or composition of patchwork::wrap_elements() in a table in its
+# "full", "plot" or "panel" cell, and an inset of patchwork::inset_element()
+# in a table "inset_i" among the cells of the plot that it is placed on; all
+# are searched. The titles, legends and axes of every plot are checked, as
+# are the composition's own titles and the legends that it collects, beside
+# the plots or in a guide area. The text of a MetroDAG plot belongs to its
+# panel, the first among its cells, insets and nested compositions left out.
+# Other text belongs to the plot `owner` that holds the table
+# (.metro_text_owner()). For the composition itself, that is `top`, which
+# has no panel, as the shared legend of a comparison has none; it is the
+# owner of a nested composition's own text too, and of the text of an inset
+# or a wrapped plot without a MetroDAG panel.
+.metro_probe_composition <- function(table, record, owner, top = owner) {
   name <- table$layout$name
   base <- sub("-[0-9]+$", "", name)
   plot <- ifelse(base == name, "", sub("^.*-", "", name))
+  nested <- vapply(table$grobs, .metro_composition_table, logical(1))
+  inset <- grepl("^inset_[0-9]+$", base)
   owners <- list()
   for (k in setdiff(unique(plot), "")) {
-    cells <- which(plot == k & base != "patchwork-table")
+    cells <- which(plot == k & !nested & !inset)
     config <- NULL
     for (i in cells) if (is.null(config)) config <- .metro_panel_config(table$grobs[[i]])
-    owners[[k]] <- if (is.null(config)) owner else list(config = config,
-      header = .metro_header_cell(config, isTRUE(config$flipped)),
-      beside = .metro_legend_beside(table$layout[cells, , drop = FALSE], table$grobs[cells]))
+    owners[[k]] <- .metro_text_owner(config, table$layout[cells, , drop = FALSE], table$grobs[cells], owner)
   }
   for (i in seq_along(table$grobs)) {
+    grob <- table$grobs[[i]]
     own <- if (nzchar(plot[i])) owners[[plot[i]]] else owner
     kind <- .metro_text_kind(base[i], own$header)
-    if (!is.na(kind)) table$grobs[[i]] <- .metro_measure_text(table$grobs[[i]], record,
-      .metro_text_item(record, kind, own$config, own$beside)) else
-      if (inherits(table$grobs[[i]], "gtable"))
-        table$grobs[[i]] <- .metro_probe_composition(table$grobs[[i]], record, own)
+    if (!is.na(kind)) {
+      table$grobs[[i]] <- .metro_measure_text(grob, record, .metro_text_item(record, kind, own$config,
+        own$beside))
+      next
+    }
+    if (!inherits(grob, "gtable")) next
+    # An inset or a wrapped plot has the owner of its own MetroDAG panel.
+    if (nested[i]) own <- top else if (inset[i] || base[i] %in% c("full", "plot", "panel"))
+      own <- .metro_text_owner(.metro_panel_config(grob), grob$layout, grob$grobs, top)
+    table$grobs[[i]] <- .metro_probe_composition(grob, record, own, top)
   }
   table
 }
@@ -289,9 +346,12 @@ drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$
 # right edge, nor a wider one a legend beside the drawing that runs off the
 # top or bottom. `beside` says whether the plot's legend is beside the
 # drawing. Below the drawing, a legend makes the drawing shorter: that helps
-# only where the height follows the figure (`fixed` is FALSE when an export
-# has an explicit height).
-.metro_text_advice <- function(kind, edges = character(), beside = FALSE, fixed = FALSE) {
+# only where the height follows the figure, in an export with an automatic
+# height. `fixed` is TRUE for any other page: an export with an explicit
+# height, and a plot that is printed or drawn in any other way, which has
+# the height of its device or viewport. There, a legend moved below the
+# drawing can leave the drawing too little height.
+.metro_text_advice <- function(kind, edges = character(), beside = FALSE, fixed = TRUE) {
   across <- any(edges %in% c("left", "right"))
   below <- "put the legend below the drawing with metro_style(legend_position = \"bottom\")"
   switch(kind,
@@ -299,7 +359,7 @@ drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$
       "lines with \"\\n\".") else if (beside && !fixed) paste0("Make the figure taller, or ", below, ".") else
       "Make the figure taller.",
     header = if (!across) "Make the figure taller." else paste0("Make the figure wider, or shorten",
-      " rank_labels or break them over lines with \"\\n\"", if (beside) paste0(", or ", below), "."),
+      " rank_labels or break them over lines with \"\\n\"", if (beside && !fixed) paste0(", or ", below), "."),
     label = "Make the figure larger, shorten the label, or move it inwards with label_nudge.",
     paste0(if (across) "Make the figure wider" else "Make the figure taller", ", or shorten the text."))
 }
@@ -332,7 +392,7 @@ drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$
       config <- info$config
       config$diagnostic_state <- .metro_live_state(config$diagnostic_state)
       advice <- .metro_text_advice(info$kind, names(crossing)[crossing > .metro_text_tolerance], info$beside,
-        isFALSE(config$export$automatic_height))
+        !isTRUE(config$export$automatic_height))
       .metro_render_report(config, "text_bounds", .metro_text_severity(config),
         paste0(.metro_text_crossing(what, crossing), ". ", advice), suggestion = advice)
     }

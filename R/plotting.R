@@ -191,7 +191,11 @@
 #'   Text that runs off the page, such as a legend wider than a small
 #'   preview, is drawn as it is: printing only warns about it, whatever
 #'   `on_error`, and [save_metro_dag()] stops for it unless given
-#'   `on_error = "warn"`, which writes it unmarked.
+#'   `on_error = "warn"`, which writes it unmarked. Printing a patchwork
+#'   composition checks only the labels of its MetroDAG plots, except a
+#'   plot placed with [as_metro_grob()], which checks all its own text.
+#'   Check the composition's other text with [diagnose_metro_dag()] (see
+#'   `text_bounds` there).
 #' @param ... Text options: `fontface` (`"plain"`, `"bold"`, `"italic"` or
 #'   `"bold.italic"`, or a number from 1 to 4), `lineheight` (a positive
 #'   number, default 1.05) and `colour` (or `color`; default the style's

@@ -508,8 +508,9 @@
 #' * `render_error` (error): drawing stopped with an error, for example from
 #'   an added layer or scale; `message` gives it. Check the plot, its layers
 #'   and scales, the device options and the figure size.
-#' * `text_bounds` (error): a title, subtitle, caption, legend, rank header
-#'   or the label of `node` runs off the page, as the device draws it, by
+#' * `text_bounds` (error): a title, subtitle, caption, legend, rank header,
+#'   axis title, axis label or tag, or the label of `node`, runs off the
+#'   page, as the device draws it, by
 #'   more than 0.25 mm; `message` names the text, the edge it crosses and by
 #'   how much. The page is the whole device: a plot in a patchwork
 #'   composition, added directly or placed with [as_metro_grob()], is
@@ -522,11 +523,18 @@
 #'   the left or right edge, a taller one for a legend beside the drawing
 #'   that runs off the top or bottom, shorter text, the legend below the
 #'   drawing with `metro_style(legend_position = "bottom")`, or a label
-#'   moved inwards with `label_nudge`. In a composition, the titles, legends
-#'   and axes of every plot are checked, and the composition's own titles
-#'   and collected legend; `panel` is missing for text of no MetroDAG
-#'   panel, such as the title of `patchwork::plot_annotation()` or the
-#'   shared legend of a comparison.
+#'   moved inwards with `label_nudge`. In a patchwork composition,
+#'   [save_metro_dag()] and `diagnose_metro_dag()` check the titles, legends
+#'   and axes of every plot, and the composition's own titles and collected
+#'   legend, as do `grid::grid.draw()` and `ggplot2::ggsave()` of a
+#'   composition whose last plot is a MetroDAG plot; `panel` is missing for
+#'   text of no MetroDAG panel, such as the title of
+#'   `patchwork::plot_annotation()` or the shared legend of a comparison.
+#'   Printing or knitting a composition, which patchwork's `print()` method
+#'   draws, checks only the labels of its MetroDAG plots, each panel warning
+#'   on its own, as do `grid.draw()` and `ggsave()` of a composition whose
+#'   last plot is another plot. A plot placed with [as_metro_grob()] is the
+#'   exception: it checks all its own text, as it does when printed alone.
 #' * `arrowhead_overlap` (warning): the arrowheads of `from` -> `node` and
 #'   `other_node` -> `node` overlap, outlines included. Arrivals are spread
 #'   up to one arrowhead width apart around a station as far as their routes
