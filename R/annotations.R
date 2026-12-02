@@ -176,7 +176,13 @@
   # A bidirected arc is drawn as an unlabelled station with two arrows.
   if (length(hidden)) text <- sprintf("%s, and %s drawn as %s", text, count(length(hidden), "bidirected arc"),
     if (length(hidden) == 1L) "an unlabelled unobserved common cause" else "unlabelled unobserved common causes")
-  shown <- trimws(gsub("[[:space:]]+", " ", .display_labels(graph, TRUE, NULL)))
+  shown <- .display_labels(graph, TRUE, NULL)
+  # A label that is not valid in its encoding, such as Windows-1252 text that
+  # read.csv() reads in a UTF-8 session, or one marked "bytes", would stop
+  # gsub() and nchar() below; the alt text names such a node by its name.
+  invalid <- !validEnc(shown) | Encoding(shown) == "bytes"
+  shown[invalid] <- nm[invalid]
+  shown <- trimws(gsub("[[:space:]]+", " ", shown))
   shown[!nzchar(shown)] <- nm[!nzchar(shown)]
   shown <- stats::setNames(vapply(shown, .metro_alt_label, character(1), USE.NAMES = FALSE), nm)
   role <- function(label, nodes) if (length(nodes))

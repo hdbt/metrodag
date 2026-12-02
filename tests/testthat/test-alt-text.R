@@ -126,3 +126,27 @@ test_that("bidirected arcs are counted as arcs, and highlighting keeps the text"
   highlighted <- suppressWarnings(highlight_paths(p))
   expect_identical(ggplot2::get_alt_text(highlighted), ggplot2::get_alt_text(p))
 })
+
+test_that("a label that is not valid text is named by its node and stops nothing", {
+  # Windows-1252 text that read.csv() reads in a UTF-8 session is not valid
+  # there. It stopped the alt text, and so the plot, even with labels hidden.
+  # The plots are not printed: such a label is still drawn as "NA", with
+  # warnings, as before plots had an alt text.
+  bad <- "caf\xe9"
+  edges <- data.frame(from = c("A", "B"), to = c("B", "C"))
+  nodes <- function(label) data.frame(name = c("A", "B", "C"), label = c(label, "B", "C"))
+  given <- metro_dag(edges, labels = c(A = bad), exposure = "A", outcome = "C")
+  hidden <- metro_dag(metro_graph(nodes(bad), edges), labels = FALSE, exposure = "A", outcome = "C")
+  named <- "Directed acyclic graph with 3 variables and 2 arrows. Exposure: A. Outcome: C."
+  for (p in list(given, hidden)) {
+    expect_match(ggplot2::get_alt_text(p), "Directed acyclic graph with 3 variables and 2 arrows. Exposure: ",
+      fixed = TRUE)
+    # In a single-byte locale, such as Latin-1, the label is valid text.
+    if (!validEnc(bad)) expect_identical(ggplot2::get_alt_text(p), named)
+  }
+  # A label marked "bytes" counts as valid, but its characters cannot be counted.
+  bytes <- bad
+  Encoding(bytes) <- "bytes"
+  raw <- metro_dag(metro_graph(nodes(bytes), edges), labels = FALSE, exposure = "A", outcome = "C")
+  expect_identical(ggplot2::get_alt_text(raw), named)
+})
