@@ -1252,8 +1252,9 @@ makeContent.metrodag_plot_grob <- function(x) {
 }
 
 # Problems found while drawing are collected and raised once drawing has
-# returned, as for exports: an error raised inside makeContent() leaves the
-# device locked, so that the next dev.off() warns "Killing locked device".
+# returned, as for exports. With R 4.6, an error raised inside makeContent()
+# leaves the device locked: the next dev.off() then warns
+# "Killing locked device".
 # An error from ggplot2 or an added layer is raised as it was.
 #' @export
 #' @importFrom grid grid.draw
@@ -1402,8 +1403,9 @@ plot.metrodag_plot <- function(x, ...) print(x, ...)
 # A blank preflight page measures annotations with exactly the chosen device,
 # including user-supplied fonts/device options. It never draws a reduced DAG.
 # Errors are kept for save_metro_dag() to raise after the page is closed,
-# rather than raised here, which would leave the device locked. The content
-# prepared for the measurement is kept, with its width, for the final render.
+# rather than raised here, which with R 4.6 would leave the device locked.
+# The content prepared for the measurement is kept, with its width, for the
+# final render.
 #' @export
 #' @importFrom grid makeContent
 makeContent.metrodag_measure_grob <- function(x) {
@@ -1558,8 +1560,8 @@ makeContent.metrodag_measure_grob <- function(x) {
 #' printed plot does. Drawn inside another grob (a patchwork composition,
 #' `gridExtra::grid.arrange()` or a `gTree`), it raises them while that grob
 #' draws: patchwork intercepts such errors, so a composition that is too
-#' small for one of its panels can print without a message, and closing the
-#' device afterwards warns "Killing locked device". Check it with
+#' small for one of its panels can print without a message, and, with R 4.6,
+#' closing the device afterwards warns "Killing locked device". Check it with
 #' [diagnose_metro_dag()] or export it with [save_metro_dag()] (with an
 #' explicit `height`), which report every panel's problems.
 #'

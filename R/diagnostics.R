@@ -180,9 +180,9 @@
 
 # Evaluate `code`, which draws `grob`. While problems are being collected,
 # patchwork would swallow an error raised here and leave a partial figure,
-# and an error raised here leaves the device locked; record it instead and
-# draw nothing for this grob. Such errors are never downgraded by
-# on_error = "warn".
+# and with R 4.6 an error raised here leaves the device locked; record it
+# instead and draw nothing for this grob. Such errors are never downgraded
+# by on_error = "warn".
 .metro_capture_draw_error <- function(state, grob, code) {
   state <- .metro_live_state(state)
   if (is.null(state)) return(code)
@@ -226,7 +226,8 @@
 # if that fails (an error from an added layer, panels too narrow to draw),
 # nothing is drawn or recorded, so knitr saves no blank image, and the
 # problem is raised once drawing returns. Raising it here instead, while the
-# device records, would leave the device locked and no longer recording.
+# device records, would leave the device no longer recording, and with R 4.6
+# locked.
 .metro_draw_whole <- function(grob, state, recording) {
   if (!is.null(state)) state$drawn_viewport <- .metro_viewport_mm()
   # A grob with its own viewport or graphical parameters is built as it is
@@ -282,7 +283,8 @@
 # problems, then report them: an error if a panel with on_error = "stop"
 # could not be drawn in full, otherwise one warning. patchwork intercepts
 # errors raised while it draws, which would leave a partial composition
-# without a message, and an error raised mid-drawing leaves the device locked.
+# without a message, and with R 4.6 an error raised mid-drawing leaves the
+# device locked.
 # Panels already collecting for diagnose_metro_dag() are left to it.
 # `limited` describes an automatic export height limited to 220 mm (see
 # save_metro_dag()), or is a function giving it once `draw` has returned;

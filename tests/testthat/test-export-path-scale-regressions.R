@@ -101,7 +101,9 @@ test_that("failed percent-path exports retain existing files and clean staging",
       warnings <<- c(warnings, conditionMessage(w))
       invokeRestart("muffleWarning")
     }), "too small to draw edge")
-  # Current ggplot2 can warn while closing a device after a deliberate draw error.
+  # save_metro_dag() raises this error after ggsave() has closed its device,
+  # so even R 4.6 should not warn "Killing locked device"; the expectation
+  # still allows that warning.
   expect_true(all(warnings == "Killing locked device"))
   expect_identical(readBin(file, "raw", n = file.info(file)$size), original)
   expect_identical(list.files(directory, all.files = TRUE, no.. = TRUE), "saved.svg")

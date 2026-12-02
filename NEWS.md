@@ -257,6 +257,9 @@
   while keeping its padding.
 - The vignettes and NEWS no longer link to files that are not in the
   package.
+- `?as_metro_grob` now says that closing the device after a composition
+  too small for one of its panels warns "Killing locked device" only with
+  R 4.6.
 
 # metrodag 0.3.1
 

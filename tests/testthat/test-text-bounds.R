@@ -639,8 +639,8 @@ test_that("printing a composition checks only labels, except in a plot placed wi
     ggplot2::labs(title = long)
   file <- tempfile(fileext = ".svg")
   on.exit(unlink(file), add = TRUE)
-  drawn <- function(code) {
-    svglite::svglite(file, width = 120 / 25.4, height = 60 / 25.4)
+  drawn <- function(code, height = 60) {
+    svglite::svglite(file, width = 120 / 25.4, height = height / 25.4)
     on.exit(grDevices::dev.off())
     .text_warned(code)
   }
@@ -671,7 +671,17 @@ test_that("printing a composition checks only labels, except in a plot placed wi
   printed <- drawn(print(plain + legend))
   expect_false("text_bounds" %in% printed$type)
   expect_true(entry %in% .text_off_page(file))
-  printed <- drawn(print(plain + patchwork::wrap_elements(full = as_metro_grob(legend))))
+  # Such a plot raises the errors for arrows and stations that its cell
+  # cannot fit while patchwork draws, which swallows them; with R 4.6.0 to
+  # 4.6.2, closing the device then warns "Killing locked device". Beside
+  # `plain`, whose drawing keeps its aspect ratio, the row would be only as
+  # tall as `plain` (its drawing and margins), about 32 mm however tall the
+  # page, too little for this plot's legend and drawing. Beside an empty
+  # cell, on a page 80 mm tall, only its legend runs off the page.
+  placed <- patchwork::plot_spacer() + patchwork::wrap_elements(full = as_metro_grob(legend))
+  report <- diagnose_metro_dag(placed, width = 120, height = 80, device = "svg")
+  expect_identical(unique(report$issues$type[report$issues$severity == "error"]), "text_bounds")
+  printed <- drawn(print(placed), height = 80)
   issue <- printed[printed$type == "text_bounds", , drop = FALSE]
   expect_identical(nrow(issue), 1L)
   expect_match(issue$message, "^The legend runs [0-9.]+ mm past the right edge of the page")
