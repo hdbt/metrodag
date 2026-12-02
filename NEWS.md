@@ -403,8 +403,7 @@ First version submitted to CRAN.
 - Layout is about twice as fast with identical drawings: the causal example
   takes 1.0 s instead of 2.2 s and a 100-node DAG 32 s instead of 42 s. Crossing
   counts, route merging and obstacle checks are vectorised; a geometry
-  snapshot test guards every drawing. See
-  <https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/SPEED.md>.
+  snapshot test guards every drawing.
 
 - Layout is about four times as fast again, with identical layouts. Laid out
   one per fresh R session, the 40 graphs of the evaluation corpus take 117 s
@@ -483,11 +482,9 @@ First version submitted to CRAN.
 - `layout$parameters$stages` records, for each refinement stage, whether it
   ran, was skipped or partly skipped by its work budget, was not applicable or
   was disabled; `print()` lists the stages a work budget skipped. The
-  evaluation report,
-  <https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/EVALUATION.md>,
-  now reports how often each stage ran on the evaluation corpus, and how many
-  of the crossings already arise in the layer ordering, before any arrow is
-  routed.
+  evaluation report now reports how often each stage ran on the evaluation
+  corpus, and how many of the crossings already arise in the layer ordering,
+  before any arrow is routed.
 - Over the 40-graph evaluation corpus, crossings fall from 1238 to 1229 and
   bends from 1635 to 1611. These passes made layout 17% slower when they were
   added; the speed-ups under Performance more than make up for it.
@@ -502,12 +499,12 @@ First version submitted to CRAN.
   from 25 to 7 of 76 at 85 mm, from 9 to 0 of 98 at 120 mm and from 2 to 0 of
   110 at 180 mm. Labels touching a route rose from 12 to 21 at 85 mm and from
   2 to 7 at 120 mm, and stayed at 0 at 180 mm. The counts cover the figures
-  that fit at each width (9, 11 and 12 of 12, before and after);
-  <https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/label_association.R>
-  reproduces them. Narrower rewrapping of colliding labels breaks only at
-  spaces. With the later placement changes below, the same benchmark has 1
-  such label of 76 at 85 mm, while labels touching a route stay at 21, 7 and
-  0. With DejaVu Sans as the sans font it has 4 at 85 mm (previously 3).
+  that fit at each width (9, 11 and 12 of 12, before and after); the
+  benchmark script `inst/benchmarks/label_association.R` in the source
+  repository reproduces them. Narrower rewrapping of colliding labels breaks
+  only at spaces. With the later placement changes below, the same benchmark
+  has 1 such label of 76 at 85 mm, while labels touching a route stay at 21, 7
+  and 0. With DejaVu Sans as the sans font it has 4 at 85 mm (previously 3).
 - Labels are no longer placed on the far side of another arrow, cut off from
   their own station, when a slot on the station's side is clear. Where no
   such slot exists, a cut-off label is still preferred to one drawn across a
@@ -563,9 +560,9 @@ First version submitted to CRAN.
   route has already moved to that side, turning one way only. With the
   arrowhead spacing below, hooked arrows across the gallery, node-groups and
   five DAGitty figures at 180 and 240 mm fall from 64 to 13 of 332 (gallery 32
-  to 0); 11 of the 13 are in van Kampen's DAG.
-  <https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/arrow_hooks.R>
-  reproduces the counts.
+  to 0); 11 of the 13 are in van Kampen's DAG. The benchmark script
+  `inst/benchmarks/arrow_hooks.R` in the source repository reproduces the
+  counts.
 - Arrowheads converging on a station are spaced by their size. Neighbouring
   tips keep up to one arrowhead width (`2 * arrow_length * sin(arrow_angle)`)
   of arc, and each pair keeps clear of its own two route widths; arrivals
@@ -661,11 +658,9 @@ First version submitted to CRAN.
 - `?diagnose_metro_dag` lists every issue type with its severity, meaning and
   usual remedy.
 - Test files run in parallel. The rank-header test passes on ggplot2 3.4, the
-  algorithm vignette and the benchmark report
-  (<https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/REPORT.md>)
-  state the current budgets and crossing definition, and the README
-  (<https://github.com/hdbt/metrodag/blob/main/README.md>) and
-  analysis-views vignette document the `selected` role.
+  algorithm vignette and the benchmark report state the current budgets and
+  crossing definition, and the README and analysis-views vignette document
+  the `selected` role.
 
 ## Tests
 
