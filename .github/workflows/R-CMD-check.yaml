@@ -304,12 +304,13 @@ jobs:
           if (nrow(res)) res$From <- lapply(res$From, function(f)
             sub(root, "", normalizePath(f, winslash = "/", mustWork = FALSE), fixed = TRUE))
           # A permanent redirect to a working page is reported (fix it with
-          # urlchecker::url_update()) but is not broken. Publishers behind
-          # doi.org often refuse automated requests with 403 or 429. Like CRAN's
-          # incoming checks, urlchecker 2.0.0 ignores these and 202 and 401;
-          # 1.0.1 reports them, and a 403 or 429 is then listed for a manual
-          # look but does not fail the job. urlchecker scans the package
-          # sources, not the website-only vignettes/articles.
+          # urlchecker::url_update()) but is not broken. urlchecker 1.0.1
+          # follows doi.org links to the publisher, and publishers often refuse
+          # automated requests with 403 or 429; such a status is listed for a
+          # manual look but does not fail the job. Like CRAN's incoming checks,
+          # urlchecker 2.0.0 checks doi.org links through the DOI handle API and
+          # ignores 202, 401, 403 and 429. urlchecker scans the package sources,
+          # not the website-only vignettes/articles.
           moved <- nzchar(res$New) & !nzchar(res$CRAN) & res$Status %in% c("200", "405")
           refused <- !moved & !nzchar(res$CRAN) & res$Status %in% c("403", "429")
           # The site is published only from a release version (see
