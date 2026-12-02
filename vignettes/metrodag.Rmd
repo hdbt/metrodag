@@ -208,7 +208,7 @@ converting a plotting table alone would discard causal information.
 
 | Term | Meaning |
 |:--|:--|
-| Station | The marker that stands for a variable. Its shape and fill show the variable's role. |
+| Station | The marker that stands for a variable. Its shape, fill and outline show the variable's role: unobserved stations have a dashed outline, and selected ones a double outline. |
 | Arrow | One assumed causal relationship, from the variable in `from` to the variable in `to`. |
 | Route | The line an arrow follows from its source station to its destination, in straight and 45-degree segments that avoid other stations. Routes can cross or share a stretch of track; only the arrowhead shows where an arrow ends. |
 | Rank | A column of stations in a left-to-right drawing, or a row in a top-to-bottom one. Every arrow points to a later rank. `rank` fixes the ranks, for example to survey waves, and `rank_labels` names them. |
