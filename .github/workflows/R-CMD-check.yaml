@@ -292,7 +292,11 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         shell: Rscript {0}
         run: |
-          res <- urlchecker::url_check()
+          # urlchecker 2.0.0 stops with an error when it flags a URL, before the
+          # classification below; fail = FALSE returns the flagged URLs instead,
+          # as 1.0.1, which lacks the argument, always does.
+          res <- if ("fail" %in% names(formals(urlchecker::url_check)))
+            urlchecker::url_check(fail = FALSE) else urlchecker::url_check()
           # urlchecker names R Markdown vignettes by absolute path, which its
           # print method cannot open; make every path relative to the package.
           root <- paste0(normalizePath(".", winslash = "/"), "/")
