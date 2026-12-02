@@ -63,8 +63,9 @@ test_that("an export refuses a legend that runs off the page, and writes it as d
   expect_identical(.text_off_page(file), "Assumed, uncertain, from earlier work in another cohort")
   expect_false(any(grepl("Incomplete", readLines(file, warn = FALSE), fixed = TRUE)))
   # A wider figure has the legend on the page, and so has a legend whose
-  # text the theme leaves out.
-  expect_identical(nrow(.text_issues(diagnose_metro_dag(p, width = 120, device = "svg"))), 0L)
+  # text the theme leaves out. The entry fits from 120 mm in Arial, and from
+  # 140 mm in Verdana, whose text is about a tenth wider.
+  expect_identical(nrow(.text_issues(diagnose_metro_dag(p, width = 150, device = "svg"))), 0L)
   blank <- p + ggplot2::theme(legend.text = ggplot2::element_blank())
   expect_identical(nrow(.text_issues(diagnose_metro_dag(blank, width = 85, device = "svg"))), 0L)
 })
@@ -120,14 +121,17 @@ test_that("comparison panels and their shared legend report text off the page", 
   expect_setequal(issue$panel, c("1", "3"))
   expect_true(all(grepl("^The rank header \"Baseline assessment\" runs [0-9.]+ mm past the left edge",
     issue$message)))
-  # The shared legend belongs to no panel, and still stops the export.
+  # The shared legend belongs to no panel, and still stops the export. Its
+  # entry runs past the right edge of the page, and in text about a tenth
+  # wider than in Arial, as in Verdana, past both edges.
   long <- "Assumed,uncertain,from-earlier-work-in-another-cohort-with-another-design"
   cmp <- compare_metro_dags(.text_causal(), .text_views[1:2], ncol = 1,
     edge_style = .text_edge$edge_style, edge_legend = c(dotted = long))
   issue <- .text_issues(diagnose_metro_dag(cmp, width = 85))
   expect_identical(nrow(issue), 1L)
   expect_true(is.na(issue$panel))
-  expect_match(issue$message, "^The legend runs [0-9.]+ mm past the right edge of the page")
+  expect_match(issue$message,
+    "^The legend runs ([0-9.]+ mm past the right edge|past the left and right edges) of the page")
   file <- tempfile(fileext = ".pdf")
   on.exit(unlink(file), add = TRUE)
   expect_error(save_metro_dag(file, cmp, width = 85), "The legend runs", class = "metrodag_render_error")
@@ -526,7 +530,9 @@ test_that("an export refuses the text of a composition that runs off the page, a
     })
   expect_true(any(grepl("the figure was drawn with that text off the page", warned, fixed = TRUE)))
   expect_identical(.text_off_page(file), "Baseline assessment")
-  expect_identical(nrow(.text_issues(diagnose_metro_dag(stacked, width = 100, height = 120, device = "svg"))),
+  # The header is on the page from 95 mm in Arial, and from 110 mm in
+  # Verdana, whose text is about a tenth wider.
+  expect_identical(nrow(.text_issues(diagnose_metro_dag(stacked, width = 120, height = 120, device = "svg"))),
     0L)
   # A plot's own title belongs to its panel, the caption of the composition
   # to none, and the export writes them as drawn on request.
