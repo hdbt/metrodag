@@ -114,8 +114,9 @@ test_that("tolerant plots warn once after drawing", {
 }
 
 # Replay `recorded` on a new device of this size and return the conditions it
-# raised. An error raised while replaying leaves that device locked, as for
-# any grid drawing, so its "Killing locked device" warning is dropped.
+# raised. With R 4.6, an error raised while replaying leaves that device
+# locked, as for any grid drawing, so its "Killing locked device" warning is
+# dropped.
 .test_replay <- function(recorded, width, height) {
   # Record first: recording opens and closes its own device, after which R
   # would make any other open device current instead of the replay device.
