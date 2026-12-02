@@ -453,10 +453,14 @@
 
 #' Diagnose a DAG at its intended publication size
 #'
-#' Renders privately on the same device used by [save_metro_dag()] and collects
-#' station, edge and label conflicts, including geometry outside the visible
-#' figure or clipped panel, and text that runs off the page. Label checks use
-#' the final trimmed attachments,
+#' Renders a figure privately on the device that [save_metro_dag()] would use,
+#' at its intended size, and collects station, edge and label conflicts,
+#' geometry outside the visible figure or clipped panel, and text that runs off
+#' the page. No file is saved or replaced. This is a rendering check, not a
+#' causal identification check.
+#'
+#' @details
+#' Label checks use the final trimmed attachments,
 #' stroke widths and filled arrowheads, including after label nudges.
 #' Collision checks distinguish circular and square station footprints,
 #' including their visible outline widths and rounded square outline corners.
@@ -468,10 +472,9 @@
 #' crowded station as `arrowhead_overlap`.
 #' Redundant zero-length steps do not alter attachments. An entirely collapsed
 #' route produces an `edge_zero_length` error with its source and destination.
-#' No user figure is saved or replaced.
 #' Reports identify the affected nodes and edges, with panel numbers for
-#' comparisons. This is a rendering check, not a causal identification check.
-#' Font metrics depend on the device; use the intended output format.
+#' comparisons. Font metrics depend on the device; use the intended output
+#' format.
 #' Internal layout conversion preserves ggplot2's last plot, including when
 #' rendering reports errors. A plot explicitly created in the `plot` argument
 #' registers normally and remains the last plot for a later `ggsave()`.

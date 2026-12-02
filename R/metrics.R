@@ -83,7 +83,10 @@
 #' part (a fork or merge), touch at a point, or share a section and leave it on
 #' the sides they entered are not crossings; shared sections are reported by
 #' [layout_metrics()]. An edge that runs through a shared section and leaves
-#' on the other side crosses once. For a pair of edges that are not both
+#' on the other side crosses once.
+#'
+#' @details
+#' For a pair of edges that are not both
 #' monotone along one axis (which every layout from [layout_metro_dag()] is),
 #' each distinct intersection point other than a shared original endpoint
 #' counts. Gaps between segments remain gaps: a route with gaps is compared
@@ -94,6 +97,7 @@
 #' number of decimal places.
 #' Zero-length segments do not contribute crossings or set the normalization
 #' scales; their original endpoint positions are retained.
+#'
 #' @param x A `metrodag_layout`, or its edge-segment data frame. Requires
 #'   non-missing `edge_id` values and finite real numeric coordinates `x`, `y`,
 #'   `xend`, and `yend`. Factor edge IDs use their labels; unused levels are
@@ -396,8 +400,13 @@ count_crossings <- function(x) {
 
 #' Quantitative metrics for a MetroDAG drawing
 #'
-#' Diagnostics describe stored geometry, before physical-size arrow attachments
-#' and label placement. `node_edge_collisions` counts distinct unrelated
+#' Measures the stored geometry of a layout: crossings, bends, route lengths,
+#' area and shared track. The measures describe the layout before arrow
+#' attachments and labels are fitted on a device, so also check a figure at
+#' its printed size with [diagnose_metro_dag()].
+#'
+#' @details
+#' `node_edge_collisions` counts distinct unrelated
 #' node/edge pairs with distance below half a grid unit. `overlap_segments`
 #' counts collinear overlapping pairs after merging straight runs. A graph can
 #' have unavoidable crossings and shared terminal tracks at high-degree nodes.
@@ -413,6 +422,7 @@ count_crossings <- function(x) {
 #' `node_spacing_variance` is the variance of all pairwise station distances;
 #' it grows with graph size and is only comparable between drawings of the
 #' same graph.
+#'
 #' @param layout A `metrodag_layout`.
 #'   Its nodes must match the graph vertices one-to-one. Its edge rows must
 #'   describe exactly one continuous route for every graph edge, with finite

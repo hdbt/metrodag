@@ -17,10 +17,11 @@ modified. Self-loops and other cycles are rejected.
 \description{
 Each TRUE or 1 in row A, column B specifies A -> B. Rows and columns must
 name the same nodes; their order may differ. Isolated nodes are retained.
-Only binary, dense matrices are accepted. Supply weighted edges through
-\code{\link[=metro_graph]{metro_graph()}} to retain their values as attributes.
 }
 \details{
+Only binary, dense matrices are accepted. Supply weighted edges through
+\code{\link[=metro_graph]{metro_graph()}} to retain their values as attributes.
+
 This constructor is explicit because a two-column matrix passed directly to
 \code{\link[=metro_dag]{metro_dag()}} remains an edge list, including a 2 by 2 matrix. An edge
 matrix with columns named \code{from} and \code{to} is read by those names, in either

@@ -67,6 +67,8 @@
 #' a total effect; it does not validate the graph, positivity, measurement, or
 #' the statistical estimator. It does not check direct or indirect effects.
 #' Plotting never calls this function implicitly.
+#'
+#' @details
 #' Graphs with selected (conditioned-on) nodes are rejected: this check
 #' covers covariate adjustment only, and selection must not be ignored.
 #'

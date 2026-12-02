@@ -1,7 +1,11 @@
 #' Construct a DAG from node and edge tables
 #'
+#' Builds a validated graph from a table of variables and a table of arrows.
 #' An explicit node table retains isolated variables and their metadata. Node
-#' identifiers are matched by name, never by row number. Other columns become
+#' identifiers are matched by name, never by row number.
+#'
+#' @details
+#' Other columns become
 #' igraph attributes: `label` supplies display text and `role` may explicitly
 #' identify `observed`, `exposure`, `outcome`, `adjusted`, `unobserved` or
 #' `selected` nodes.
@@ -73,6 +77,8 @@ metro_graph <- function(nodes, edges = NULL) .metro_graph(nodes, edges)
 #'
 #' Each TRUE or 1 in row A, column B specifies A -> B. Rows and columns must
 #' name the same nodes; their order may differ. Isolated nodes are retained.
+#'
+#' @details
 #' Only binary, dense matrices are accepted. Supply weighted edges through
 #' [metro_graph()] to retain their values as attributes.
 #'

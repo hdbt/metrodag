@@ -80,6 +80,14 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 
 #' Export a DAG at publication dimensions
 #'
+#' Writes a MetroDAG plot, layout, comparison or patchwork composition to a
+#' PDF, SVG, EPS, PNG or TIFF file at a journal width, with an automatic
+#' height by default. Labels, titles and arrow clearances are fitted again on
+#' the export device. A figure that cannot fit every arrow and station, or
+#' whose text runs off the page, stops the export with an informative error
+#' and leaves any existing file unchanged, unless `on_error = "warn"`.
+#'
+#' @details
 #' PDF and SVG are vector formats; PNG and TIFF default to 600 dpi. Height is
 #' chosen from the displayed panel proportions if omitted, accounting for
 #' fixed coordinate ratios, theme aspect ratios and `coord_flip()` in single

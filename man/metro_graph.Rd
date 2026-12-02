@@ -18,8 +18,12 @@ entry point. Input tables are not modified. Duplicate edges and cycles are
 rejected rather than simplified.
 }
 \description{
+Builds a validated graph from a table of variables and a table of arrows.
 An explicit node table retains isolated variables and their metadata. Node
-identifiers are matched by name, never by row number. Other columns become
+identifiers are matched by name, never by row number.
+}
+\details{
+Other columns become
 igraph attributes: \code{label} supplies display text and \code{role} may explicitly
 identify \code{observed}, \code{exposure}, \code{outcome}, \code{adjusted}, \code{unobserved} or
 \code{selected} nodes.

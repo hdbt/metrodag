@@ -23,7 +23,10 @@ the other side. Two arrows that leave or enter the same station and then
 part (a fork or merge), touch at a point, or share a section and leave it on
 the sides they entered are not crossings; shared sections are reported by
 \code{\link[=layout_metrics]{layout_metrics()}}. An edge that runs through a shared section and leaves
-on the other side crosses once. For a pair of edges that are not both
+on the other side crosses once.
+}
+\details{
+For a pair of edges that are not both
 monotone along one axis (which every layout from \code{\link[=layout_metro_dag]{layout_metro_dag()}} is),
 each distinct intersection point other than a shared original endpoint
 counts. Gaps between segments remain gaps: a route with gaps is compared

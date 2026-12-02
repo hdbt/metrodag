@@ -1,33 +1,47 @@
 #' Plot a MetroDAG layout
 #'
-#' The default publication style uses fine charcoal routes on white. Labels
-#' are wrapped and placed in physical device coordinates, avoiding stations,
-#' routes and other labels where possible. Arrows are trimmed to station rims.
-#' Arrowheads are drawn above route casings to retain their visibility at
-#' crossings, with a straight final shaft aligned to the head. Label placement
-#' and collision reports include the final route strokes and filled heads.
-#' One complete straight arrow in each incident fan retains its original
-#' bearing where possible. Displaced incoming attachments blend tangentially
-#' into a short radial shaft; the original attachment is retained if blending
-#' would lose station or figure clearance. Stored grid routes remain unchanged.
-#' Tied attachment bearings follow each route's first geometric divergence.
-#' Displaced source ports can join a nearby diverging branch with a monotone
-#' transition, subject to the same station and figure-clearance checks.
-#' Default padding is smaller beside the causal direction than at its ends
-#' when the drawing spans at least four transverse grid units. Thin chains and
-#' singleton drawings retain the same padding on all sides.
-#' Labels also try a farther position when nearby slots around a junction are
-#' blocked. Long labels and crowded graphs can still require a larger device.
-#' Attachments that enter a source or destination station are
-#' reported at draw time rather than hidden behind it.
-#' Use `style = "metro"` for colourful path-cover lines. Colours describe visual
+#' Draws a layout from [layout_metro_dag()] as a ggplot, with the analysis
+#' roles, labels, legend and style it is given. Roles, labels and styles
+#' annotate the layout and never move its stations or routes, so one layout
+#' can show several analyses. Labels, arrowheads and clearances are fitted
+#' when the plot is drawn, on the device that draws it.
+#'
+#' @details
+#' The default publication style uses fine charcoal routes on white. Use
+#' `style = "metro"` for colourful path-cover lines. Colours describe visual
 #' paths, not causal effects or adjustment sets. They colour routes and the
 #' outlines of observed and unobserved stations; exposure, outcome, adjusted
 #' and selected stations keep the colours of their legend keys.
 #' Path choices break ties by node name, and path colour indices follow the
 #' source-node name order, keeping a fixed path cover stable across input order.
-#' Geometrically tied attachments and route painting order use endpoint names, keeping
-#' fanned ports and crossing casings stable across reordered equivalent inputs.
+#'
+#' Labels are wrapped and placed in physical device coordinates, avoiding
+#' stations, routes and other labels where possible. Labels also try a farther
+#' position when nearby slots around a junction are blocked. Label placement
+#' and collision reports include the final route strokes and filled heads.
+#' Long labels and crowded graphs can still require a larger device.
+#'
+#' Arrows are trimmed to station rims. Arrowheads are drawn above route
+#' casings to retain their visibility at crossings, with a straight final
+#' shaft aligned to the head. One complete straight arrow in each incident
+#' fan retains its original bearing where possible. Displaced incoming
+#' attachments blend tangentially into a short radial shaft; the original
+#' attachment is retained if blending would lose station or figure clearance.
+#' Tied attachment bearings follow each route's first geometric divergence.
+#' Displaced source ports can join a nearby diverging branch with a monotone
+#' transition, subject to the same station and figure-clearance checks.
+#' Attachments that enter a source or destination station are reported at
+#' draw time rather than hidden behind it. Geometrically tied attachments and
+#' route painting order use endpoint names, keeping fanned ports and crossing
+#' casings stable across reordered equivalent inputs. Stored grid routes
+#' remain unchanged.
+#'
+#' Default padding is smaller beside the causal direction than at its ends
+#' when the drawing spans at least four transverse grid units. Thin chains and
+#' singleton drawings retain the same padding on all sides.
+#'
+#' `plot()` and `ggplot2::autoplot()` of a layout call this function with
+#' their other arguments; `plot()` also prints the plot.
 #'
 #' @param layout A `metrodag_layout`.
 #'   Each graph vertex must have exactly one node row with a unique, non-missing,
