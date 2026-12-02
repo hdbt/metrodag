@@ -118,10 +118,10 @@ gallery_height <- function(plot) {
 }
 ```
 
-These six DAGs come from health research. They are teaching models: their
-arrows and roles show how metrodag lays out realistic diagrams, and they are
-not established causal knowledge or recommended analyses. The package tests
-its layout algorithm on the same definitions, so the figures here match the
+These six DAGs are teaching models from health research. Their arrows and
+roles show how metrodag lays out realistic diagrams; they are not
+established causal knowledge or recommended analyses. The package tests its
+layout algorithm on the same definitions, so the figures here match the
 gallery on the home page.
 
 Each section gives the edge table, with one row per arrow, the display labels
