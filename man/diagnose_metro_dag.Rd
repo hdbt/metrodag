@@ -92,8 +92,10 @@ registers normally and remains the last plot for a later \code{ggsave()}.
 
 Each row of \code{issues} has one of these \code{type} values, given here with its
 severity. Errors stop \code{\link[=save_metro_dag]{save_metro_dag()}} and set \code{ok} to FALSE; warnings
-do neither. Sizes refer to the export width and height; the \code{suggestion}
-column names the dimension that limits the figure when it is known.
+do neither. Sizes refer to the export width and height. The \code{suggestion}
+column names the dimension that limits the figure when it is known, except
+for \code{text_bounds}, where it names the width for text off the left or right
+edge and the height for text off the top or bottom.
 \itemize{
 \item \code{station_overlap} (error): two stations, \code{node} and \code{other_node},
 overlap. Increase the export size or reduce \code{node_size}.

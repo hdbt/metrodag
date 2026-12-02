@@ -32,7 +32,8 @@
       "arrivals from one side may need a much larger station.") else
     if (type == "label_association")
     sprintf("Increase %s, shorten labels, or move the label with label_nudge.", dimension) else
-    if (type == "text_bounds") sprintf("Increase %s, or shorten the text.", dimension) else
+    if (type == "text_bounds") paste("Widen the figure for text off the left or right edge,",
+      "make it taller for text off the top or bottom, or shorten the text.") else
     if (startsWith(type, "label_"))
     "Increase width/height, shorten labels, or adjust label_nudge." else
     if (type %in% c("station_bounds", "edge_bounds"))
@@ -482,8 +483,10 @@
 #' @section Issue types:
 #' Each row of `issues` has one of these `type` values, given here with its
 #' severity. Errors stop [save_metro_dag()] and set `ok` to FALSE; warnings
-#' do neither. Sizes refer to the export width and height; the `suggestion`
-#' column names the dimension that limits the figure when it is known.
+#' do neither. Sizes refer to the export width and height. The `suggestion`
+#' column names the dimension that limits the figure when it is known, except
+#' for `text_bounds`, where it names the width for text off the left or right
+#' edge and the height for text off the top or bottom.
 #'
 #' * `station_overlap` (error): two stations, `node` and `other_node`,
 #'   overlap. Increase the export size or reduce `node_size`.
