@@ -1563,6 +1563,13 @@ makeContent.metrodag_measure_grob <- function(x) {
 #' [diagnose_metro_dag()] or export it with [save_metro_dag()] (with an
 #' explicit `height`), which report every panel's problems.
 #'
+#' The grob has no alt text: `ggplot2::get_alt_text()` fails on it, and
+#' returns `""` for a patchwork composition whose last plot it is. Give the
+#' composition the plot's text with
+#' `+ ggplot2::labs(alt = ggplot2::get_alt_text(p))`, or pass a text where
+#' the figure is shown, as the knitr chunk option `fig.alt` or as
+#' `shiny::renderPlot(..., alt = )`.
+#'
 #' @param plot A MetroDAG plot, layout or result of [compare_metro_dags()].
 #' @return A grid `gTree` of class `metrodag_plot_grob`, or
 #'   `metrodag_comparison_grob` for a comparison. It holds the figure and lays
