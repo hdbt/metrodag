@@ -338,9 +338,12 @@ save_metro_dag("analyses.pdf", side_by_side, path = figure_dir,
   width = "single")
 ```
 
-The error names the first problem and the size that the figure needs.
-Diagnose the figure at the same size to list every problem, with the panel it
-is in:
+The error names the first problem and the size that the figure needs. At this
+size the labels can be crowded too, and the export may warn about them before
+the error. Where labels fall depends on the font and on how the graphics
+device measures text, so such warnings can differ between computers and
+between file formats. The error is what stops the export. Diagnose the figure
+at the same size to list every problem, with the panel it is in:
 
 ```{r too-narrow-report}
 report <- diagnose_metro_dag(side_by_side, width = "single")
