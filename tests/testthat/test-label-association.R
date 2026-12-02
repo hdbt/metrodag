@@ -234,8 +234,11 @@ test_that("a comparison panel keeps a label off its neighbours when its own stat
   p <- compare_metro_dags(example$edges, list(Adjusted = roles,
     Crude = list(exposure = example$exposure, outcome = example$outcome)), labels = example$labels)
   report <- diagnose_metro_dag(p, width = 120, device = "pdf")
+  # A panel is counted as soon as it starts to draw. An error while its
+  # labels are placed is recorded as an issue and leaves no label to check.
   expect_identical(nrow(report$panels), 2L)
   issues <- report$issues
+  expect_identical(issues$message[issues$severity == "error"], character())
   association <- issues[issues$type == "label_association" & issues$node == "D", ]
   expect_identical(intersect(association$other_node, c("H", "S")), character())
   station <- issues[issues$type == "label_station" & issues$node == "D", ]
