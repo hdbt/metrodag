@@ -215,18 +215,38 @@ test_that("a label that reads as another station's moves only to a clean slot", 
 
 test_that("a comparison panel keeps a label off its neighbours when its own station is free", {
   skip_on_cran()
-  # In the 60 mm panels of gallery 01's comparison at 120 mm, the cheapest
-  # slot for "Smoking at baseline" lies 9 mm out, beside H and S. The label
-  # goes over its own square instead, as on main, and over no other station.
+  # In the 48 mm panels of gallery 01's comparison at 120 mm, the cheapest
+  # slot for "Smoking at baseline" on two lines in the Adjusted panel lies
+  # 9 mm from D, beside H and S, where it reads as theirs. The label must
+  # go elsewhere, over no station but its own. The reflow puts it on three
+  # lines below X and M, where it still reads as theirs, and in the Crude
+  # panel as I's too; this test allows that.
+  # Where it goes depends on the widths of its text, so the figure is drawn
+  # on the base pdf() device, as without Cairo, which takes the font metrics
+  # of Helvetica on every platform. Even there the margin is small: at
+  # label_size 3.1 instead of 3.2 the label reads as H's. A PNG takes its
+  # widths from the platform's fonts. ggsave() draws it with ragg where the
+  # tests can load ragg, as under covr, and with grDevices::png() otherwise,
+  # as under R CMD check --as-cran, which gives the tests only the packages
+  # that metrodag declares and their dependencies. On Linux, png() asks for
+  # Helvetica, which fontconfig usually matches with a font of the same
+  # widths, while ragg takes fontconfig's default sans, such as DejaVu Sans,
+  # whose wider text puts the label over station I in the Crude panel.
+  testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
   example <- .metro_gallery_examples[[1L]]
   roles <- example[intersect(names(example), c("exposure", "outcome", "adjusted", "unobserved"))]
   p <- compare_metro_dags(example$edges, list(Adjusted = roles,
     Crude = list(exposure = example$exposure, outcome = example$outcome)), labels = example$labels)
-  issues <- diagnose_metro_dag(p, width = 120, device = "png", dpi = 150)$issues
-  expect_false(any(issues$type == "label_association" & issues$node == "D" &
-    issues$other_node %in% c("H", "S")))
+  report <- diagnose_metro_dag(p, width = 120, device = "pdf")
+  # A panel is counted as soon as it starts to draw. An error while its
+  # labels are placed is recorded as an issue and leaves no label to check.
+  expect_identical(nrow(report$panels), 2L)
+  issues <- report$issues
+  expect_identical(issues$message[issues$severity == "error"], character())
+  association <- issues[issues$type == "label_association" & issues$node == "D", ]
+  expect_identical(intersect(association$other_node, c("H", "S")), character())
   station <- issues[issues$type == "label_station" & issues$node == "D", ]
-  expect_true(all(station$other_node == "D"))
+  expect_identical(setdiff(station$other_node, "D"), character())
 })
 
 test_that("label placement keeps labels beside their own stations at single-column width", {
