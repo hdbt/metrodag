@@ -265,8 +265,13 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         id: deps
         with:
+          # Where ragg is installed, ggsave() draws PNGs with it, as it does
+          # for many users. The check jobs' tests never have ragg (R CMD check
+          # --as-cran leaves it out and the R 4.1 job does not install it), so
+          # only in this job does ggsave() draw the suite's PNGs with it.
           extra-packages: |
             any::covr
+            any::ragg
             any::urlchecker
             any::spelling
           needs: coverage
@@ -276,6 +281,10 @@ jobs:
         shell: Rscript {0}
         run: |
           Sys.setenv(TESTTHAT_CPUS = parallel::detectCores())
+          # covr reports failing tests with at most the last 50 lines of
+          # their output (option covr.failure_lines), cut to the
+          # warning.length option (1000 bytes by default, at most 8170).
+          options(warning.length = 8170)
           cov <- covr::package_coverage(quiet = FALSE)
           print(cov)
           lines <- covr::tally_coverage(cov, by = "line")
