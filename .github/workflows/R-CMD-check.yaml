@@ -265,8 +265,13 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         id: deps
         with:
+          # Where ragg is installed, ggsave() draws PNGs with it, as it does
+          # for many users. The check jobs' tests never have ragg (R CMD check
+          # --as-cran leaves it out and the R 4.1 job does not install it), so
+          # only in this job does ggsave() draw the suite's PNGs with it.
           extra-packages: |
             any::covr
+            any::ragg
             any::urlchecker
             any::spelling
           needs: coverage
@@ -276,6 +281,10 @@ jobs:
         shell: Rscript {0}
         run: |
           Sys.setenv(TESTTHAT_CPUS = parallel::detectCores())
+          # covr reports failing tests with at most the last 50 lines of
+          # their output (option covr.failure_lines), cut to the
+          # warning.length option (1000 bytes by default, at most 8170).
+          options(warning.length = 8170)
           cov <- covr::package_coverage(quiet = FALSE)
           print(cov)
           lines <- covr::tally_coverage(cov, by = "line")
@@ -292,23 +301,42 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         shell: Rscript {0}
         run: |
-          res <- urlchecker::url_check()
-          # urlchecker names R Markdown vignettes by absolute path, which its
-          # print method cannot open; make every path relative to the package.
+          # urlchecker 2.0.0 stops with an error when it flags a URL, before the
+          # classification below; fail = FALSE returns the flagged URLs instead,
+          # as 1.0.1, which lacks the argument, always does.
+          res <- if ("fail" %in% names(formals(urlchecker::url_check)))
+            urlchecker::url_check(fail = FALSE) else urlchecker::url_check()
+          # urlchecker 1.0.1 can name R Markdown vignettes by absolute path
+          # (2.0.0 names every file relative to the package), which its print
+          # method cannot open; make every path relative to the package.
           root <- paste0(normalizePath(".", winslash = "/"), "/")
           if (nrow(res)) res$From <- lapply(res$From, function(f)
             sub(root, "", normalizePath(f, winslash = "/", mustWork = FALSE), fixed = TRUE))
           # A permanent redirect to a working page is reported (fix it with
-          # urlchecker::url_update()) but is not broken. Publishers behind
-          # doi.org often refuse automated requests with 403 or 429; those are
-          # reported for a manual look but do not fail the job. urlchecker
-          # scans the package sources, not the website-only vignettes/articles.
+          # urlchecker::url_update()) but is not broken. urlchecker 1.0.1
+          # follows doi.org links to the publisher, and publishers often refuse
+          # automated requests with 403 or 429; such a status is listed for a
+          # manual look but does not fail the job. Like CRAN's incoming checks,
+          # urlchecker 2.0.0 checks doi.org links through the DOI handle API and
+          # ignores 202, 401, 403 and 429. urlchecker scans the package sources,
+          # not the website-only vignettes/articles.
           moved <- nzchar(res$New) & !nzchar(res$CRAN) & res$Status %in% c("200", "405")
           refused <- !moved & !nzchar(res$CRAN) & res$Status %in% c("403", "429")
+          # The README links the package's CRAN page, which answers 404 until
+          # CRAN first publishes the package. CRAN keeps the page of every
+          # package it has published, archived ones included, so that 404 means
+          # the package is not on CRAN yet: it is reported but does not fail the
+          # job, whatever the version in DESCRIPTION, and R's CRAN incoming
+          # checks accept the link too. Any other status, or a 404 for another
+          # package's page, still fails.
+          pkg <- read.dcf("DESCRIPTION", fields = "Package")[1, 1]
+          uncran <- !nzchar(res$CRAN) & res$Status == "404" &
+            sub("^https://cran[.]r-project[.]org/package=", "", res$URL, ignore.case = TRUE) == pkg
           problem <- ifelse(moved, paste("Moved to", res$New),
             ifelse(nzchar(res$CRAN), "CRAN URL not in canonical form",
               ifelse(refused, paste(res$Status, "(automated access refused; check by hand)"),
-                trimws(paste(res$Status, res$Message)))))
+                ifelse(uncran, "404, not yet on CRAN: the package's own page",
+                  trimws(paste(res$Status, res$Message))))))
           from <- vapply(res$From, paste, "", collapse = ", ")
           cell <- function(x) gsub("|", "&#124;", gsub("[[:space:]]+", " ", x), fixed = TRUE)
           cat("## URLs", "",
@@ -317,7 +345,7 @@ jobs:
               sprintf("| %s | %s | %s |", cell(res$URL), cell(from), cell(problem))), "",
             file = Sys.getenv("GITHUB_STEP_SUMMARY"), sep = "\n", append = TRUE)
           print(res)
-          broken <- !moved & !refused
+          broken <- !moved & !refused & !uncran
           if (any(broken)) stop(sum(broken), " broken URL(s); see the run summary.", call. = FALSE)
       - name: Check spelling (report only)
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
