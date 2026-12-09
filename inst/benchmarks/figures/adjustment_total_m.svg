@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8' ?>
-<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='510.24pt' height='376.03pt' viewBox='0 0 510.24 376.03'>
+<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='510.24pt' height='360.21pt' viewBox='0 0 510.24 360.21'>
 <g class='svglite'>
 <defs>
   <style type='text/css'><![CDATA[
@@ -21,12 +21,12 @@
 </defs>
 <rect width='100%' height='100%' style='stroke: none; fill: #FFFFFF;'/>
 <defs>
-  <clipPath id='cpMC4wMHw1MTAuMjR8MC4wMHwzNzYuMDM='>
-    <rect x='0.00' y='0.00' width='510.24' height='376.03' />
+  <clipPath id='cpMC4wMHw1MTAuMjR8MC4wMHwzNjAuMjE='>
+    <rect x='0.00' y='0.00' width='510.24' height='360.21' />
   </clipPath>
 </defs>
-<g clip-path='url(#cpMC4wMHw1MTAuMjR8MC4wMHwzNzYuMDM=)'>
-<rect x='0.00' y='0.00' width='510.24' height='376.03' style='stroke-width: 0.00; stroke: none; fill: #FFFFFF;' />
+<g clip-path='url(#cpMC4wMHw1MTAuMjR8MC4wMHwzNjAuMjE=)'>
+<rect x='0.00' y='0.000000000000057' width='510.24' height='360.21' style='stroke-width: 0.00; stroke: none; fill: #FFFFFF;' />
 <rect x='14.17' y='56.26' width='481.89' height='262.85' style='stroke-width: 0.00; stroke: none; fill: #FFFFFF;' />
 <polyline points='129.45,203.83 145.60,187.68 167.50,187.68 189.41,187.68 199.89,187.68 205.56,187.68 ' style='stroke-width: 3.54; stroke: #FFFFFF;' />
 <polyline points='129.45,203.83 145.60,187.68 167.50,187.68 189.41,187.68 199.89,187.68 205.56,187.68 ' style='stroke-width: 1.28; stroke: #58636D;' />
@@ -51,18 +51,15 @@
 <text x='211.31' y='202.36' text-anchor='middle' style='font-size: 9.10px;fill: #24292E; font-family: "Arial";' textLength='6.06px' lengthAdjust='spacingAndGlyphs'>X</text>
 <text x='398.16' y='190.94' text-anchor='middle' style='font-size: 9.10px;fill: #24292E; font-family: "Arial";' textLength='6.06px' lengthAdjust='spacingAndGlyphs'>Y</text>
 <text x='298.93' y='179.52' text-anchor='middle' style='font-size: 9.10px;fill: #24292E; font-family: "Arial";' textLength='7.58px' lengthAdjust='spacingAndGlyphs'>M</text>
-<rect x='175.34' y='334.70' width='11.34' height='11.34' style='stroke-width: 0.00; stroke: none; fill: #FFFFFF;' />
-<circle cx='181.01' cy='340.37' r='3.26' style='stroke-width: 0.60; stroke: #0072B2; fill: #0072B2;' />
-<rect x='236.33' y='334.70' width='11.34' height='11.34' style='stroke-width: 0.00; stroke: none; fill: #FFFFFF;' />
-<circle cx='242.00' cy='340.37' r='3.26' style='stroke-width: 0.60; stroke: #D55E00; fill: #D55E00;' />
-<rect x='175.34' y='350.52' width='11.34' height='11.34' style='stroke-width: 0.00; stroke: none; fill: #FFFFFF;' />
-<rect x='177.75' y='352.93' width='6.52' height='6.52' style='stroke-width: 0.60; stroke: #34424D; fill: #DDE2E6;' />
-<rect x='236.33' y='350.52' width='11.34' height='11.34' style='stroke-width: 0.00; stroke: none; fill: #FFFFFF;' />
-<circle cx='242.00' cy='356.19' r='3.26' style='stroke-width: 0.60; stroke: #34424D; fill: #FFFFFF;' />
-<text x='191.16' y='343.23' style='font-size: 8.00px; font-family: "Arial";' textLength='33.83px' lengthAdjust='spacingAndGlyphs'>Exposure</text>
-<text x='252.15' y='343.23' style='font-size: 8.00px; font-family: "Arial";' textLength='32.47px' lengthAdjust='spacingAndGlyphs'>Outcome</text>
-<text x='191.16' y='359.06' style='font-size: 8.00px; font-family: "Arial";' textLength='31.16px' lengthAdjust='spacingAndGlyphs'>Adjusted</text>
-<text x='252.15' y='359.06' style='font-size: 8.00px; font-family: "Arial";' textLength='82.75px' lengthAdjust='spacingAndGlyphs'>Observed, not adjusted</text>
+<rect x='171.32' y='334.70' width='11.34' height='11.34' style='stroke-width: 0.00; stroke: none; fill: #FFFFFF;' />
+<circle cx='176.99' cy='340.37' r='3.26' style='stroke-width: 0.60; stroke: #0072B2; fill: #0072B2;' />
+<rect x='232.31' y='334.70' width='11.34' height='11.34' style='stroke-width: 0.00; stroke: none; fill: #FFFFFF;' />
+<circle cx='237.98' cy='340.37' r='3.26' style='stroke-width: 0.60; stroke: #D55E00; fill: #D55E00;' />
+<rect x='291.94' y='334.70' width='11.34' height='11.34' style='stroke-width: 0.00; stroke: none; fill: #FFFFFF;' />
+<rect x='294.35' y='337.11' width='6.52' height='6.52' style='stroke-width: 0.60; stroke: #34424D; fill: #DDE2E6;' />
+<text x='187.14' y='343.23' style='font-size: 8.00px; font-family: "Arial";' textLength='33.83px' lengthAdjust='spacingAndGlyphs'>Exposure</text>
+<text x='248.13' y='343.23' style='font-size: 8.00px; font-family: "Arial";' textLength='32.47px' lengthAdjust='spacingAndGlyphs'>Outcome</text>
+<text x='307.76' y='343.23' style='font-size: 8.00px; font-family: "Arial";' textLength='31.16px' lengthAdjust='spacingAndGlyphs'>Adjusted</text>
 <text x='14.17' y='38.78' style='font-size: 9.00px;fill: #58636D; font-family: "Arial";' textLength='70.50px' lengthAdjust='spacingAndGlyphs'>Adjusted for: C, X</text>
 <text x='14.17' y='22.05' style='font-size: 11.00px; font-weight: bold; font-family: "Arial";' textLength='110.23px' lengthAdjust='spacingAndGlyphs'>Total effect of M on Y</text>
 </g>

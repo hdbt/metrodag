@@ -1,28 +1,47 @@
+## Resubmission
+
+metrodag is not yet on CRAN. Version 0.3.0 was submitted on 2026-11-25.
+This version, 0.3.1, supersedes it; please review 0.3.1 in its place.
+[If CRAN has replied about 0.3.0, say here how 0.3.1 responds.]
+
+Version 0.3.1 fixes bugs found since 0.3.0 and adds no new functions. Some
+figures change as a result; NEWS.md lists them under "Changes to figures".
+The only new dependency is rlang in Suggests, which one test calls behind
+`skip_if_not_installed()`.
+
 ## R CMD check results
 
-0 errors | 0 warnings | 1 note
+[win-builder R-devel, on the submitted tarball: n errors | n warnings | n notes]
 
 * This is a new submission.
-* Possibly misspelled words in DESCRIPTION: "DAGs" abbreviates directed
-  acyclic graphs; Sugiyama, Tagawa, Toda and Textor are authors of the cited
-  papers; "et al." belongs to a citation.
+* [Keep if R-devel reports it] Possibly misspelled words in
+  DESCRIPTION: "DAGs" abbreviates directed acyclic graphs; Sugiyama, Tagawa,
+  Toda and Textor are authors of the cited papers; "et al." belongs to a
+  citation. The Description field is unchanged since 0.3.0.
 
 ## Test environments
 
-* Local: Ubuntu 24.04.5 LTS, R 4.6.2 (x86_64-pc-linux-gnu).
+* Local: Windows 11, R 4.5.1 (x86_64-w64-mingw32), ggplot2 4.0.3.
   `R CMD check --as-cran` on the built tarball, with the remote CRAN incoming
-  checks; and `R CMD check` with only the packages in Depends and Imports
-  (and testthat for the tests) available, as in the noSuggests checks.
-* Local, the same machine with ggplot2 3.4.4 and patchwork 1.2.0 (older
-  releases, for the lower bound in Imports): the CRAN test selection, all
-  examples and all vignettes.
-* GitHub Actions, `R CMD check --as-cran` (full regression suite with
-  `NOT_CRAN=true`, except on R-devel):
-  * Ubuntu latest: R-devel (with the CRAN incoming checks), R release, and
-    R oldrel-1 with ggplot2 3.4.4.
-  * Windows latest: R release.
-  * macOS latest (arm64, with XQuartz): R release.
-* win-builder: R-devel.
+  checks and the PDF manual: 0 errors | 0 warnings | 1 note (the new
+  submission). ggdag and tidygraph are not installed there, so the check ran
+  with `_R_CHECK_FORCE_SUGGESTS_=false` and their tests skip. The full
+  regression suite with `NOT_CRAN=true` passed with no failures.
+* GitHub Actions, on the release commit: [results]
+  * `R CMD check --as-cran` with the full regression suite (`NOT_CRAN=true`):
+    Ubuntu latest with R release, and with R oldrel-1, ggplot2 3.4.4 and
+    patchwork 1.2.0; Windows latest and macOS latest (arm64, with XQuartz)
+    with R release.
+  * `R CMD check --as-cran` with the CRAN incoming checks and the CRAN test
+    selection: Ubuntu latest with R-devel.
+  * `R CMD check --as-cran` with the CRAN test selection and only the packages
+    in Depends and Imports (and testthat) installed, as in the noSuggests
+    checks, without the vignettes: Ubuntu latest with R release.
+  * `R CMD check` with the CRAN test selection on R 4.1, the declared minimum,
+    with packages from a CRAN snapshot of 2024-02-15 (ggplot2 3.4.4) and only
+    the packages in Depends and Imports (and testthat) installed, without the
+    vignettes: Ubuntu 22.04.
+* win-builder: R-devel [results].
 
 ## Tests
 
@@ -36,13 +55,15 @@ processes, so the tests use at most two cores.
 
 The code, examples, tests and vignettes use the optional packages dagitty,
 ggdag, tidygraph, svglite and patchwork only behind `requireNamespace()` or
-`skip_if_not_installed()`. knitr and rmarkdown build the vignettes; the
-tests that knit documents skip without them.
+`skip_if_not_installed()`, and one test uses rlang behind
+`skip_if_not_installed()`. knitr and rmarkdown build the vignettes; the tests
+that knit documents skip without them.
 
 ## Random numbers
 
 `metrodag_examples("random")` generates a random DAG from its `seed`
-argument and restores the caller's random-number state on exit.
+argument with R's default generator, whatever generator the session uses,
+and restores the caller's random-number state, generator included, on exit.
 
 ## Downstream dependencies
 

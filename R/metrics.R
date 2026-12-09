@@ -447,8 +447,12 @@ layout_metrics <- function(layout) {
   # count_crossings() keeps its separate original-endpoint semantics for
   # standalone tables, including disconnected zero-length fragments.
   e <- layout$edges
+  # Integer coordinates tens of thousands of units apart would overflow in
+  # the products below, so all are measured as doubles.
+  for (column in c("x", "y", "xend", "yend")) e[[column]] <- as.double(e[[column]])
   e <- .collapse_routes(e[e$x != e$xend | e$y != e$yend, , drop = FALSE])
   n <- layout$nodes
+  n$x <- as.double(n$x); n$y <- as.double(n$y)
   lengths <- if (nrow(e)) sqrt((e$xend - e$x)^2 + (e$yend - e$y)^2) else numeric()
   edge_lengths <- if (nrow(e)) tapply(lengths, match(e$edge_id, unique(e$edge_id)), sum) else numeric()
   shared <- .shared_tracks(e, lengths)

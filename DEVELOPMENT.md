@@ -53,7 +53,7 @@ R-devel and the optional packages installed:
 
 ```sh
 R CMD build .
-R CMD check --as-cran metrodag_0.3.0.tar.gz
+R CMD check --as-cran metrodag_*.tar.gz
 ```
 
 The routine package check exercises the public workflows in a shorter test
