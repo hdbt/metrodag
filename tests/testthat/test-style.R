@@ -77,6 +77,34 @@ test_that("comparisons share a custom style across panels and the legend", {
   expect_true("Treatment" %in% labels)
 })
 
+test_that("the metro preset leaves the exposure and outcome colours to their stations", {
+  style <- metro_style("metro")
+  # Every path colour is far from the exposure and outcome fills in CIELAB,
+  # unlike their Okabe-Ito neighbours sky blue and orange.
+  lab <- function(colour) grDevices::convertColor(t(grDevices::col2rgb(colour)) / 255,
+    from = "sRGB", to = "Lab")
+  distance <- function(a, b) sqrt(rowSums((lab(a) - lab(rep(b, length(a))))^2))
+  for (fill in c(style$exposure_fill, style$outcome_fill))
+    expect_true(all(distance(style$palette, fill) > 40))
+  expect_lt(distance("#56B4E9", style$exposure_fill), 40)
+  expect_lt(distance("#E69F00", style$outcome_fill), 40)
+  p <- metro_dag(.style_causal(), exposure = "X", outcome = "Y", adjusted = "C",
+    selected = "S", unobserved = "U", style = "metro")
+  nodes <- p$layers[[2L]]$geom_params$nodes
+  edges <- p$layers[[2L]]$geom_params$edges
+  colour <- stats::setNames(nodes$colour, nodes$node)
+  # Routes and the observed and unobserved stations take their path's colour.
+  path_colour <- rep_len(style$palette, max(nodes$path))
+  expect_identical(edges$colour, path_colour[nodes$path[match(edges$from, nodes$node)]])
+  expect_identical(unname(colour[c("M", "U")]), path_colour[nodes$path[match(c("M", "U"), nodes$node)]])
+  # The other stations keep the colours of their legend keys.
+  expect_identical(unname(colour[c("X", "Y", "C", "S")]),
+    c(style$exposure_fill, style$outcome_fill, style$node_outline, style$node_outline))
+  values <- attr(p, "metrodag_legend_values")
+  keys <- names(attr(p, "metrodag_legend_labels"))
+  expect_identical(values$colour[match(c("adjusted", "selected"), keys)], rep(style$node_outline, 2L))
+})
+
 test_that("edge_style changes individual arrows only", {
   layout <- .style_causal()
   styled <- list("U->X" = list(linetype = "dotted"), "X->M" = list(colour = "#0072B2", width = 0.9),
@@ -123,6 +151,38 @@ test_that("edge_style rejects unknown arrows and malformed specifications", {
   expect_error(metro_dag(layout, edge_style = data.frame(linetype = "dotted")), "from")
   expect_identical(metro_dag(layout, edge_style = list())$layers[[2L]]$geom_params$edges,
     metro_dag(layout)$layers[[2L]]$geom_params$edges)
+  # Each setting takes one value. Vectors stopped with "replacement has 2
+  # rows, data has 1".
+  expect_error(metro_dag(layout, edge_style = list("M->Y" = list(linetype = c("dotted", "dashed")))),
+    "`edge_style` for \"M->Y\" must give one value for `linetype`, not 2.", fixed = TRUE)
+  expect_error(metro_dag(layout, edge_style = list("M->Y" = list(width = numeric()))),
+    "`edge_style` for \"M->Y\" must give one value for `width`, not 0.", fixed = TRUE)
+  # A misspelt column was ignored, leaving its arrows unstyled.
+  expect_error(metro_dag(layout, edge_style = data.frame(from = "U", to = "X", linetyp = "dotted")),
+    paste("An `edge_style` data frame has only the columns from, to, linetype, colour (or color) and",
+      "width, not `linetyp`."), fixed = TRUE)
+  edges <- function(style) metro_dag(layout, edge_style = style)$layers[[2L]]$geom_params$edges
+  # NULL leaves a setting unset, as NA does, wherever it comes in the list.
+  # It stopped with "numbers of columns of arguments do not match".
+  dotted <- list(linetype = "dotted")
+  expect_identical(edges(list("U->X" = list(linetype = NULL), "M->Y" = dotted)),
+    edges(list("U->X" = list(linetype = NA), "M->Y" = dotted)))
+  expect_identical(edges(list("M->Y" = dotted, "U->X" = list(linetype = NULL, width = 0.8))),
+    edges(list("M->Y" = dotted, "U->X" = list(width = 0.8))))
+  # A width of NA is unset too. It stopped with "width values must be
+  # positive numbers" unless another arrow set a width.
+  expect_identical(edges(list("U->X" = list(width = NA))), edges(NULL))
+  expect_identical(edges(list("U->X" = list(width = NA), "M->Y" = dotted)), edges(list("M->Y" = dotted)))
+  expect_identical(edges(data.frame(from = "U", to = "X", width = NA)), edges(NULL))
+  expect_identical(.metro_edge_style_table(data.frame(from = "U", to = "X", width = NA))$width, NA_real_)
+  expect_error(metro_dag(layout, edge_style = data.frame(from = "U", to = "X", width = "wide")),
+    "`edge_style` width values must be positive numbers (millimetres).", fixed = TRUE)
+  # A data frame without rows styles no arrows; it was reported as naming
+  # the arrow `NA -> NA`.
+  empty <- data.frame(from = character(), to = character(), linetype = character())
+  expect_null(.metro_edge_style_table(empty))
+  expect_identical(edges(empty), edges(NULL))
+  expect_identical(.metro_arrow_key(character(), character()), character())
 })
 
 test_that("export width presets and EPS output work", {

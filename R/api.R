@@ -16,7 +16,7 @@
 #'   `ggdag::tidy_dagitty`, edge matrix, `from`/`to` data frame, or `metrodag_layout`.
 #'   ggdag tidy objects require the optional ggdag package. Imported identities,
 #'   directed edges, display labels and explicit analysis roles are retained;
-#'   source coordinates are replaced by MetroDAG's layout. Inconsistent ggdag
+#'   source coordinates are replaced by metrodag's layout. Inconsistent ggdag
 #'   data/graph components and unsupported edge kinds are rejected; DAGitty
 #'   selection nodes import as `selected`, and bidirected arcs need
 #'   `bidirected = "latent"`. Reuse a layout to keep node positions and routes fixed
@@ -35,7 +35,9 @@
 #' @inheritDotParams plot_metro_dag -layout -labels -exposure -outcome -adjusted -unobserved -unadjusted -estimand -legend -node_groups -node_group_colours -selected
 #' @return A ggplot. Its `metrodag_layout` attribute contains the geometry and
 #'   the display labels; `metrodag_analysis` records the selected roles,
-#'   adjustment set and target label.
+#'   adjustment set and target label. Its alt text gives the numbers of
+#'   variables and arrows and the roles; see [plot_metro_dag()].
+#' @family functions to create and draw a DAG
 #' @examples
 #' g <- metrodag_examples("causal")
 #' p <- metro_dag(g, exposure = "X", outcome = "Y", unobserved = "U",
@@ -80,6 +82,14 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 
 #' Export a DAG at publication dimensions
 #'
+#' Writes a MetroDAG plot, layout, comparison or patchwork composition to a
+#' PDF, SVG, EPS, PNG or TIFF file at a journal width, with an automatic
+#' height by default. Labels, titles and arrow clearances are fitted again on
+#' the export device. A figure that cannot fit every arrow and station, or
+#' whose text runs off the page, stops the export with an informative error
+#' and leaves any existing file unchanged, unless `on_error = "warn"`.
+#'
+#' @details
 #' PDF and SVG are vector formats; PNG and TIFF default to 600 dpi. Height is
 #' chosen from the displayed panel proportions if omitted, accounting for
 #' fixed coordinate ratios, theme aspect ratios and `coord_flip()` in single
@@ -92,7 +102,11 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #' which for single plots and comparisons estimates the size needed (a
 #' comparison whose panels are too narrow to draw at all asks for more width
 #' or fewer columns). The estimate is a first step; [diagnose_metro_dag()]
-#' gives a size checked by drawing in its `min_size`.
+#' gives a size checked by drawing in its `min_size`. An export whose text
+#' runs off the page stops too, naming the text and the edge it crosses
+#' (`text_bounds` in [diagnose_metro_dag()]): any text that ggplot2 draws
+#' around the panel, such as titles, legends, rank headers, axes and tags,
+#' or a label.
 #' Coordinate and scale limits must retain the complete graph.
 #' Fanned attachments that enter their own source or destination station are
 #' also rejected, with an `edge_endpoint` issue in [diagnose_metro_dag()].
@@ -125,9 +139,20 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #' @param dpi Raster resolution, default 600.
 #' @param path Optional existing directory in which to save `filename`.
 #' @param on_error `"stop"` (the default) refuses to write a figure that cannot
-#'   fit every arrow and station; `"warn"` writes what fits, marked in one
-#'   corner (for example "Incomplete: 2 arrows not drawn"), and warns.
-#' @param ... Extra device arguments passed to [ggplot2::ggsave()]. `scale`
+#'   fit every arrow and station, or whose text runs off the page: a title,
+#'   subtitle, caption, legend, rank header, axis title, axis label, tag or
+#'   label; `"warn"` writes what fits,
+#'   marked in one corner (for example "Incomplete: 2 arrows not drawn"),
+#'   and warns. Text that runs off the page is written as it is drawn and is
+#'   not marked. Printing only warns about such text, and printing a
+#'   patchwork composition checks only the labels of its MetroDAG plots,
+#'   except a plot placed with [as_metro_grob()], which checks all its own
+#'   text.
+#' @param ... Extra device arguments passed to [ggplot2::ggsave()]. `device`,
+#'   `res` and `family` are refused with an error: the extension of
+#'   `filename` chooses the device, `dpi` sets the resolution, and fonts are
+#'   set with `family` in [plot_metro_dag()] and, for other plots in a
+#'   composition, with their theme. `scale`
 #'   multiplies the requested width and any explicit height. Automatic height
 #'   uses the scaled width and retains the 45--220 mm physical height limits.
 #'   TIFF files use LZW compression unless `compression` is supplied or the
@@ -140,6 +165,7 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #'   installed; otherwise [grDevices::svg()] draws text as outlines, which
 #'   cannot be edited or searched, and a warning says so.
 #' @return Invisibly, the output filename.
+#' @family functions to inspect and export figures
 #' @examples
 #' p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y")
 #' out <- tempfile(fileext = ".pdf")
@@ -165,6 +191,7 @@ save_metro_dag <- function(filename, plot, width = 180, height = NULL,
   units <- .assert_scalar_choice(units, c("mm", "cm", "in"), "units")
   width <- .metro_width(width, units)
   .assert_number(dpi, "dpi", strict = TRUE)
+  .metro_check_device_dots(list(...), "save_metro_dag()")
   is_layout <- inherits(plot, "metrodag_layout")
   # Force the caller's plot expression before taking the snapshot: explicit
   # plot construction still registers normally, but our internal conversion
@@ -232,7 +259,7 @@ save_metro_dag <- function(filename, plot, width = 180, height = NULL,
     natural <- if (is.finite(state$height)) state$height else 100
     if (natural > 220.5) limited <<- list(height = natural, scale = scale,
       factor = factor, columns = kind == "comparison" && isTRUE(state$rows > 1))
-    height <<- max(45, min(220, natural)) / factor / scale
+    height <<- .metro_automatic_height(natural) / factor / scale
   }
   # diagnose_metro_dag() collects the problems itself and reads the limit.
   collecting <- .metro_collecting_state(plot)

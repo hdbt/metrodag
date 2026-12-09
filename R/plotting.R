@@ -1,31 +1,47 @@
 #' Plot a MetroDAG layout
 #'
-#' The default publication style uses fine charcoal routes on white. Labels
-#' are wrapped and placed in physical device coordinates, avoiding stations,
-#' routes and other labels where possible. Arrows are trimmed to station rims.
-#' Arrowheads are drawn above route casings to retain their visibility at
-#' crossings, with a straight final shaft aligned to the head. Label placement
+#' Draws a layout from [layout_metro_dag()] as a ggplot, with the analysis
+#' roles, labels, legend and style it is given. Roles, labels and styles
+#' annotate the layout and never move its stations or routes, so one layout
+#' can show several analyses. Labels, arrowheads and clearances are fitted
+#' when the plot is drawn, on the device that draws it.
+#'
+#' @details
+#' The default publication style uses fine charcoal routes on white. Use
+#' `style = "metro"` for colourful path-cover lines. Colours describe visual
+#' paths, not causal effects or adjustment sets. They colour routes and the
+#' outlines of observed and unobserved stations; exposure, outcome, adjusted
+#' and selected stations keep the colours of their legend keys.
+#' Path choices break ties by node name, and path colour indices follow the
+#' source-node name order, keeping a fixed path cover stable across input order.
+#'
+#' Labels are wrapped and placed in physical device coordinates, avoiding
+#' stations, routes and other labels where possible. Labels also try a farther
+#' position when nearby slots around a junction are blocked. Label placement
 #' and collision reports include the final route strokes and filled heads.
-#' One complete straight arrow in each incident fan retains its original
-#' bearing where possible. Displaced incoming attachments blend tangentially
-#' into a short radial shaft; the original attachment is retained if blending
-#' would lose station or figure clearance. Stored grid routes remain unchanged.
+#' Long labels and crowded graphs can still require a larger device.
+#'
+#' Arrows are trimmed to station rims. Arrowheads are drawn above route
+#' casings to retain their visibility at crossings, with a straight final
+#' shaft aligned to the head. One complete straight arrow in each incident
+#' fan retains its original bearing where possible. Displaced incoming
+#' attachments blend tangentially into a short radial shaft; the original
+#' attachment is retained if blending would lose station or figure clearance.
 #' Tied attachment bearings follow each route's first geometric divergence.
 #' Displaced source ports can join a nearby diverging branch with a monotone
 #' transition, subject to the same station and figure-clearance checks.
+#' Attachments that enter a source or destination station are reported at
+#' draw time rather than hidden behind it. Geometrically tied attachments and
+#' route painting order use endpoint names, keeping fanned ports and crossing
+#' casings stable across reordered equivalent inputs. Stored grid routes
+#' remain unchanged.
+#'
 #' Default padding is smaller beside the causal direction than at its ends
 #' when the drawing spans at least four transverse grid units. Thin chains and
 #' singleton drawings retain the same padding on all sides.
-#' Labels also try a farther position when nearby slots around a junction are
-#' blocked. Long labels and crowded graphs can still require a larger device.
-#' Attachments that enter a source or destination station are
-#' reported at draw time rather than hidden behind it.
-#' Use `style = "metro"` for colourful path-cover lines. Colours describe visual
-#' paths, not causal effects or adjustment sets.
-#' Path choices break ties by node name, and path colour indices follow the
-#' source-node name order, keeping a fixed path cover stable across input order.
-#' Geometrically tied attachments and route painting order use endpoint names, keeping
-#' fanned ports and crossing casings stable across reordered equivalent inputs.
+#'
+#' `plot()` and `ggplot2::autoplot()` of a layout call this function with
+#' their other arguments; `plot()` also prints the plot.
 #'
 #' @param layout A `metrodag_layout`.
 #'   Each graph vertex must have exactly one node row with a unique, non-missing,
@@ -62,7 +78,8 @@
 #' @param line_width Route width in millimetres.
 #' @param label_size Text size in millimetres (3.2 is approximately 9 pt).
 #' @param palette Colours for path-cover lines in metro style; `NULL` uses the
-#'   style's palette (Okabe-Ito by default).
+#'   style's palette, which by default leaves out the blue and vermilion of
+#'   the exposure and outcome.
 #' @param background Figure background colour.
 #' @param style `"publication"`, `"metro"`, `"monochrome"`, or a
 #'   [metro_style()] object for custom colours, arrowheads, station scaling and
@@ -83,7 +100,13 @@
 #'   Automatic breaks keep a solitary number with its preceding word when
 #'   the pair fits; intentional newlines still take priority.
 #'   NULL disables wrapping.
-#' @param family Font family, default `"sans"`.
+#' @param family Font family, default `"sans"`. Each device maps the generic
+#'   families `"sans"`, `"serif"` and `"mono"` to a font of its own, so they
+#'   can look different in PDF, SVG and PNG files. Any other family must be
+#'   installed: when the optional systemfonts package is installed and cannot
+#'   find it, a warning says so and names the font it finds instead, since
+#'   devices would draw another font. Name a family rather than one of its
+#'   styles: on Windows, devices draw `"Arial Black"` in Arial.
 #' @param label_nudge Optional named list of `c(dx, dy)` offsets in millimetres,
 #'   for example `list(C = c(0, 2))`. Applied after automatic label placement;
 #'   positive offsets move right/up. Nodes and routes are unchanged. Resulting
@@ -105,7 +128,7 @@
 #'   or NA; any other value, such as `"Exposure"` or `"latent"` (use
 #'   `"unobserved"`), gives a warning, and its node is drawn as observed.
 #' @param node_groups Optional named list of non-empty character vectors of node
-#'   names, for example `list("Selection factors" = "U1", "Other factors" = "U2")`.
+#'   names, for example `list("Socioeconomic factors" = "U1", "Other factors" = "U2")`.
 #'   Categories are display annotations, independent of analysis roles and
 #'   observability. Each node may belong to one category. Small numbered marks
 #'   inside stations identify categories in every style, including monochrome.
@@ -131,11 +154,26 @@
 #'   This also applies when inherited roles in the layout's graph change.
 #' @param legend Show analysis-role and numbered-category legend entries. Adjustment
 #'   views also show the selected set, or an explicit unadjusted subtitle.
+#'   Title the role legend with `metro_style(legend_title = )` or
+#'   `ggplot2::labs(shape = )`. The role legend and `edge_legend` use the
+#'   shape and linetype scales, which layers added to the plot should not
+#'   map. A shape scale added to the plot keeps the legend's labels unless it
+#'   is given labels of its own, but only where metrodag draws the plot: in a
+#'   patchwork composition, which patchwork draws, such a scale shows the
+#'   keys' internal names, such as `"exposure"` and `".metro_group_1"`. Place
+#'   the plot there with `patchwork::wrap_elements(full = as_metro_grob(p))`,
+#'   or give the scale labels of its own. A shape guide replaces the legend's
+#'   arrangement while the legend fits the figure; a legend too wide for the
+#'   figure is arranged again as it would be without the guide. Shape scales
+#'   that reorder or drop the roles, and a shape scale added together with a
+#'   shape guide, are not supported.
 #' @param edge_style Optional per-arrow appearance: a named list keyed
-#'   `"from->to"` whose elements are lists with any of `linetype`, `colour` (or
-#'   `color`) and `width` (millimetres), for example
+#'   `"from->to"` whose elements are lists with one value for any of
+#'   `linetype`, `colour` (or `color`) and `width` (millimetres), for example
 #'   `list("U->X" = list(linetype = "dotted"), "X->Y" = list(width = 0.8))`;
-#'   or a data frame with `from` and `to` columns plus any of those columns.
+#'   or a data frame with `from` and `to` columns plus any of those columns,
+#'   and no others. `NA`, or `NULL` in a list, keeps an arrow's own setting,
+#'   and a data frame without rows styles no arrows.
 #'   Spaces around the arrow in a key are ignored, so `"U -> X"` names the
 #'   same arrow, unless the key names an arrow exactly as written, as for node
 #'   names that begin or end with a space. A data frame names nodes exactly.
@@ -164,7 +202,19 @@
 #'   drawing is marked in one corner, for example "Incomplete: 2 arrows not
 #'   drawn", so that it cannot pass for the complete figure.
 #'   [save_metro_dag()] stops unless it is given `on_error = "warn"` too.
-#' @param ... Text options: `fontface`, `lineheight`, and `colour` (or `color`).
+#'   Text that runs off the page, such as a legend wider than a small
+#'   preview, is drawn as it is: printing only warns about it, whatever
+#'   `on_error`, and [save_metro_dag()] stops for it unless given
+#'   `on_error = "warn"`, which writes it unmarked. Printing a patchwork
+#'   composition checks only the labels of its MetroDAG plots, except a
+#'   plot placed with [as_metro_grob()], which checks all its own text.
+#'   Check the composition's other text with [diagnose_metro_dag()] (see
+#'   `text_bounds` there).
+#' @param ... Text options: `fontface` (`"plain"`, `"bold"`, `"italic"` or
+#'   `"bold.italic"`, or a number from 1 to 4), `lineheight` (a positive
+#'   number, default 1.05) and `colour` (or `color`; default the style's
+#'   `text_colour`). They are checked when the plot is made; `NULL` keeps the
+#'   default.
 #' @return A ggplot object, with geometry in `metrodag_layout` and selected
 #'   analysis annotations in `metrodag_analysis`. Standard ggplot titles and
 #'   themes can be added. Annotations wrap to the drawing device width, and
@@ -176,6 +226,21 @@
 #'   ggplot2's last plot, so `ggsave()` without `plot` retains its rendering.
 #'   Coordinate and scale limits must retain all stations, routes and arrowheads;
 #'   clipping away part of the graph produces an error at draw time.
+#'   The plot has an alt text (`ggplot2::labs(alt = )`), which
+#'   `ggplot2::get_alt_text()` returns. It gives the numbers of variables and
+#'   arrows and the roles of the analysis, by display label, and infers
+#'   nothing; at most five variables are named for each role. Add
+#'   `ggplot2::labs(alt = ...)` to replace it. Neither knitr nor
+#'   `shiny::renderPlot()` reads it from the plot, so pass it on: in R
+#'   Markdown as the chunk option `fig.alt`, and in Shiny as
+#'   `renderPlot(..., alt = ggplot2::get_alt_text(p))`. For a patchwork
+#'   composition, `ggplot2::get_alt_text()` returns the text of its last plot
+#'   only, and `""` when that plot is placed with
+#'   `patchwork::wrap_elements()`, as in
+#'   `wrap_elements(full = as_metro_grob(p))`. Give such a composition a text
+#'   with `+ ggplot2::labs(alt = ggplot2::get_alt_text(p))`, or pass one on
+#'   as above.
+#' @family functions to create and draw a DAG
 #' @examples
 #' layout <- layout_metro_dag(metrodag_examples("causal"))
 #' plot_metro_dag(layout, exposure = "X", outcome = "Y", unobserved = "U")
@@ -220,6 +285,7 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
     stop("`palette` and `background` must contain valid colours.", call. = FALSE))
   if (!is.character(family) || length(family) != 1L || is.na(family))
     stop("`family` must be a single font family.", call. = FALSE)
+  .metro_check_family(family)
   if (!is.null(label_wrap)) .assert_number(label_wrap, "label_wrap", minimum = 1, integer = TRUE)
   text_options <- list(...)
   unknown <- setdiff(names(text_options), c("fontface", "lineheight", "colour", "color"))
@@ -227,9 +293,13 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
     stop("Text options in `...` must be named: fontface, lineheight and colour. Use `labels` for display text.", call. = FALSE)
   if (length(unknown)) .metro_unknown_arguments(unknown, "plot_metro_dag()",
     c(names(formals(sys.function())), "fontface", "lineheight", "colour"))
+  colour_name <- if (!is.null(text_options$color)) "color" else "colour"
   if (!is.null(text_options$color)) text_options$colour <- text_options$color
   text_options$color <- NULL
+  # A NULL text option keeps its default.
+  text_options <- Filter(Negate(is.null), text_options)
   text_options <- utils::modifyList(list(fontface = "plain", lineheight = 1.05, colour = style$text_colour), text_options)
+  .metro_check_text_options(text_options, colour_name)
   nodes <- layout$nodes
   node_ids <- .assert_layout_nodes(layout)
   .assert_layout_edges(layout)
@@ -248,8 +318,11 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   node_style <- .metro_node_style(role, background, style)
   nodes[, c("colour", "fill", "shape", "marker")] <- node_style[, c("colour", "fill", "shape", "marker")]
   if (style$preset == "metro") {
-    neutral <- !role %in% c("exposure", "outcome")
-    nodes$colour[neutral] <- rep_len(palette, max(nodes$path))[nodes$path[neutral]]
+    # Observed and unobserved stations take the colour of their path. Exposure,
+    # outcome, adjusted and selected stations keep the colours of their legend
+    # keys, so that no path colour is read as a role.
+    on_path <- role %in% c("observed", "unobserved")
+    nodes$colour[on_path] <- rep_len(palette, max(nodes$path))[nodes$path[on_path]]
   }
   if (length(layout$node_groups)) {
     membership <- .metro_group_membership(layout, nodes$node)
@@ -310,7 +383,8 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
     label_size * 72.27 / 25.4, text_options$colour, text_options$lineheight)
   subtitle <- .metro_analysis_subtitle(layout)
   title <- estimand
-  p <- p + ggplot2::labs(title = title, subtitle = subtitle)
+  # The alt text is never drawn; a later ggplot2::labs(alt = ) replaces it.
+  p <- p + ggplot2::labs(title = title, subtitle = subtitle, alt = .metro_alt_text(layout))
   if (legend) p <- .metro_role_legend(p, layout, background, style)
   if (legend) p <- .metro_edge_legend(p, edge_legend, style, line_width)
   lines <- function(x) if (is.null(x)) 0L else length(strsplit(x, "\n", fixed = TRUE)[[1L]])
@@ -327,6 +401,63 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   class(p) <- c("metrodag_plot", class(p))
   ggplot2::set_last_plot(p)
   p
+}
+
+# Generic font families, which each device maps to a font of its own.
+.metro_generic_families <- c("", "sans", "serif", "mono", "symbol")
+
+# The font that the optional 'systemfonts' package resolves the name `family`
+# to, as a data frame with its `family` and `style`. A name it cannot find
+# resolves to a default font. Tests replace this function to check
+# .metro_check_family() with the fonts of any system.
+.metro_resolve_font <- function(family) systemfonts::font_info(family = family)[c("family", "style")]
+
+# Warn when `family` names a font that the optional 'systemfonts' package
+# cannot find: devices would draw the text in another font without saying so.
+# A name counts as found when systemfonts resolves it to a font of that
+# family, or of that family and style (a system may resolve "Arial Black" to
+# the Black style of Arial), or when it is registered with systemfonts. Being
+# listed by systemfonts::system_fonts() is not enough. On Windows, Cairo,
+# ragg and svglite all draw "Arial Black", "Segoe UI Semibold" and "Courier",
+# a bitmap font, in Arial, as systemfonts resolves them there. PostScript
+# names such as "Helvetica" and "Times" are checked too: on Windows,
+# systemfonts resolves them to Arial, and on Linux to a substitute such as
+# Nimbus Sans. The warning names the font that systemfonts finds instead, so
+# the reader can judge the substitute. Generic families are not checked, and
+# nothing is checked without systemfonts. The warning has its own class, so
+# that compare_metro_dags() gives it once.
+.metro_check_family <- function(family) {
+  if (family %in% .metro_generic_families || !requireNamespace("systemfonts", quietly = TRUE))
+    return(invisible(TRUE))
+  font <- NULL
+  known <- tryCatch({
+    font <- .metro_resolve_font(family)
+    c(font$family, paste(font$family, font$style), systemfonts::registry_fonts()$family)
+  }, error = function(e) NULL)
+  if (is.null(known) || tolower(family) %in% tolower(known)) return(invisible(TRUE))
+  found <- font$family[!is.na(font$family) & nzchar(font$family)]
+  instead <- if (length(found)) sprintf("; it finds \"%s\" instead", found[1L]) else ""
+  warning(structure(class = c("metrodag_font_warning", "warning", "condition"), list(message = sprintf(
+    paste0("`family` \"%s\" is not a font that the 'systemfonts' package can find%s, so devices may ",
+      "draw the text in another font. Check the name, or use \"sans\", \"serif\" or \"mono\"."),
+    family, instead), call = NULL)))
+  invisible(FALSE)
+}
+
+# The text options of plot_metro_dag(), checked when the plot is made rather
+# than when it is drawn. `colour` is the name the caller gave the colour.
+.metro_check_text_options <- function(options, colour = "colour") {
+  faces <- c("plain", "bold", "italic", "bold.italic")
+  face <- options$fontface
+  if (length(face) != 1L || !(is.character(face) && face %in% faces || is.numeric(face) && face %in% 1:4))
+    stop(sprintf("`fontface` must be one of: %s, or a number from 1 to 4.", paste(faces, collapse = ", ")),
+      call. = FALSE)
+  .assert_number(options$lineheight, "lineheight", strict = TRUE)
+  value <- options$colour
+  if (length(value) != 1L || !(is.character(value) || is.numeric(value)) || is.na(value) ||
+      inherits(tryCatch(grDevices::col2rgb(value), error = function(e) e), "error"))
+    stop(sprintf("`%s` must be one valid colour, such as \"black\" or \"#24292E\".", colour), call. = FALSE)
+  invisible(TRUE)
 }
 
 # Layout settings cannot change when an existing layout is drawn. Name them,

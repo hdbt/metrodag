@@ -32,7 +32,7 @@ metro_dag(
 \code{ggdag::tidy_dagitty}, edge matrix, \code{from}/\code{to} data frame, or \code{metrodag_layout}.
 ggdag tidy objects require the optional ggdag package. Imported identities,
 directed edges, display labels and explicit analysis roles are retained;
-source coordinates are replaced by MetroDAG's layout. Inconsistent ggdag
+source coordinates are replaced by metrodag's layout. Inconsistent ggdag
 data/graph components and unsupported edge kinds are rejected; DAGitty
 selection nodes import as \code{selected}, and bidirected arcs need
 \code{bidirected = "latent"}. Reuse a layout to keep node positions and routes fixed
@@ -81,10 +81,23 @@ exposure or outcome clears an omitted label to avoid naming a stale target.
 This also applies when inherited roles in the layout's graph change.}
 
 \item{legend}{Show analysis-role and numbered-category legend entries. Adjustment
-views also show the selected set, or an explicit unadjusted subtitle.}
+views also show the selected set, or an explicit unadjusted subtitle.
+Title the role legend with \code{metro_style(legend_title = )} or
+\code{ggplot2::labs(shape = )}. The role legend and \code{edge_legend} use the
+shape and linetype scales, which layers added to the plot should not
+map. A shape scale added to the plot keeps the legend's labels unless it
+is given labels of its own, but only where metrodag draws the plot: in a
+patchwork composition, which patchwork draws, such a scale shows the
+keys' internal names, such as \code{"exposure"} and \code{".metro_group_1"}. Place
+the plot there with \code{patchwork::wrap_elements(full = as_metro_grob(p))},
+or give the scale labels of its own. A shape guide replaces the legend's
+arrangement while the legend fits the figure; a legend too wide for the
+figure is arranged again as it would be without the guide. Shape scales
+that reorder or drop the roles, and a shape scale added together with a
+shape guide, are not supported.}
 
 \item{node_groups}{Optional named list of non-empty character vectors of node
-names, for example \code{list("Selection factors" = "U1", "Other factors" = "U2")}.
+names, for example \code{list("Socioeconomic factors" = "U1", "Other factors" = "U2")}.
 Categories are display annotations, independent of analysis roles and
 observability. Each node may belong to one category. Small numbered marks
 inside stations identify categories in every style, including monochrome.
@@ -109,7 +122,8 @@ grow to accommodate their arrow tips.}
     \item{\code{line_width}}{Route width in millimetres.}
     \item{\code{label_size}}{Text size in millimetres (3.2 is approximately 9 pt).}
     \item{\code{palette}}{Colours for path-cover lines in metro style; \code{NULL} uses the
-style's palette (Okabe-Ito by default).}
+style's palette, which by default leaves out the blue and vermilion of
+the exposure and outcome.}
     \item{\code{background}}{Figure background colour.}
     \item{\code{style}}{\code{"publication"}, \code{"metro"}, \code{"monochrome"}, or a
 \code{\link[=metro_style]{metro_style()}} object for custom colours, arrowheads, station scaling and
@@ -130,16 +144,24 @@ pairs also helps keep each label close to its own station.
 Automatic breaks keep a solitary number with its preceding word when
 the pair fits; intentional newlines still take priority.
 NULL disables wrapping.}
-    \item{\code{family}}{Font family, default \code{"sans"}.}
+    \item{\code{family}}{Font family, default \code{"sans"}. Each device maps the generic
+families \code{"sans"}, \code{"serif"} and \code{"mono"} to a font of its own, so they
+can look different in PDF, SVG and PNG files. Any other family must be
+installed: when the optional systemfonts package is installed and cannot
+find it, a warning says so and names the font it finds instead, since
+devices would draw another font. Name a family rather than one of its
+styles: on Windows, devices draw \code{"Arial Black"} in Arial.}
     \item{\code{label_nudge}}{Optional named list of \code{c(dx, dy)} offsets in millimetres,
 for example \code{list(C = c(0, 2))}. Applied after automatic label placement;
 positive offsets move right/up. Nodes and routes are unchanged. Resulting
 label collisions are still reported at draw time.}
     \item{\code{edge_style}}{Optional per-arrow appearance: a named list keyed
-\code{"from->to"} whose elements are lists with any of \code{linetype}, \code{colour} (or
-\code{color}) and \code{width} (millimetres), for example
+\code{"from->to"} whose elements are lists with one value for any of
+\code{linetype}, \code{colour} (or \code{color}) and \code{width} (millimetres), for example
 \code{list("U->X" = list(linetype = "dotted"), "X->Y" = list(width = 0.8))};
-or a data frame with \code{from} and \code{to} columns plus any of those columns.
+or a data frame with \code{from} and \code{to} columns plus any of those columns,
+and no others. \code{NA}, or \code{NULL} in a list, keeps an arrow's own setting,
+and a data frame without rows styles no arrows.
 Spaces around the arrow in a key are ignored, so \code{"U -> X"} names the
 same arrow, unless the key names an arrow exactly as written, as for node
 names that begin or end with a space. A data frame names nodes exactly.
@@ -167,13 +189,22 @@ arrow or keep stations apart: \code{"stop"} (the default) raises an error;
 \code{"warn"} draws what fits and warns, which suits small previews. Such a
 drawing is marked in one corner, for example "Incomplete: 2 arrows not
 drawn", so that it cannot pass for the complete figure.
-\code{\link[=save_metro_dag]{save_metro_dag()}} stops unless it is given \code{on_error = "warn"} too.}
+\code{\link[=save_metro_dag]{save_metro_dag()}} stops unless it is given \code{on_error = "warn"} too.
+Text that runs off the page, such as a legend wider than a small
+preview, is drawn as it is: printing only warns about it, whatever
+\code{on_error}, and \code{\link[=save_metro_dag]{save_metro_dag()}} stops for it unless given
+\code{on_error = "warn"}, which writes it unmarked. Printing a patchwork
+composition checks only the labels of its MetroDAG plots, except a
+plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}}, which checks all its own text.
+Check the composition's other text with \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} (see
+\code{text_bounds} there).}
   }}
 }
 \value{
 A ggplot. Its \code{metrodag_layout} attribute contains the geometry and
 the display labels; \code{metrodag_analysis} records the selected roles,
-adjustment set and target label.
+adjustment set and target label. Its alt text gives the numbers of
+variables and arrows and the roles; see \code{\link[=plot_metro_dag]{plot_metro_dag()}}.
 }
 \description{
 Accepts an igraph (including tidygraph), DAGitty or ggdag DAG, a two-column
@@ -197,3 +228,13 @@ p
 fixed <- attr(p, "metrodag_layout")
 metro_dag(fixed, adjusted = c("C", "S"), estimand = "Total effect of X on Y")
 }
+\seealso{
+Other functions to create and draw a DAG: 
+\code{\link{layout_metro_dag}()},
+\code{\link{metro_graph}()},
+\code{\link{metro_graph_from_adjacency}()},
+\code{\link{metro_style}()},
+\code{\link{metrodag_examples}()},
+\code{\link{plot_metro_dag}()}
+}
+\concept{functions to create and draw a DAG}

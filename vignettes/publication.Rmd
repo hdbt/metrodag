@@ -20,8 +20,8 @@ library(metrodag)
 ## Start with the space the figure must occupy
 
 The same DAG may need to fit a manuscript column, a slide, or a supplementary
-page. Decide the intended width, output format, and font early. Metrodag places
-labels when the figure is drawn, so a clear RStudio preview is not a substitute
+page. Decide the intended width, output format, and font early. Labels are
+placed when the figure is drawn, so a clear RStudio preview is not a substitute
 for checking the exported file.
 
 This guide is self-contained and continues the illustrative smoking example
@@ -45,7 +45,10 @@ fixed <- attr(p, "metrodag_layout")
 The default `style = "publication"` uses restrained lines on white. Monochrome
 retains distinctions through shapes, fills, and dashes. Metro style colours
 visual paths through the drawing; those colours do not encode effect magnitude,
-statistical significance, or valid adjustment sets.
+statistical significance, or valid adjustment sets. Metro style suits slides
+and posters better than journal figures. Its path colours leave out the blue
+and vermilion of the exposure and outcome, and adjusted and selected stations
+keep the colours of their legend keys.
 
 ```{r monochrome, fig.cap="Monochrome preserves the exposure, outcome, and adjustment markers.", fig.alt="The four-node smoking DAG in black and white, with C shown as an adjusted square and X and Y shown as filled markers."}
 mono <- metro_dag(fixed, labels = display_labels,
@@ -124,23 +127,17 @@ compact
 
 Use labels that a reader can understand without consulting the R code. If one
 label still needs a small adjustment after choosing the final size, use a named
-nudge. Positive values move right and up, in millimetres:
-
-```{r nudge}
-nudged <- metro_dag(fixed, labels = short_labels, label_wrap = NULL,
-  style = "monochrome", label_nudge = list(C = c(0, 2)))
-nudge_report <- diagnose_metro_dag(nudged, width = 180, device = "svg")
-nudge_report$issues
-```
-
-A nudge moves only the label. It may introduce a new conflict, so diagnose and
-inspect the result. The original `compact` plot remains available. Avoid using
-many nudges to compensate for a figure that is simply too small.
+nudge: `label_nudge = list(C = c(0, 2))` moves the label of `C` 2 mm up.
+Positive values move right and up, in millimetres. A nudge moves only the
+label, so it can create a new conflict: diagnose the figure again after
+nudging. It cannot make room that the drawing lacks, as the downward layout
+below shows; shorten the label or give the figure more space instead. Avoid
+using many nudges to compensate for a figure that is simply too small.
 
 ## Add a title or caption
 
-Standard ggplot annotations work. Metrodag wraps them using the output device's
-font metrics:
+Standard ggplot annotations work, and metrodag wraps them using the output
+device's font metrics:
 
 ```{r title, fig.height=3.8, fig.cap="Titles and captions are part of the figure's available physical space.", fig.alt="The smoking DAG with a title describing the assumed pathways and a caption identifying it as a teaching example."}
 captioned <- mono + ggplot2::labs(
@@ -162,8 +159,29 @@ when constructing the layout. To change orientation, rebuild from
 the graph rather than passing `direction` alongside an existing layout:
 
 ```{r orientation, fig.height=5.5, fig.cap="A downward layout can suit a taller page region.", fig.alt="The same four-variable graph laid out with causal arrows progressing downward."}
-metro_dag(edges, direction = "down", labels = short_labels, label_wrap = NULL,
+down <- metro_dag(edges, direction = "down", labels = short_labels,
+  label_wrap = NULL, exposure = "X", outcome = "Y", adjusted = "C")
+down
+```
+
+Check a new orientation at the size you will export, not only in the
+preview. At 120 mm wide, with the height that `save_metro_dag()` would choose,
+the arrow `X -> Y` runs between `M` and its label, which readers may then
+attach to another variable:
+
+```{r orientation-check}
+down_report <- diagnose_metro_dag(down, width = 120, device = "svg")
+down_report$issues[, c("type", "node", "from", "to")]
+```
+
+The routes beside `M` leave too little room for a two-line label, so no nudge
+brings it back beside its station. A shorter label fits:
+
+```{r orientation-fix}
+down <- metro_dag(edges, direction = "down",
+  labels = replace(short_labels, "M", "Tar"), label_wrap = NULL,
   exposure = "X", outcome = "Y", adjusted = "C")
+nrow(diagnose_metro_dag(down, width = 120, device = "svg")$issues)
 ```
 
 For longitudinal graphs, explicit `rank` values can represent survey waves.
@@ -211,8 +229,8 @@ Alignment is a readability choice and can increase crossings, bends, or space.
 To assess that trade-off, compare with the same graph and ranks but without
 `align`. Avoid deleting substantively necessary arrows just to simplify a
 drawing. The larger longitudinal DAG in the
-[six-example gallery](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/VISUAL_REFINEMENT.md)
-includes both aligned and rank-only exports.
+[gallery](https://hdbt.github.io/metrodag/articles/gallery.html#longitudinal)
+is drawn both with and without `align`.
 
 ## Export at the intended dimensions
 
@@ -232,6 +250,47 @@ The width presets `"single"` (85 mm), `"1.5"` (120 mm) and `"double"`
 (180 mm) stand for common journal column widths; a number in `units` works
 just as well. PDF and EPS use Cairo devices, which embed fonts; if Cairo is
 unavailable, a warning reports the fallback to the base devices.
+
+Text outside Latin-1, such as subscript digits or Chinese, Hebrew or Arabic
+script, needs care in PDF and EPS files, as two kinds of device draw it
+wrongly without an error:
+
+- The base `pdf()` and `postscript()` devices, which `ggplot2::ggsave()` and
+  R Markdown's PDF documents use, convert text to a single-byte encoding and
+  draw other characters as dots or similar characters: on Windows, "X"
+  followed by a subscript one becomes "X1", and R does not warn.
+  `save_metro_dag()` uses R's Cairo devices instead, where R has Cairo, with
+  the limits below on Windows and macOS. In R Markdown, set a device such as
+  `dev = "ragg_png"`, or `dev = "svglite"` for HTML output.
+- R's Cairo devices draw text without Pango on Windows and macOS, so they
+  have no font fallback: a character that the font lacks is drawn as an
+  empty box. Choose a `family` whose font has the characters. Whatever the
+  font, these devices draw right-to-left text, such as Hebrew or Arabic,
+  reversed, and do not join or reorder letters as scripts such as Devanagari
+  need. Save such figures as SVG with svglite or as PNG with ragg, which lay
+  out text and fall back to other fonts.
+
+On these devices metrodag warns, naming the characters and saying what the
+device does with them, and `diagnose_metro_dag()` lists a `text_glyph`
+warning. On Windows, with the optional systemfonts package, metrodag checks
+the font of each text, and names only the characters that it lacks, besides
+right-to-left text and scripts that need shaping; a figure whose `family`
+has its characters, such as `family = "Microsoft YaHei"` for Chinese, then
+exports without the warning. A font is checked only if it is a static font
+installed in Windows and the widths of letters on the device are its own,
+as Windows draws some families that systemfonts finds in another font:
+variable fonts such as `"Segoe UI Variable"`, fonts in a project's `fonts`
+folder, which systemfonts adds itself, and families such as `"Cooper Black"`,
+which Windows knows as a weight of `"Cooper"`. For these families, for
+`"mono"` or a family that systemfonts cannot find, on other systems and
+without systemfonts, metrodag cannot tell which characters the font has, so
+the warning remains after a suitable family is chosen. In a composition made
+with patchwork, `gridExtra::grid.arrange()` or `cowplot::plot_grid()`, and in
+a figure drawn from `ggplot2::ggplotGrob()`, only labels and rank headers are
+checked, and the font of rank headers is not, as metrodag does not know the
+theme that draws them: their characters are named whatever the font. A figure
+wrapped with `as_metro_grob()` (see "Combine figures" below) has its titles
+and legend entries checked too, and its rank headers in their own font.
 
 When omitted, height is calculated automatically, within 45–220 mm. Supply
 `height` when the figure needs a different size. Text and station sizes are
@@ -263,11 +322,92 @@ existing destination file is preserved. `ggplot2::ggsave()` also supports these
 plots, but `save_metro_dag()` additionally provides automatic height and the
 publication-oriented export defaults used here.
 
+## When a figure does not fit
+
+`save_metro_dag()` does not write a figure that cannot draw every arrow and
+station at the requested size. Two analyses side by side, for example, need
+more width than a single column gives:
+
+```{r too-narrow, error=TRUE}
+analyses <- list(
+  Unadjusted = list(exposure = "X", outcome = "Y", unadjusted = TRUE),
+  Adjusted = list(exposure = "X", outcome = "Y", adjusted = "C")
+)
+side_by_side <- compare_metro_dags(fixed, analyses, labels = display_labels)
+save_metro_dag("analyses.pdf", side_by_side, path = figure_dir,
+  width = "single")
+```
+
+The error names the first problem and the size that the figure needs. At this
+size the labels can be crowded too, and the export may warn about them before
+the error. Where labels fall depends on the font and on how the graphics
+device measures text, so such warnings can differ between computers and
+between file formats. The error is what stops the export. Diagnose the figure
+at the same size to list every problem, with the panel it is in:
+
+```{r too-narrow-report}
+report <- diagnose_metro_dag(side_by_side, width = "single")
+report
+report$min_size
+```
+
+`min_size` is a size at which the figure fits, in millimetres, and
+`diagnose_metro_dag()` has checked it by drawing the figure at that size.
+Export at that width, or change the figure so that it fits the column: here,
+stack the panels with `ncol = 1`.
+
+```{r too-narrow-fix}
+save_metro_dag("analyses-wide.pdf", side_by_side, path = figure_dir,
+  width = report$min_size[["width"]])
+stacked <- compare_metro_dags(fixed, analyses, labels = display_labels,
+  ncol = 1)
+diagnose_metro_dag(stacked, width = "single")$ok
+save_metro_dag("analyses-column.pdf", stacked, path = figure_dir,
+  width = "single")
+```
+
+`save_metro_dag()` also refuses a figure whose text runs off the page: any
+text that ggplot2 draws around the panel, such as titles, legends, rank
+headers, axes and tags, or a label. A long legend entry does so in a single
+column:
+
+```{r off-page, error=TRUE}
+dotted <- metro_dag(fixed, labels = display_labels,
+  edge_style = list("C->Y" = list(linetype = "dotted")),
+  edge_legend = c(dotted = paste("Assumed effect of socioeconomic background",
+    "on lung cancer, not estimated from the study data")))
+save_metro_dag("dotted.pdf", dotted, path = figure_dir, width = "single")
+```
+
+The error names the text, the edge it crosses and by how much, and
+`diagnose_metro_dag()` lists it as `text_bounds`. Entries of `edge_legend` are
+not wrapped (the role legend's labels are): shorten the entry, break it over
+lines with `"\n"`, or widen the figure. A short entry, with the details in the
+figure caption, fits:
+
+```{r off-page-fix}
+dotted <- metro_dag(fixed, labels = display_labels,
+  edge_style = list("C->Y" = list(linetype = "dotted")),
+  edge_legend = c(dotted = "Assumed, not estimated"))
+diagnose_metro_dag(dotted, width = "single")$ok
+```
+
+Printing only warns about text off the page, so that a small preview pane
+still shows the figure. While drafting in a small preview pane,
+`on_error = "warn"` draws what fits and reports the problems once instead of
+stopping. `save_metro_dag()` still refuses to write such a figure unless it is
+also given `on_error = "warn"`.
+Either way, a figure that leaves out arrows, or draws stations overlapping or
+cut off, is then marked in one corner, for example "Incomplete: 2 arrows not
+drawn", so that it cannot pass for the complete one; text off the page is
+written as it is drawn, without a mark. Use it for drafts only, and export the
+final figure without it.
+
 ## Combine figures
 
 MetroDAG plots are ggplots, so patchwork and `ggplot2::ggplotGrob()` work and
 labels keep the plot's own margins. Titles are wrapped to the final width only
-when the figure is drawn through MetroDAG, so wrap a titled figure with
+when metrodag draws the figure, so wrap a titled figure with
 `as_metro_grob()` before composing it. Side by side at 180 mm, the titled
 figure would be too narrow to keep its arrows clear of the stations, so the
 two figures are stacked, and the composition is checked at its final size
@@ -286,27 +426,43 @@ if (combined_report$ok) save_metro_dag("combined.pdf", combined,
 composition as strictly as a single figure; give them the composition's
 height, since automatic height applies only to single figures and comparisons.
 
-While drafting in a small preview pane, `on_error = "warn"` draws what fits and
-reports the problems once instead of stopping. `save_metro_dag()` still refuses
-to write such a figure unless it is also given `on_error = "warn"`. Either way,
-the figure is then marked in one corner, for example "Incomplete: 2 arrows not
-drawn", so that it cannot pass for the complete one.
+Text is measured where the device draws it, so the text of every plot in a
+composition, and the composition's own titles, are measured against the
+whole page, and text that runs off it stops an export, as for a single
+figure. Printing or knitting a composition, which patchwork draws, checks
+only the labels of its MetroDAG plots, except a plot placed with
+`as_metro_grob()`, which checks all its own text. `diagnose_metro_dag()`, as
+above, checks all the text of the composition.
 
 ## Diagnose problems systematically
 
 `diagnose_metro_dag()` renders privately using the requested output format. Its
 `issues` table identifies affected nodes or arrows and, for comparisons, panel
 numbers. Use the same width, height, font, and format as the final export.
+Each issue has a `type`, which `?diagnose_metro_dag` describes in full. The
+types in the first six rows below are errors, which stop an export, and those
+in the next eight are warnings; the last three rows have no issue type of
+their own.
 
-| Symptom | First response |
-|:--|:--|
-| Labels overlap | Increase the width, use concise labels, or allow automatic wrapping |
-| One label touches an arrow | Inspect a small `label_nudge` at the final size |
-| Arrow or station clearance fails | Give the complete graph more physical space |
-| A long comparison title squeezes a panel | Use `ncol = 1`, shorten the title, or increase dimensions |
-| A temporal rank is rejected | Check that every arrow goes to a strictly higher rank |
-| A custom layout has a collapsed or incomplete route | Recompute the layout from the graph |
-| The figure differs from the preview | Check the export device, dimensions, and installed font |
+| Symptom | Issue type | First response |
+|:--|:--|:--|
+| Arrows or stations lack room | `edge_short`, `edge_station`, `edge_endpoint`, `station_overlap` | Give the complete graph more physical space: export at `report$min_size`, stack comparison panels, or reduce `node_size` |
+| An arrow or station lies outside the figure | `edge_bounds`, `station_bounds` | Expand coordinate or scale limits, or increase the export size |
+| Comparison panels are too narrow to draw | `comparison_narrow` | Increase the width, or use fewer columns with `ncol` |
+| A legend, rank header, title or label runs off the page | `text_bounds` | Widen the figure for text off the left or right edge, or make it taller for text off the top or bottom (an automatic height grows with the width, up to 220 mm); shorten the text; or, with an automatic height, move a side legend below the drawing |
+| A custom layout has a collapsed route | `edge_zero_length` | Recompute the layout from the graph |
+| Drawing stopped with an error | `render_error` | Read `message`, and check added layers, scales and device options |
+| Labels overlap | `label_overlap` | Increase the width, use concise labels, or allow automatic wrapping |
+| A label touches an arrow or a station | `label_route`, `label_station` | Inspect a small `label_nudge` at the final size, or shorten the label |
+| An arrow cuts a label off from its station, or it sits nearer another | `label_association` | Shorten the label or give the figure more space; a nudge helps only where there is room |
+| A label extends beyond the figure margin | `label_bounds` | Increase the export size, shorten the label, or move it inwards with `label_nudge` |
+| Arrowheads overlap at a busy station | `arrowhead_overlap` | Enlarge the station with `node_size` or `metro_style(station_scaling = "degree")` |
+| Rank headers overlap | `rank_header_overlap` | Shorten `rank_labels`, break them over lines with `"\n"`, or increase the width |
+| A device may draw some characters wrongly, such as subscript digits | `text_glyph` | Save as SVG with svglite or as PNG with ragg, or choose a `family` whose font has them |
+| The device or ggplot2 warned while drawing | `render_warning` | Read `message`, and check scales, device options and dimensions |
+| A long comparison title squeezes a panel | The clearance errors above | Use `ncol = 1`, shorten the title, or increase dimensions |
+| A temporal rank is rejected | None: the layout stops with an error | Check that every arrow goes to a strictly higher rank |
+| The figure differs from the preview | None | Check the export device, dimensions, and installed font |
 
 Warnings do not set `report$ok` to `FALSE`; read `report$issues` even when the
 overall status passes. An empty issues table means no implemented conflict was
@@ -329,8 +485,8 @@ and `sessionInfo()` with the project. Layouts are deterministic for a given
 input and package implementation, but algorithm updates can change geometry;
 font and device differences can also change label placement.
 
-For more complex examples, inspect the
-[six annotated DAGs](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/VISUAL_REFINEMENT.md)
-and their [complete generation script](https://github.com/hdbt/metrodag/blob/main/data-raw/annotated_gallery.R).
+For larger examples, see the
+[gallery of annotated DAGs](https://hdbt.github.io/metrodag/articles/gallery.html),
+which gives the code that draws each.
 For the layout search and its limitations, read
 [Algorithm and constraints](algorithm.html).

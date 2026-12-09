@@ -1,8 +1,8 @@
 ---
-title: "MetroDAG algorithm and constraints"
+title: "Algorithm and constraints"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{MetroDAG algorithm and constraints}
+  %\VignetteIndexEntry{Algorithm and constraints}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -26,11 +26,13 @@ The sections below document the implementation and its constraints in detail.
 ## From a graph to a figure
 
 Weakly connected components are laid out independently and packed by their
-routed extents. Explicit user ranks retain alignment across components.
+routed extents, top-aligned at each shelf's first rank; shelves widen to keep
+extra components beside the deepest one when that packs no larger. Explicit
+user ranks retain alignment across components.
 Route refinement caches unchanged obstacles and compares numeric unit-grid
 keys, reducing repeated work without changing its acceptance criteria.
 
-```{r causal-example, fig.cap="Publication defaults with explicitly supplied variable roles."}
+```{r causal-example, fig.cap="Publication defaults with explicitly supplied variable roles.", fig.alt="Six variables from left to right. X, the exposure in blue, points through M to Y, the outcome in vermilion. C and S each point to X and to Y, and U, unobserved and drawn dashed, points to C and X."}
 library(metrodag)
 g <- metrodag_examples("causal")
 p <- metro_dag(g, exposure = "X", outcome = "Y", unobserved = "U")
@@ -70,7 +72,7 @@ DAGitty graph retains its named labels without loading ggdag. The embedded
 DAGitty graph defines the model and roles, while tidy-table labels take
 precedence over matching graph labels. Inconsistent node/edge/status data is
 rejected. Imports preserve identities, directed edges, labels and explicit
-roles, then compute MetroDAG coordinates. DAGitty `[selected]` nodes import
+roles, then compute new coordinates. DAGitty `[selected]` nodes import
 with the `selected` role. Bidirected arcs are rejected unless
 `bidirected = "latent"` draws each as an unlabelled unobserved common cause;
 undirected and partially directed edges are not supported.
@@ -103,7 +105,7 @@ An omitted estimand label inherits from the layout when exposure and outcome
 stay the same. A string replaces it and explicit NULL clears it. Changing the
 exposure or outcome clears an omitted label.
 
-```{r adjustment-views, fig.width=7, fig.height=5}
+```{r adjustment-views, fig.width=7, fig.height=5, fig.alt=c("A graph of four variables titled Unadjusted X-Y association: C points to X and to Y, and X points to Y directly and through M. C is a hollow circle, observed but not adjusted for, and the subtitle reads Unadjusted: no covariates.", "The same layout titled Total effect of X on Y, with C drawn as a filled square and the subtitle Adjusted for: C.")}
 theory <- igraph::graph_from_edgelist(rbind(
   c("C", "X"), c("C", "Y"), c("X", "M"), c("M", "Y"), c("X", "Y")
 ), directed = TRUE)
@@ -138,12 +140,12 @@ NULL role arguments inherit existing annotations. A supplied vector replaces
 that role's previous set; `character(0)` clears it. `unadjusted = TRUE` clears
 all inherited adjustment markers while retaining exposure, outcome and
 unobserved status. Omit layout-computation arguments when reusing a layout.
-Use `legend = FALSE` to suppress the legend or `ggplot2::labs()` to customize
+Use `legend = FALSE` to suppress the legend or `ggplot2::labs()` to customise
 the analysis title and subtitle.
 
 Custom display categories are separate from these analysis annotations:
 
-```{r node-groups, fig.width=7, fig.height=4.8}
+```{r node-groups, fig.width=7, fig.height=4.8, fig.alt="The six-variable example with numbered marks in its stations: C and S carry mark 1 and dark green outlines for Background factors, and the dashed station U carries mark 2 for Unmeasured influences. The legend lists both categories after the roles."}
 grouped <- metro_dag(attr(p, "metrodag_layout"),
   node_groups = list("Background factors" = c("C", "S"),
     "Unmeasured influences" = "U"),
@@ -168,7 +170,7 @@ reflowed from the original category labels on each output device.
 
 For a single figure with aligned panels and a shared legend:
 
-```{r comparison, fig.width=7, fig.height=4}
+```{r comparison, fig.width=7, fig.height=4, fig.alt="Two panels draw the four-variable graph on the same layout: Unadjusted, where C is a hollow circle, and Total effect of X on Y, where C is a filled square, adjusted for. One legend below both panels explains the symbols."}
 compare_metro_dags(fixed, list(
   Unadjusted = list(exposure = "X", outcome = "Y", unadjusted = TRUE),
   Adjusted = list(exposure = "X", outcome = "Y", adjusted = "C",
@@ -198,15 +200,21 @@ they do not validate the assumed graph, positivity or the statistical estimator.
 
 ## Layout algorithm
 
+Every refinement below is bounded. The section "Search budgets" in
+`?layout_metro_dag` lists the most that each one tries and its work budget,
+under the stage name that `layout$parameters$stages` reports; each step gives
+that name in brackets. A component whose work exceeds a stage's budget skips
+that stage, and so does the whole drawing for the half-grid pass of step 19.
+
 1. Validate a non-empty, simple directed acyclic graph and assign strict ranks.
-   Longest-path layering initializes the default; supplied numeric ranks retain their
+   Longest-path layering initialises the default; supplied numeric ranks retain their
    order, including fractional ranks. Sink-aligned ranks are available through
    `layering = "sinks"`. The deprecated `"shortest"` option now uses sink-aligned
    ranks because shortest-path ranks are not generally monotone along edges.
 2. Expand each long edge into private waypoints, one at each intermediate rank.
    Crossing reduction can now account for each occupied rank. Waypoints are
    excluded from the public node table and from the original graph.
-3. Use alternating barycenter or median sweeps, retain the best crossing count,
+3. Use alternating barycentre or median sweeps, retain the best crossing count,
    and perform local swaps that strictly improve it.
 4. Align neighbouring ranks with isotonic compaction, preserving order and
    station separation. Choose each rank gap independently.
@@ -214,160 +222,163 @@ they do not validate the assumed graph, positivity or the statistical estimator.
    occupied tracks, intersections, and bends. Short edges are routed first,
    with deterministic ties. Leave shared sources early and approach shared sinks
    late to avoid crossing simple fans. This is a heuristic, not a global optimum.
-6. Simplify complete arrows using straight, one-bend, and two-bend candidates.
-   A candidate must improve conflicts, bends or length, avoid unrelated stations,
-   and not increase crossings or shared track length. This removes avoidable staircases at
-   waypoint boundaries; detours needed for a clear route are retained. The
-   bounded candidate search does not claim a global minimum bend count.
-7. Balance fans and their middle through-routes where station spacing permits.
-   Accept more symmetric node positions only when crossings, pairwise shared
-   track length, bends and total edge length do not increase and every route
-   remains clear of unrelated stations.
-8. Consider crossing arrows in pairs, keeping node positions fixed. A joint
-   move must strictly reduce crossings without increasing pairwise shared track
-   length or total edge length, and may add at most one bend. Routes must stay
-   clear of unrelated stations. Try at most 24 crossing pairs (48 when `align`
-   groups are given), with at most 24 shortlisted candidates per arrow, per
-   component. This can escape a local dead end in which either arrow alone
-   would overlap the other. The annotated U/C example
-   has zero crossings and eight bends, versus one crossing and seven bends
-   before this step. Outer bend alignment and the straight central chain remain.
-9. Try to straighten the outer arrows of balanced fans.
-   Align their endpoints and compact the gap, or move only the outer endpoints
-   when compaction is blocked. Try at most 24 placements per component. Accept
-   a placement only when total bends decrease, crossings, pairwise shared-track
-   length and total line length do not increase, station spacing and clearance
-   remain safe, and already straight arrows stay straight. All edges must retain
-   their causal direction. With explicit user ranks a placement must keep
-   every node in its rank, so only complete ranks move; alignment groups skip
-   this placement step.
-   The annotated example now has straight C-to-X and S-to-X arrows, four bends,
-   and zero crossings. Its middle chain and aligned outer bends remain.
-10. Simplify sections of remaining bent arrows while keeping their endpoints and
-    all stations fixed. Short source/destination stubs and points near existing
-    bends let a simple section replace a staircase even when the complete arrow
-    still needs more than two bends. Accept only strictly fewer bends without
-    increasing crossings, pairwise shared-track length or total line length,
-    and retain clearance from unrelated stations: at least four grid units or
-    the previous distance if smaller, with a floor of 0.8. Over at most two passes,
-    attempt 24 routes per component, considering 24 sections and checking at
-    most 128 shortlisted candidates per attempt. Explicit ranks are preserved.
-    This is a bounded local search, not a guarantee of minimum bend count.
-11. Compact gaps between whole ranks by removing the same number of vertical
-    steps from every route spanning a gap. Preserve rank order and ties,
-    including explicit ranks, four-unit station spacing, and existing route
-    clearance up to four units with a 0.8-unit floor. Protect existing final
-    approaches up to three steps. Try at most 24 candidates over two passes,
-    accepting no increase in crossings, shared-track length, bends or length.
-12. Lengthen final approaches shorter than three steps when an earlier run in
-    the same direction can donate steps. This moves bends upstream without
-    moving stations, adding bends or changing total length. Keep the same
-    geometry and clearance safeguards; check at most 24 candidates per component.
-    Some short approaches remain when neighbouring routes block the change.
-13. Compact the transverse node arrangement. Connected straight arrows impose
-    relative offsets when a rank gap shrinks. Move their components towards
-    scaled or grid-aligned positions while preserving rank membership, ties,
-    within-rank order and four-unit node spacing. Try at most eight feasible
-    placements per component, with short-first and long-first routing orders.
-    A route-step work budget reduces attempts for larger components and can skip
-    this refinement entirely.
-    Resize original route shapes and consider simple routes, then straighten
-    and lengthen approaches. Accept only a smaller transverse extent with no
-    increase in causal extent, crossings, shared-track length, bends or length.
-    Already straight arrows stay straight; unrelated stations retain at least
-    0.8 grid units of route clearance. Previous whitespace may shrink. After
-    accepting a placement, repeat the bounded gap and approach refinements.
-    Labels are placed later, so geometric improvement can still leave label warnings.
-14. Reconsider automatic rank assignments. Move a node towards its neighbours
-    when doing so reduces total incident rank span, or try equal-span moves for
-    one-parent, one-child intermediates. Keep every edge strictly forward.
-    Prioritize per-edge span savings, then lower degree and node name.
-    Try at most three component rebuilds, further limited to
-    floor(12,000 / (route steps × arrows)); larger components may skip this step.
-    Trial ranks stay fixed during rebuilding, preventing recursive searches.
-    Continue from accepted moves within the shared rebuild budget. Require
-    smaller area without extra crossings or bends. A strict crossing reduction
-    may spend 5% more total line length and 10% of either extent relative to the
-    search input. Otherwise neither extent nor line length may grow. A longer
-    shared diagonal requires strictly fewer crossings and no extra pairwise
-    shared grid steps. Retain four-unit station spacing and 0.8-unit clearance.
-    Individual routes, within-rank orders and metro path colours can change.
-    Explicit ranks skip reassignment and retain their order and ties.
-    This bounded search does not guarantee minimum area or label clearance.
-15. For small components, compare child-directed coordinates and a
-    reversed initial ordering with the established drawing. Rebuild each through
-    the same pipeline, including rank refinement for automatic ranks, without
-    recursively searching starting points; explicit ranks stay fixed in every
-    start. Try at most two alternatives, further limited to
-    floor(4,000 / (route steps × arrows)). Alignment groups,
-    `ordering = "none"` and zero sweeps skip this search. Crossings and pairwise
-    shared-track length cannot increase. Strictly fewer crossings can spend one
-    bend per removed crossing (at most two overall), 5% extra line length and
-    10% of either extent relative to the original drawing. At equal crossings,
-    neither extent nor line length can grow. Up to two extra bends require at
-    least 15% less area and a lower `bends + length / 20 + sqrt(area) / 4` score.
-    Shared-length gains take priority within these guards. Require four-unit
-    station spacing and 0.8-unit route clearance. The gallery's accepted variants
-    reduce bends or length and area without worsening these metrics.
-16. Relax source positions towards their children, using the child
-    median and nearby transverse positions and, with automatic ranks, feasible
-    later causal positions; explicit ranks admit transverse moves only.
-    Reroute incident and newly obstructed arrows together. Compare at most 64
-    candidates over four passes, further limited to floor(120,000 / (route steps
-    × arrows)). Alignment groups, disabled ordering and zero sweeps skip
-    this pass. Do not increase crossings, pairwise shared length, bends, line
-    length or either extent. Preserve straight arrows, four-unit station spacing
-    and 0.8-unit route clearance. Do not add transverse direction reversals,
-    including in subsequent gap/arrangement compaction. Automatic source ranks
-    and within-rank orders can change; the graph and analysis roles do not.
-17. Place low-degree intermediates between their parents and children, within
-    their rank when ranks are explicit.
-    Protect collinear straight through-chains, or the straight arrow with the greatest causal span
-    when no through-chain exists. An isolated side arrow may gain a bend while
-    its neighbour straightens. Try at most 24 placements, further limited to
-    floor(60,000 / (route steps × arrows)), and accept one best move. Alignment
-    groups, disabled ordering and zero sweeps skip this pass. Evaluate
-    final half-grid routes, requiring smaller area without more crossings,
-    shared length, line length, either extent or any arrow's transverse reversals.
-    One extra bend requires at least 15% less area, two at least 25%, and a lower
-    score: area ratio + 0.5 × length ratio + 0.1 × extra bends. Crossings then
-    shared length take priority within those guards. Preserve four-unit station
-    spacing and 0.8-unit unrelated-station clearance. Automatic ranks and
-    within-rank orders reflect the new geometry; labels and roles stay unchanged.
-    Apply the same bounds to unit-grid routes, since the half-grid pass may skip
-    a packed drawing under its work limit.
-18. For automatic ranks, start again from other automatic layerings: the
-    minimum-span layering, which moves each node to the end of its legal rank
-    interval on the side with more arrows until the total rank span stops
-    falling, and the other of the source- and sink-aligned layerings. Skip a
-    layering whose rank order equals one already tried. Try at most two, further
-    limited to floor(8,000 / (route steps × arrows)). Each trial runs steps
-    2-13 and is screened against the best drawing before step 16 under the
-    step 15 rule. The best trial then receives steps 14, 16 and 17, and is kept
-    only when the step 15 rule still prefers it to the relaxed drawing from the
-    requested layering: relaxation can recover the gain the screen saw. Bends,
-    shared length and line length count from the relaxed drawing; a crossing
-    reduction keeps its 10% extent allowance over the drawing the search
-    started from, since relaxation compacts that drawing first.
-    Explicit ranks/alignment, `ordering = "none"` and zero sweeps skip this step.
-19. After placement and component packing, try the same routing grammars on a
-    doubled integer grid, then rescale to half-unit steps. Stations, ranks,
-    explicit alignment and straight arrows stay fixed. Accept a strict geometry
-    improvement without more crossings, shared length, bends, line length,
-    routed extent or transverse reversals on any arrow. Scale the required
-    station clearance too: 1.6 on the doubled grid retains 0.8 layout units.
-    Skip drawings with 2 × route steps × arrows > 400,000. Earlier passes route
-    one arrow at a time, so a bending sibling can take the straight track between
+6. (`straighten`) Simplify complete arrows using straight, one-bend, and
+   two-bend candidates. A candidate must improve conflicts, bends or length,
+   avoid unrelated stations, and not increase crossings or shared track length.
+   This removes avoidable staircases at waypoint boundaries; detours needed for
+   a clear route are retained. The bounded candidate search does not claim a
+   global minimum bend count.
+7. (`balance`) Balance fans of at least three branches, and their middle
+   through-routes, where station spacing permits. Accept more symmetric node
+   positions only when crossings, pairwise shared track length, bends and total
+   edge length do not increase and every route remains clear of unrelated
+   stations. Exact symmetry is not guaranteed when these constraints prevent
+   balancing a fan.
+8. (`crossing_pairs`) Consider crossing arrows in pairs, keeping node positions
+   fixed. A joint move must strictly reduce crossings without increasing
+   pairwise shared track length or total edge length, and may add at most one
+   bend. Routes must stay clear of unrelated stations. The number of pairs, and
+   of shortlisted candidates for each arrow, is bounded. This can escape a local
+   dead end in which either arrow alone would overlap the other.
+9. (`fan_straighten`) Try to straighten the outer arrows of balanced fans. Align
+   their endpoints and compact the gap, or move only the outer endpoints when
+   compaction is blocked. Accept a placement only when total bends decrease,
+   crossings, pairwise shared-track length and total line length do not
+   increase, station spacing and clearance remain safe, and already straight
+   arrows stay straight. All edges must retain their causal direction. With
+   explicit user ranks a placement must keep every node in its rank, so only
+   complete ranks move; alignment groups skip this placement step.
+10. (`section_cleanup`) Simplify sections of remaining bent arrows while keeping
+    their endpoints and all stations fixed. Short source/destination stubs and
+    points near existing bends let a simple section replace a staircase even
+    when the complete arrow still needs more than two bends. Accept only
+    strictly fewer bends without increasing crossings, pairwise shared-track
+    length or total line length, and retain clearance from unrelated stations:
+    at least four grid units or the previous distance if smaller, with a floor
+    of 0.8. Explicit ranks are preserved. This is a bounded local search, not a
+    guarantee of minimum bend count.
+11. (`gap_compaction`) Compact gaps between whole ranks by removing the same
+    number of vertical steps from every route spanning a gap. Preserve rank
+    order and ties, including explicit ranks, four-unit station spacing, and
+    existing route clearance up to four units with a 0.8-unit floor. Protect
+    existing final approaches up to three steps. Accept no increase in
+    crossings, shared-track length, bends or length.
+12. (`approach_lengthening`) Lengthen final approaches shorter than three steps
+    when an earlier run in the same direction can donate steps. This moves bends
+    upstream without moving stations, adding bends or changing total length.
+    Keep the same geometry and clearance safeguards. Some short approaches
+    remain when neighbouring routes block the change.
+13. (`arrangement`) Compact the transverse node arrangement. Connected straight
+    arrows impose relative offsets when a rank gap shrinks. Move their
+    components towards scaled or grid-aligned positions while preserving rank
+    membership, ties, within-rank order and four-unit node spacing. Try a few
+    feasible placements per component, each with short-first and long-first
+    routing orders; the work budget reduces attempts for larger components and
+    can skip this refinement entirely. Resize original route shapes and consider
+    simple routes, then straighten and lengthen approaches. Accept only a
+    smaller transverse extent with no increase in causal extent, crossings,
+    shared-track length, bends or length. Already straight arrows stay straight;
+    unrelated stations retain at least 0.8 grid units of route clearance.
+    Previous whitespace may shrink. After accepting a placement, repeat the
+    bounded gap and approach refinements. Labels are placed later, so geometric
+    improvement can still leave label warnings. Then (`singleton_slide`) move
+    each node that is alone in its rank to the median position of its parents
+    and children, when station spacing, forward arrows and route clearance allow
+    and crossings, shared-track length, bends and length do not increase.
+    Alignment groups skip this.
+14. (`rank_refinement`) Reconsider automatic rank assignments. Move a node
+    towards its neighbours when doing so reduces total incident rank span, or
+    try equal-span moves for one-parent, one-child intermediates. Keep every
+    edge strictly forward. Prioritise per-edge span savings, then lower degree
+    and node name. Try a few complete component rebuilds; larger components may
+    skip this step. Trial ranks stay fixed during rebuilding, preventing
+    recursive searches. Continue from accepted moves within the shared rebuild
+    budget. Require smaller area without extra crossings or bends. A strict
+    crossing reduction may spend 5% more total line length and 10% of either
+    extent relative to the search input. Otherwise neither extent nor line
+    length may grow. A longer shared diagonal requires strictly fewer crossings
+    and no extra pairwise shared grid steps. Retain four-unit station spacing
+    and 0.8-unit clearance. Individual routes, within-rank orders and metro path
+    colours can change. Explicit ranks skip reassignment and retain their order
+    and ties. This bounded search does not guarantee minimum area or label
+    clearance.
+15. (`restart_variants`) For small components, compare child-directed
+    coordinates and a reversed initial ordering with the established drawing.
+    Rebuild each through the same pipeline, including rank refinement for
+    automatic ranks, without recursively searching starting points; explicit
+    ranks stay fixed in every start. Alignment groups, `ordering = "none"` and
+    zero sweeps skip this search. Crossings and pairwise shared-track length
+    cannot increase. Strictly fewer crossings can spend one bend per removed
+    crossing (at most two overall), 5% extra line length and 10% of either
+    extent relative to the original drawing. At equal crossings, neither extent
+    nor line length can grow. Up to two extra bends require at least 15% less
+    area and a lower `bends + length / 20 + sqrt(area) / 4` score. Shared-length
+    gains take priority within these guards. Require four-unit station spacing
+    and 0.8-unit route clearance. When a route then still leaves its endpoints'
+    transverse range by more than two units (a V detour) and the budget allows a
+    third start, one further start measures the initial straightening lanes from
+    the endpoints. It is kept only when it reduces that overshoot and either the
+    rule above prefers it, or it adds no crossings, shared track, line length or
+    extent and spends at most one extra bend for at least 15% less area.
+16. (`source_relaxation`) Relax source positions towards their children, using
+    the child median and nearby transverse positions and, with automatic ranks,
+    feasible later causal positions; explicit ranks admit transverse moves only.
+    Reroute incident and newly obstructed arrows together, comparing a bounded
+    number of candidates over four passes. Alignment groups, disabled ordering
+    and zero sweeps skip this pass. Do not increase crossings, pairwise shared
+    length, bends, line length or either extent. Preserve straight arrows,
+    four-unit station spacing and 0.8-unit route clearance. Do not add
+    transverse direction reversals, including in subsequent gap/arrangement
+    compaction. Automatic source ranks and within-rank orders can change; the
+    graph and analysis roles do not.
+17. (`intermediate_relaxation`) Place low-degree intermediates between their
+    parents and children, within their rank when ranks are explicit. Protect
+    collinear straight through-chains, or the straight arrow with the greatest
+    causal span when no through-chain exists. An isolated side arrow may gain a
+    bend while its neighbour straightens. Try a bounded number of placements and
+    accept one best move. Alignment groups, disabled ordering and zero sweeps
+    skip this pass. Evaluate each placement on its routes after a step 19
+    refinement of the component, made only within a smaller work budget; larger
+    components are evaluated on their unit-grid routes. Require smaller area
+    without more crossings, shared length, line length, either extent or any
+    arrow's transverse reversals. One extra bend requires at least 15% less
+    area, two at least 25%, and a lower score: area ratio + 0.5 × length ratio +
+    0.1 × extra bends. Crossings then shared length take priority within those
+    guards. Preserve four-unit station spacing and 0.8-unit unrelated-station
+    clearance. Automatic ranks and within-rank orders reflect the new geometry;
+    labels and roles stay unchanged. Apply the same bounds to unit-grid routes,
+    since step 19 may skip a packed drawing that exceeds its work limit.
+18. (`layering_variants`) For automatic ranks, start again from other automatic
+    layerings: the minimum-span layering, which moves each node to the end of
+    its legal rank interval on the side with more arrows until the total rank
+    span stops falling, and the other of the source- and sink-aligned layerings.
+    Skip a layering whose rank order equals one already tried, and try the
+    others as far as the work budget allows. Each trial runs steps 2-13 and is
+    screened against the best drawing before step 16 under the step 15 rule. The
+    best trial then receives steps 14, 16 and 17, and is kept only when the step
+    15 rule still prefers it to the relaxed drawing from the requested layering:
+    relaxation can recover the gain the screen saw. Bends, shared length and
+    line length count from the relaxed drawing; a crossing reduction keeps its
+    10% extent allowance over the drawing the search started from, since
+    relaxation compacts that drawing first. Explicit ranks/alignment,
+    `ordering = "none"` and zero sweeps skip this step.
+19. (`half_grid`) After placement and component packing, try the same routing
+    grammars on a doubled integer grid, then rescale to half-unit steps.
+    Stations, ranks, explicit alignment and straight arrows stay fixed. Accept a
+    strict geometry improvement without more crossings, shared length, bends,
+    line length, routed extent or transverse reversals on any arrow. Scale the
+    required station clearance too: 1.6 on the doubled grid retains 0.8 layout
+    units. Skip drawings whose work exceeds the budget. Earlier passes route one
+    arrow at a time, so a bending sibling can take the straight track between
     two stations on one line and push the arrow that joins them onto a parallel
     lane with a hook at each end, as in a five-mediator fan. The pass therefore
     also gives such arrows their straight track, reroutes (crossings first) the
     bending arrows that then share that track, and keeps that result when it
     meets the same guards with no more crossings or bends than the plain search.
-    This attempt roughly doubles the pass, so it is made only up to
-    2 × route steps × arrows = 250,000.
-    Only geometrically
-    changed arrows receive half-unit rows; unchanged arrows keep their rows.
-    This pass runs after every earlier unit-grid search, including rank rebuilds.
+    This attempt roughly doubles the pass, so it has a smaller work limit of its
+    own. Only geometrically changed arrows receive half-unit rows; unchanged
+    arrows keep their rows. This pass runs after every earlier unit-grid search,
+    including rank rebuilds.
 20. Rotate the geometry to the requested direction. The stored geometry remains
    monotone and preserves every original edge and its endpoints.
 
@@ -388,9 +399,10 @@ For repeated measures, `align = list(c("X1", "X2", "X3"))` explicitly names
 stations that share a row in a horizontal drawing, or a column in a vertical
 drawing. Supply `rank` separately for wave ordering. The algorithm never infers
 repeated-variable identity or adjustment recommendations from names. Alignment
-can add crossings, bends and space: in README DAG 6 it gives eight crossings
-instead of five, and area 207 instead of 180, while keeping both repeated chains
-straight. The separately rendered rank-only example makes that choice visible.
+keeps the repeated chains straight but can add crossings, bends and space. The
+longitudinal example in [Preparing figures for publication](publication.html)
+aligns two chains over three waves; to see what alignment costs for a graph,
+compare `layout_metrics()` of its layouts with and without `align`.
 
 Station fan placement preserves one complete straight arrow's bearing when
 possible. Displaced incoming attachments blend tangentially into their radial

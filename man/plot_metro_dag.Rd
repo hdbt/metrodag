@@ -76,7 +76,8 @@ grow to accommodate their arrow tips.}
 \item{label_size}{Text size in millimetres (3.2 is approximately 9 pt).}
 
 \item{palette}{Colours for path-cover lines in metro style; \code{NULL} uses the
-style's palette (Okabe-Ito by default).}
+style's palette, which by default leaves out the blue and vermilion of
+the exposure and outcome.}
 
 \item{background}{Figure background colour.}
 
@@ -101,7 +102,13 @@ Automatic breaks keep a solitary number with its preceding word when
 the pair fits; intentional newlines still take priority.
 NULL disables wrapping.}
 
-\item{family}{Font family, default \code{"sans"}.}
+\item{family}{Font family, default \code{"sans"}. Each device maps the generic
+families \code{"sans"}, \code{"serif"} and \code{"mono"} to a font of its own, so they
+can look different in PDF, SVG and PNG files. Any other family must be
+installed: when the optional systemfonts package is installed and cannot
+find it, a warning says so and names the font it finds instead, since
+devices would draw another font. Name a family rather than one of its
+styles: on Windows, devices draw \code{"Arial Black"} in Arial.}
 
 \item{exposure, outcome, adjusted, unobserved, selected}{Character vectors of node
 names. Numbers name nodes as numeric edge tables do, and factors by their
@@ -133,7 +140,20 @@ exposure or outcome clears an omitted label to avoid naming a stale target.
 This also applies when inherited roles in the layout's graph change.}
 
 \item{legend}{Show analysis-role and numbered-category legend entries. Adjustment
-views also show the selected set, or an explicit unadjusted subtitle.}
+views also show the selected set, or an explicit unadjusted subtitle.
+Title the role legend with \code{metro_style(legend_title = )} or
+\code{ggplot2::labs(shape = )}. The role legend and \code{edge_legend} use the
+shape and linetype scales, which layers added to the plot should not
+map. A shape scale added to the plot keeps the legend's labels unless it
+is given labels of its own, but only where metrodag draws the plot: in a
+patchwork composition, which patchwork draws, such a scale shows the
+keys' internal names, such as \code{"exposure"} and \code{".metro_group_1"}. Place
+the plot there with \code{patchwork::wrap_elements(full = as_metro_grob(p))},
+or give the scale labels of its own. A shape guide replaces the legend's
+arrangement while the legend fits the figure; a legend too wide for the
+figure is arranged again as it would be without the guide. Shape scales
+that reorder or drop the roles, and a shape scale added together with a
+shape guide, are not supported.}
 
 \item{label_nudge}{Optional named list of \code{c(dx, dy)} offsets in millimetres,
 for example \code{list(C = c(0, 2))}. Applied after automatic label placement;
@@ -141,7 +161,7 @@ positive offsets move right/up. Nodes and routes are unchanged. Resulting
 label collisions are still reported at draw time.}
 
 \item{node_groups}{Optional named list of non-empty character vectors of node
-names, for example \code{list("Selection factors" = "U1", "Other factors" = "U2")}.
+names, for example \code{list("Socioeconomic factors" = "U1", "Other factors" = "U2")}.
 Categories are display annotations, independent of analysis roles and
 observability. Each node may belong to one category. Small numbered marks
 inside stations identify categories in every style, including monochrome.
@@ -158,10 +178,12 @@ retaining numbered marks. NULL inherits matching overrides from a reused
 layout; \code{character(0)} clears them. Categories need no colour overrides.}
 
 \item{edge_style}{Optional per-arrow appearance: a named list keyed
-\code{"from->to"} whose elements are lists with any of \code{linetype}, \code{colour} (or
-\code{color}) and \code{width} (millimetres), for example
+\code{"from->to"} whose elements are lists with one value for any of
+\code{linetype}, \code{colour} (or \code{color}) and \code{width} (millimetres), for example
 \code{list("U->X" = list(linetype = "dotted"), "X->Y" = list(width = 0.8))};
-or a data frame with \code{from} and \code{to} columns plus any of those columns.
+or a data frame with \code{from} and \code{to} columns plus any of those columns,
+and no others. \code{NA}, or \code{NULL} in a list, keeps an arrow's own setting,
+and a data frame without rows styles no arrows.
 Spaces around the arrow in a key are ignored, so \code{"U -> X"} names the
 same arrow, unless the key names an arrow exactly as written, as for node
 names that begin or end with a space. A data frame names nodes exactly.
@@ -192,9 +214,21 @@ arrow or keep stations apart: \code{"stop"} (the default) raises an error;
 \code{"warn"} draws what fits and warns, which suits small previews. Such a
 drawing is marked in one corner, for example "Incomplete: 2 arrows not
 drawn", so that it cannot pass for the complete figure.
-\code{\link[=save_metro_dag]{save_metro_dag()}} stops unless it is given \code{on_error = "warn"} too.}
+\code{\link[=save_metro_dag]{save_metro_dag()}} stops unless it is given \code{on_error = "warn"} too.
+Text that runs off the page, such as a legend wider than a small
+preview, is drawn as it is: printing only warns about it, whatever
+\code{on_error}, and \code{\link[=save_metro_dag]{save_metro_dag()}} stops for it unless given
+\code{on_error = "warn"}, which writes it unmarked. Printing a patchwork
+composition checks only the labels of its MetroDAG plots, except a
+plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}}, which checks all its own text.
+Check the composition's other text with \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} (see
+\code{text_bounds} there).}
 
-\item{...}{Text options: \code{fontface}, \code{lineheight}, and \code{colour} (or \code{color}).}
+\item{...}{Text options: \code{fontface} (\code{"plain"}, \code{"bold"}, \code{"italic"} or
+\code{"bold.italic"}, or a number from 1 to 4), \code{lineheight} (a positive
+number, default 1.05) and \code{colour} (or \code{color}; default the style's
+\code{text_colour}). They are checked when the plot is made; \code{NULL} keeps the
+default.}
 }
 \value{
 A ggplot object, with geometry in \code{metrodag_layout} and selected
@@ -208,37 +242,77 @@ Creating or printing a plot registers the completed MetroDAG plot as
 ggplot2's last plot, so \code{ggsave()} without \code{plot} retains its rendering.
 Coordinate and scale limits must retain all stations, routes and arrowheads;
 clipping away part of the graph produces an error at draw time.
+The plot has an alt text (\code{ggplot2::labs(alt = )}), which
+\code{ggplot2::get_alt_text()} returns. It gives the numbers of variables and
+arrows and the roles of the analysis, by display label, and infers
+nothing; at most five variables are named for each role. Add
+\code{ggplot2::labs(alt = ...)} to replace it. Neither knitr nor
+\code{shiny::renderPlot()} reads it from the plot, so pass it on: in R
+Markdown as the chunk option \code{fig.alt}, and in Shiny as
+\code{renderPlot(..., alt = ggplot2::get_alt_text(p))}. For a patchwork
+composition, \code{ggplot2::get_alt_text()} returns the text of its last plot
+only, and \code{""} when that plot is placed with
+\code{patchwork::wrap_elements()}, as in
+\code{wrap_elements(full = as_metro_grob(p))}. Give such a composition a text
+with \code{+ ggplot2::labs(alt = ggplot2::get_alt_text(p))}, or pass one on
+as above.
 }
 \description{
-The default publication style uses fine charcoal routes on white. Labels
-are wrapped and placed in physical device coordinates, avoiding stations,
-routes and other labels where possible. Arrows are trimmed to station rims.
-Arrowheads are drawn above route casings to retain their visibility at
-crossings, with a straight final shaft aligned to the head. Label placement
+Draws a layout from \code{\link[=layout_metro_dag]{layout_metro_dag()}} as a ggplot, with the analysis
+roles, labels, legend and style it is given. Roles, labels and styles
+annotate the layout and never move its stations or routes, so one layout
+can show several analyses. Labels, arrowheads and clearances are fitted
+when the plot is drawn, on the device that draws it.
+}
+\details{
+The default publication style uses fine charcoal routes on white. Use
+\code{style = "metro"} for colourful path-cover lines. Colours describe visual
+paths, not causal effects or adjustment sets. They colour routes and the
+outlines of observed and unobserved stations; exposure, outcome, adjusted
+and selected stations keep the colours of their legend keys.
+Path choices break ties by node name, and path colour indices follow the
+source-node name order, keeping a fixed path cover stable across input order.
+
+Labels are wrapped and placed in physical device coordinates, avoiding
+stations, routes and other labels where possible. Labels also try a farther
+position when nearby slots around a junction are blocked. Label placement
 and collision reports include the final route strokes and filled heads.
-One complete straight arrow in each incident fan retains its original
-bearing where possible. Displaced incoming attachments blend tangentially
-into a short radial shaft; the original attachment is retained if blending
-would lose station or figure clearance. Stored grid routes remain unchanged.
+Long labels and crowded graphs can still require a larger device.
+
+Arrows are trimmed to station rims. Arrowheads are drawn above route
+casings to retain their visibility at crossings, with a straight final
+shaft aligned to the head. One complete straight arrow in each incident
+fan retains its original bearing where possible. Displaced incoming
+attachments blend tangentially into a short radial shaft; the original
+attachment is retained if blending would lose station or figure clearance.
 Tied attachment bearings follow each route's first geometric divergence.
 Displaced source ports can join a nearby diverging branch with a monotone
 transition, subject to the same station and figure-clearance checks.
+Attachments that enter a source or destination station are reported at
+draw time rather than hidden behind it. Geometrically tied attachments and
+route painting order use endpoint names, keeping fanned ports and crossing
+casings stable across reordered equivalent inputs. Stored grid routes
+remain unchanged.
+
 Default padding is smaller beside the causal direction than at its ends
 when the drawing spans at least four transverse grid units. Thin chains and
 singleton drawings retain the same padding on all sides.
-Labels also try a farther position when nearby slots around a junction are
-blocked. Long labels and crowded graphs can still require a larger device.
-Attachments that enter a source or destination station are
-reported at draw time rather than hidden behind it.
-Use \code{style = "metro"} for colourful path-cover lines. Colours describe visual
-paths, not causal effects or adjustment sets.
-Path choices break ties by node name, and path colour indices follow the
-source-node name order, keeping a fixed path cover stable across input order.
-Geometrically tied attachments and route painting order use endpoint names, keeping
-fanned ports and crossing casings stable across reordered equivalent inputs.
+
+\code{plot()} and \code{ggplot2::autoplot()} of a layout call this function with
+their other arguments; \code{plot()} also prints the plot.
 }
 \examples{
 layout <- layout_metro_dag(metrodag_examples("causal"))
 plot_metro_dag(layout, exposure = "X", outcome = "Y", unobserved = "U")
 plot_metro_dag(layout, style = "monochrome", labels = c(X = "Exposure"))
 }
+\seealso{
+Other functions to create and draw a DAG: 
+\code{\link{layout_metro_dag}()},
+\code{\link{metro_dag}()},
+\code{\link{metro_graph}()},
+\code{\link{metro_graph_from_adjacency}()},
+\code{\link{metro_style}()},
+\code{\link{metrodag_examples}()}
+}
+\concept{functions to create and draw a DAG}

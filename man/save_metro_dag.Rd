@@ -40,7 +40,11 @@ given in these units, with millimetres alongside.}
 
 \item{dpi}{Raster resolution, default 600.}
 
-\item{...}{Extra device arguments passed to \code{\link[ggplot2:ggsave]{ggplot2::ggsave()}}. \code{scale}
+\item{...}{Extra device arguments passed to \code{\link[ggplot2:ggsave]{ggplot2::ggsave()}}. \code{device},
+\code{res} and \code{family} are refused with an error: the extension of
+\code{filename} chooses the device, \code{dpi} sets the resolution, and fonts are
+set with \code{family} in \code{\link[=plot_metro_dag]{plot_metro_dag()}} and, for other plots in a
+composition, with their theme. \code{scale}
 multiplies the requested width and any explicit height. Automatic height
 uses the scaled width and retains the 45--220 mm physical height limits.
 TIFF files use LZW compression unless \code{compression} is supplied or the
@@ -56,13 +60,28 @@ cannot be edited or searched, and a warning says so.}
 \item{path}{Optional existing directory in which to save \code{filename}.}
 
 \item{on_error}{\code{"stop"} (the default) refuses to write a figure that cannot
-fit every arrow and station; \code{"warn"} writes what fits, marked in one
-corner (for example "Incomplete: 2 arrows not drawn"), and warns.}
+fit every arrow and station, or whose text runs off the page: a title,
+subtitle, caption, legend, rank header, axis title, axis label, tag or
+label; \code{"warn"} writes what fits,
+marked in one corner (for example "Incomplete: 2 arrows not drawn"),
+and warns. Text that runs off the page is written as it is drawn and is
+not marked. Printing only warns about such text, and printing a
+patchwork composition checks only the labels of its MetroDAG plots,
+except a plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}}, which checks all its own
+text.}
 }
 \value{
 Invisibly, the output filename.
 }
 \description{
+Writes a MetroDAG plot, layout, comparison or patchwork composition to a
+PDF, SVG, EPS, PNG or TIFF file at a journal width, with an automatic
+height by default. Labels, titles and arrow clearances are fitted again on
+the export device. A figure that cannot fit every arrow and station, or
+whose text runs off the page, stops the export with an informative error
+and leaves any existing file unchanged, unless \code{on_error = "warn"}.
+}
+\details{
 PDF and SVG are vector formats; PNG and TIFF default to 600 dpi. Height is
 chosen from the displayed panel proportions if omitted, accounting for
 fixed coordinate ratios, theme aspect ratios and \code{coord_flip()} in single
@@ -75,7 +94,11 @@ or keep routes clear of unrelated stations, stops with an informative error,
 which for single plots and comparisons estimates the size needed (a
 comparison whose panels are too narrow to draw at all asks for more width
 or fewer columns). The estimate is a first step; \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}
-gives a size checked by drawing in its \code{min_size}.
+gives a size checked by drawing in its \code{min_size}. An export whose text
+runs off the page stops too, naming the text and the edge it crosses
+(\code{text_bounds} in \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}): any text that ggplot2 draws
+around the panel, such as titles, legends, rank headers, axes and tags,
+or a label.
 Coordinate and scale limits must retain the complete graph.
 Fanned attachments that enter their own source or destination station are
 also rejected, with an \code{edge_endpoint} issue in \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}.
@@ -96,3 +119,11 @@ save_metro_dag(out, p)
 save_metro_dag("dag.svg", p, width = "single", path = tempdir())
 unlink(c(out, file.path(tempdir(), "dag.svg")))
 }
+\seealso{
+Other functions to inspect and export figures: 
+\code{\link{as_metro_grob}()},
+\code{\link{count_crossings}()},
+\code{\link{diagnose_metro_dag}()},
+\code{\link{layout_metrics}()}
+}
+\concept{functions to inspect and export figures}

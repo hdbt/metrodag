@@ -23,16 +23,19 @@ the other side. Two arrows that leave or enter the same station and then
 part (a fork or merge), touch at a point, or share a section and leave it on
 the sides they entered are not crossings; shared sections are reported by
 \code{\link[=layout_metrics]{layout_metrics()}}. An edge that runs through a shared section and leaves
-on the other side crosses once. For a pair of edges that are not both
+on the other side crosses once.
+}
+\details{
+For a pair of edges that are not both
 monotone along one axis (which every layout from \code{\link[=layout_metro_dag]{layout_metro_dag()}} is),
 each distinct intersection point other than a shared original endpoint
 counts. Gaps between segments remain gaps: a route with gaps is compared
 piece by piece, and only connected collinear segments merge.
-Calculations normalize each coordinate axis independently and use
+Calculations normalise each coordinate axis independently and use
 floating-point precision for boundary contacts and repeated intersections.
 Distinct nearby crossings are not merged by rounding coordinates to a fixed
 number of decimal places.
-Zero-length segments do not contribute crossings or set the normalization
+Zero-length segments do not contribute crossings or set the normalisation
 scales; their original endpoint positions are retained.
 }
 \examples{
@@ -40,3 +43,11 @@ layout <- layout_metro_dag(metrodag_examples("diamond"))
 count_crossings(layout)
 count_crossings(layout$edges)
 }
+\seealso{
+Other functions to inspect and export figures: 
+\code{\link{as_metro_grob}()},
+\code{\link{diagnose_metro_dag}()},
+\code{\link{layout_metrics}()},
+\code{\link{save_metro_dag}()}
+}
+\concept{functions to inspect and export figures}

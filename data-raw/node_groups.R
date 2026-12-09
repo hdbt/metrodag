@@ -3,6 +3,9 @@
 # From the package root after R CMD INSTALL .:
 # Rscript data-raw/node_groups.R
 library(metrodag)
+# Arrowheads are the triangles among the SVG polygons (.svg_arrowheads()):
+# dashed station outlines are polygons too.
+source(file.path("tests", "testthat", "helper-svg.R"))
 
 edges <- matrix(strsplit("Us X Us P Uo X Uo Y C X C Y X M M Y X Y Y P",
   " ", fixed = TRUE)[[1L]], ncol = 2L, byrow = TRUE)
@@ -34,7 +37,7 @@ for (name in names(plots)) {
     file <- if (width == max(widths)) file.path(output, paste0(name, ".", device)) else
       tempfile(fileext = paste0(".", device))
     save_metro_dag(file, plots[[name]], width = width, dpi = 300)
-    heads <- if (device == "svg") sum(grepl("<polygon", readLines(file), fixed = TRUE)) else NA_integer_
+    heads <- if (device == "svg") .svg_arrowheads(file) else NA_integer_
     if (device == "svg") stopifnot(heads == expected)
     if (width != max(widths)) unlink(file)
     checks[[length(checks) + 1L]] <- data.frame(example = name, width_mm = width,

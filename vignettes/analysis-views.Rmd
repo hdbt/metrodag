@@ -98,7 +98,7 @@ comparison <- compare_metro_dags(fixed, labels = comparison_labels,
 comparison
 ```
 
-In this assumed graph, `C` blocks the back-door path from `X` to `Y`. Leaving
+In this assumed graph, `C` blocks the backdoor path from `X` to `Y`. Leaving
 `M` out of the adjustment set retains the pathway through tar deposits in the
 total-effect target. These interpretations depend on the assumed graph.
 
@@ -113,9 +113,9 @@ contains their shared geometry.
 
 ## Check adjustment separately
 
-The optional dagitty package provides graphical adjustment criteria. Metrodag's
-`check_metro_adjustment()` delegates a **total-effect** check to DAGitty; plotting
-never runs it automatically. Install the dependency once if needed:
+The optional dagitty package provides graphical adjustment criteria.
+`check_metro_adjustment()` delegates a **total-effect** check to DAGitty;
+plotting never runs it automatically. Install the dependency once if needed:
 
 ```{r install-dagitty, eval=FALSE}
 install.packages("dagitty")
@@ -196,9 +196,10 @@ Use `node_groups = list()` to clear inherited categories. To clear only colour
 overrides, use `node_group_colours = character(0)`. For a comparison, pass groups
 to `compare_metro_dags()` itself so every panel shares one category mapping.
 
-A group named "Selection factors" is only a display category. It does not
-encode conditioning on hospital admission. Use the `selected` role, described
-next, when the analysis is restricted to selected patients.
+A group is only a display category. It never encodes conditioning: even a
+group named "Selection factors" does not mark conditioning on hospital
+admission. Use the `selected` role, described next, when the analysis is
+restricted to selected patients.
 
 ## Show selection and highlight open paths
 

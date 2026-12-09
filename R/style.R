@@ -1,4 +1,10 @@
-.metro_palette <- c("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9")
+# Path colours of the metro preset. They leave out the exposure's blue and the
+# outcome's vermilion, and their Okabe-Ito neighbours sky blue and orange, so
+# that no route or station is drawn in a role's colour: Okabe-Ito bluish green
+# and reddish purple, the wine of Paul Tol's muted scheme, black, and the dark
+# green of his dark scheme. Darker colours keep them apart from the role
+# colours for readers who see red and green alike.
+.metro_palette <- c("#009E73", "#CC79A7", "#882255", "#000000", "#225522")
 
 .metro_legend_label_defaults <- c(exposure = "Exposure", outcome = "Outcome",
   adjusted = "Adjusted", selected = "Selected (conditioned on)", observed = "Observed",
@@ -12,7 +18,7 @@
     arrow_length = NULL, arrow_angle = 25,
     casing_width = 0.8, outline_width = NULL, station_scaling = "capped",
     legend_labels = .metro_legend_label_defaults, legend_position = "bottom",
-    legend_columns = 3L, palette = .metro_palette)
+    legend_columns = 3L, legend_title = NULL, palette = .metro_palette)
   if (preset == "monochrome") {
     base$node_outline <- "#24292E"
     base$exposure_fill <- "#24292E"; base$exposure_colour <- "#24292E"
@@ -33,7 +39,10 @@
 #' The `"publication"` preset draws charcoal routes on white with Okabe-Ito
 #' role colours. `"monochrome"` keeps every distinction in shapes, fills and
 #' dashes. `"metro"` colours routes by visual path cover using `palette`; the
-#' colours carry no causal meaning.
+#' colours carry no causal meaning. They also outline observed and unobserved
+#' stations, while exposure, outcome, adjusted and selected stations keep the
+#' colours of their legend keys. The metro preset suits slides and posters
+#' better than journal figures.
 #'
 #' @param preset `"publication"`, `"metro"`, or `"monochrome"`.
 #' @param edge_colour Route colour in the publication and monochrome presets.
@@ -75,8 +84,17 @@
 #'   `observed_unadjusted` (used when an adjustment set was specified) and
 #'   `unobserved`.
 #' @param legend_position `"bottom"`, `"top"`, `"left"`, or `"right"`.
-#' @param legend_columns Maximum number of legend keys per row.
-#' @param palette Colours for path-cover lines in the metro preset.
+#' @param legend_columns Maximum number of legend keys per row. When the keys
+#'   of a row are too wide for the figure, the longest labels are first broken
+#'   onto two lines and then, with ggplot2 3.5.0 or later, the keys are drawn
+#'   closer together; only then do keys move to another row.
+#' @param legend_title Title of the role legend; `NULL` or `""` draws none.
+#'   `ggplot2::labs(shape = )` added to a plot replaces it. The title is
+#'   drawn above the keys; above or below the drawing, it is wrapped to the
+#'   drawing's width.
+#' @param palette Colours for path-cover lines in the metro preset. The
+#'   default leaves out the blue and vermilion of the exposure and outcome
+#'   and their near neighbours.
 #' @param ... Not used. An argument that `metro_style()` does not take is an
 #'   error that suggests the setting it most likely stands for, such as
 #'   `exposure_colour` for `exposure_color`.
@@ -84,6 +102,7 @@
 #'   each setting above, holding the preset's value where an argument is
 #'   `NULL`. Pass it as `style` to [metro_dag()] or [plot_metro_dag()];
 #'   printing it lists the main settings.
+#' @family functions to create and draw a DAG
 #' @examples
 #' journal <- metro_style(exposure_fill = "#1B9E77", outcome_fill = "#7570B3",
 #'   legend_labels = c(exposure = "Treatment", outcome = "Response"),
@@ -99,7 +118,7 @@ metro_style <- function(preset = "publication", edge_colour = NULL,
   arrow_angle = NULL, casing_width = NULL, outline_width = NULL,
   selected_fill = NULL, outcome_marker = NULL,
   station_scaling = NULL, legend_labels = NULL, legend_position = NULL,
-  legend_columns = NULL, palette = NULL, ...) {
+  legend_columns = NULL, palette = NULL, legend_title = NULL, ...) {
   .metro_check_dots(list(...), "metro_style()", names(formals(sys.function())))
   preset <- .assert_scalar_choice(preset, c("publication", "metro", "monochrome"), "preset")
   style <- .metro_style_presets(preset)
@@ -154,6 +173,14 @@ metro_style <- function(preset = "publication", edge_colour = NULL,
   if (!is.null(legend_columns)) {
     .assert_number(legend_columns, "legend_columns", minimum = 1, integer = TRUE)
     style$legend_columns <- as.integer(legend_columns)
+  }
+  if (!is.null(legend_title)) {
+    if (!is.character(legend_title) || length(legend_title) != 1L || is.na(legend_title))
+      stop("`legend_title` must be NULL or a single string.", call. = FALSE)
+    # An empty title is kept as none: ggplot2 draws "" as a blank line above
+    # the keys, also where it draws the plot itself, as in a patchwork
+    # composition.
+    if (nzchar(legend_title)) style$legend_title <- legend_title
   }
   if (!is.null(palette)) {
     if (!is.character(palette) || !length(palette) || anyNA(palette))

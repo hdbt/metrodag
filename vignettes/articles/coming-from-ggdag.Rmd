@@ -55,7 +55,7 @@ as they draw it. metrodag keeps drawing and analysis apart:
 | `ggdag_collider()` or `ggdag_dseparated()` | No equivalent: metrodag does not mark colliders or d-separation. Ask dagitty with `dagitty::isCollider()` or `dagitty::dseparated()`. To show the path that conditioning on a collider opens, mark it `adjusted` or `selected` and call `highlight_paths()`. |
 | Coordinates from `dagify(coords = )` or `dagitty::coordinates()` | Not supported: imported coordinates are ignored, and metrodag computes its own layout. Constrain it with `direction`, `rank` (temporal order) and `align` (repeated measures on one row), and move a single label with `label_nudge`. |
 | `theme_dag()` and `geom_dag_*()` layers | Not needed: metrodag draws its own layers on an empty theme. Choose `style = "publication"`, `"monochrome"` or `"metro"`, change details with `metro_style()`, and restyle single arrows with `edge_style`. `ggplot2::labs()` still adds a title or caption. |
-| `ggsave("dag.pdf", width = 7, height = 5)` | `save_metro_dag("dag.pdf", p, width = "double")`. Widths are in millimetres or the presets `"single"` (85 mm), `"1.5"` (120 mm) and `"double"` (180 mm), the height is automatic, and text is measured on the export device. A figure that cannot fit every arrow and station is not written unless you pass `on_error = "warn"`; check a size first with `diagnose_metro_dag()`. `ggplot2::ggsave()` also works. |
+| `ggsave("dag.pdf", width = 7, height = 5)` | `save_metro_dag("dag.pdf", p, width = "double")`. Widths are in millimetres or the presets `"single"` (85 mm), `"1.5"` (120 mm) and `"double"` (180 mm), the height is automatic, and text is measured on the export device. A figure that cannot fit every arrow and station, or keep its text on the page, is not written unless you pass `on_error = "warn"`; check a size first with `diagnose_metro_dag()`. `ggplot2::ggsave()` also works. |
 | Labels from `dagify(labels = )` or `label(dag) <- labels` | Imported, as is the `label` column of a `tidy_dagitty` table. `labels = c(Z3 = "Shared cause")` overrides the nodes it names. Labels are wrapped and placed when the figure is drawn, clear of stations and arrows where possible; adjust them with `label_wrap` and `label_nudge`. Role arguments take node names, not labels. |
 | Bidirected arcs, `X <-> Y` | Rejected unless you say how to draw them, so the assumption is never dropped silently. `bidirected = "latent"` draws each arc as an unlabelled, dashed unobserved common cause with arrows into both variables. Undirected and partially directed graphs are not supported. |
 
@@ -64,7 +64,7 @@ as they draw it. metrodag keeps drawing and analysis apart:
 The bow-tie DAG below, also called the butterfly, has two minimal adjustment
 sets for the total effect of `X` on `Y`. `Z3` is a common cause of `X` and
 `Y`, and also a collider on the path `X <- Z1 -> Z3 <- Z2 -> Y`. Adjusting for
-`Z3` closes the other back-door paths, which all pass through it, but opens
+`Z3` closes the other backdoor paths, which all pass through it, but opens
 that one, which `Z1` or `Z2` then closes. Ding and Miratrix (2015) discuss the
 bias this structure creates when `Z1` and `Z2` are not measured.
 

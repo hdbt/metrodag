@@ -74,7 +74,10 @@ test_that("long labels fit exports, large fonts, viewports and comparison panels
   expect_true(all(label$left >= -0.1 & label$right <= 180 / 25.4 * 72 + 0.1))
   manual <- metro_dag(graph, labels = c(A = token), label_wrap = NULL)
   report <- diagnose_metro_dag(manual, width = 85, height = 100, device = "svg")
-  expect_true(any(report$issues$type == "label_bounds"))
+  # Unwrapped, the label is wider than the page, which is reported once, as
+  # text off the page.
+  expect_true(any(report$issues$type == "text_bounds" & report$issues$node %in% "A"))
+  expect_false(any(report$issues$type == "label_bounds"))
   expect_equal(manual$layers[[2L]]$geom_params$nodes$label, token)
 })
 

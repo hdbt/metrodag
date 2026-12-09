@@ -46,11 +46,14 @@ test_that("diagnostics collect all short edges and comparison panel identities",
 })
 
 test_that("diagnostics report warning identities and leave last_plot unchanged", {
-  p <- metro_dag(metrodag_examples("chain"), label_nudge = list(A = c(-40, 0)))
+  # The label of Y, moved over the legend beside the drawing, reaches past the
+  # figure margin but stays on the page (a label off the page is an error).
+  p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y",
+    style = metro_style(legend_position = "right"), label_nudge = list(Y = c(30, 0)))
   previous <- ggplot2::last_plot()
-  expect_no_warning(r <- diagnose_metro_dag(p, width = 85))
+  expect_no_warning(r <- diagnose_metro_dag(p, width = 150))
   expect_true(r$ok)
-  expect_true(any(r$issues$type == "label_bounds" & r$issues$node == "A"))
+  expect_true(any(r$issues$type == "label_bounds" & r$issues$node == "Y"))
   expect_identical(ggplot2::last_plot(), previous)
   expect_no_warning(diagnose_metro_dag(layout_metro_dag(direction = "down", metrodag_examples("chain")), width = 85))
   expect_identical(ggplot2::last_plot(), previous)
@@ -58,4 +61,16 @@ test_that("diagnostics report warning identities and leave last_plot unchanged",
   expect_equal(unname(r$dimensions["width"]), 170, tolerance = 0.5)
   expect_error(diagnose_metro_dag(p, width = 0), "positive")
   expect_error(diagnose_metro_dag(p, device = "unknown"), "device")
+})
+
+test_that("diagnostics print their state, size advice and issues", {
+  # Without labels or a legend the issues do not depend on fonts. The device
+  # size and the size advice can differ between devices, so they are masked.
+  p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE)
+  mask <- function(lines) {
+    lines <- gsub("[0-9.]+ x [0-9.]+ mm", "<width> x <height> mm", lines)
+    gsub("about [0-9.]+ mm", "about <size> mm", lines)
+  }
+  expect_snapshot(print(diagnose_metro_dag(p, width = 20)), transform = mask)
+  expect_snapshot(print(diagnose_metro_dag(p, width = 85)), transform = mask)
 })

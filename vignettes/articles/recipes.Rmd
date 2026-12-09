@@ -258,7 +258,7 @@ check_metro_adjustment(feedback, adjusted = "L0")
 check_metro_adjustment(feedback, adjusted = c("L0", "L1"))
 ```
 
-Without `L1`, the back-door path `A1 <- L1 -> Y` stays open. With `L1`, the
+Without `L1`, the backdoor path `A1 <- L1 -> Y` stays open. With `L1`, the
 set conditions on a variable on the causal path `A0 -> L1 -> Y` and removes
 part of the effect of `A0`; if an unmeasured common cause `U` of `L1` and `Y`
 were added to the graph, it would also open the path `A0 -> L1 <- U -> Y`.

@@ -5,29 +5,35 @@
   "station_overlap", "station_bounds", "edge_zero_length", "edge_short", "edge_station",
   "edge_endpoint", "edge_bounds", "comparison_narrow", "render_error", "arrowhead_overlap",
   "label_overlap", "label_route", "label_station", "label_bounds", "label_association",
-  "rank_header_overlap", "render_warning")
+  "rank_header_overlap", "text_bounds", "text_glyph", "render_warning")
 
 # The error types that a larger figure can clear, as their suggestions say.
+# Text off the page clears in a wider figure where it runs off the left or
+# right edge, and in a taller one where it runs off the top or bottom.
 .metro_size_issue_types <- c("station_overlap", "station_bounds", "edge_short", "edge_station",
-  "edge_endpoint", "edge_bounds", "comparison_narrow")
+  "edge_endpoint", "edge_bounds", "comparison_narrow", "text_bounds")
 
 .empty_metro_issues <- function() data.frame(
   panel = character(), type = character(), severity = character(),
   node = character(), other_node = character(), from = character(), to = character(),
   message = character(), suggestion = character(), stringsAsFactors = FALSE)
 
+# `suggestion`, when given, replaces the suggestion for `type`.
 .metro_render_report <- function(config, type, severity, message,
-  node = NA_character_, other_node = NA_character_, from = NA_character_, to = NA_character_) {
+  node = NA_character_, other_node = NA_character_, from = NA_character_, to = NA_character_,
+  suggestion = NULL) {
   panel <- if (is.null(config$diagnostic_panel)) "1" else config$diagnostic_panel
   dimension <- switch(if (is.null(config$limiting)) "" else config$limiting,
     width = "the export width", height = "the export height", "width/height")
-  suggestion <- if (type == "rank_header_overlap")
+  if (is.null(suggestion)) suggestion <- if (type == "rank_header_overlap")
     "Shorten rank_labels, break them over lines with \"\\n\", or increase width." else
     if (type == "arrowhead_overlap")
     paste("Enlarge the station with node_size or metro_style(station_scaling = \"degree\");",
       "arrivals from one side may need a much larger station.") else
     if (type == "label_association")
     sprintf("Increase %s, shorten labels, or move the label with label_nudge.", dimension) else
+    if (type == "text_bounds") paste("Widen the figure for text off the left or right edge,",
+      "make it taller for text off the top or bottom, or shorten the text.") else
     if (startsWith(type, "label_"))
     "Increase width/height, shorten labels, or adjust label_nudge." else
     if (type %in% c("station_bounds", "edge_bounds"))
@@ -174,9 +180,9 @@
 
 # Evaluate `code`, which draws `grob`. While problems are being collected,
 # patchwork would swallow an error raised here and leave a partial figure,
-# and an error raised here leaves the device locked; record it instead and
-# draw nothing for this grob. Such errors are never downgraded by
-# on_error = "warn".
+# and with R 4.6 an error raised here leaves the device locked; record it
+# instead and draw nothing for this grob. Such errors are never downgraded
+# by on_error = "warn".
 .metro_capture_draw_error <- function(state, grob, code) {
   state <- .metro_live_state(state)
   if (is.null(state)) return(code)
@@ -220,7 +226,8 @@
 # if that fails (an error from an added layer, panels too narrow to draw),
 # nothing is drawn or recorded, so knitr saves no blank image, and the
 # problem is raised once drawing returns. Raising it here instead, while the
-# device records, would leave the device locked and no longer recording.
+# device records, would leave the device no longer recording, and with R 4.6
+# locked.
 .metro_draw_whole <- function(grob, state, recording) {
   if (!is.null(state)) state$drawn_viewport <- .metro_viewport_mm()
   # A grob with its own viewport or graphical parameters is built as it is
@@ -276,7 +283,8 @@
 # problems, then report them: an error if a panel with on_error = "stop"
 # could not be drawn in full, otherwise one warning. patchwork intercepts
 # errors raised while it draws, which would leave a partial composition
-# without a message, and an error raised mid-drawing leaves the device locked.
+# without a message, and with R 4.6 an error raised mid-drawing leaves the
+# device locked.
 # Panels already collecting for diagnose_metro_dag() are left to it.
 # `limited` describes an automatic export height limited to 220 mm (see
 # save_metro_dag()), or is a function giving it once `draw` has returned;
@@ -312,11 +320,12 @@
   }
   if (!length(state$issues)) return(invisible(result))
   issues <- unique(do.call(rbind, state$issues))
+  # The shared legend of a comparison belongs to no panel (NA).
   summary <- function(rows, what, note = "") {
     if (nrow(rows) == 1L && !nzchar(note)) return(rows$message)
-    where <- if (state$count > 1L) sprintf(" in panel%s %s",
-      if (length(unique(rows$panel)) == 1L) "" else "s",
-      paste(unique(rows$panel), collapse = ", ")) else " at this size"
+    panels <- unique(rows$panel[!is.na(rows$panel)])
+    where <- if (state$count > 1L && length(panels)) sprintf(" in panel%s %s",
+      if (length(panels) == 1L) "" else "s", paste(panels, collapse = ", ")) else " at this size"
     sprintf("%d %s%s%s%s. First: %s", nrow(rows), what, if (nrow(rows) == 1L) "" else "s",
       where, note, rows$message[1L])
   }
@@ -325,13 +334,20 @@
     call = NULL, issues = warned), class = c("metrodag_render_warning", "warning", "condition")))
   errors <- issues[issues$severity == "error", , drop = FALSE]
   if (!nrow(errors)) return(invisible(result))
-  strict <- any(errors$panel %in% state$strict)
-  message <- summary(errors, "drawing problem", if (strict) "" else
+  strict <- any(errors$panel %in% state$strict) || (anyNA(errors$panel) && length(state$strict) > 0L)
+  # Text off the page is drawn as it is; only arrows and stations are left out.
+  text <- errors$type == "text_bounds"
+  message <- summary(errors, "drawing problem", if (strict) "" else if (all(text))
+    "; the figure was drawn with that text off the page (on_error = \"warn\")" else if (any(text))
+    "; the figure was drawn without the affected elements, and with the text off the page (on_error = \"warn\")" else
     "; the figure was drawn without the affected elements (on_error = \"warn\")")
   # The note on a limited automatic height gives the whole figure's need.
+  # The panels estimate the size that their arrows and stations need, which
+  # need not bring back text that runs off the page.
   note <- !is.null(limited) && .metro_height_helps(errors, state)
   if (!note && !is.null(state$min_size) && nrow(errors) > 1L) message <- paste0(message,
-    " Altogether the figure needs about ", .metro_size_text(state$min_size, units), " at these sizes.")
+    if (any(text)) " Altogether its arrows and stations need about " else " Altogether the figure needs about ",
+    .metro_size_text(state$min_size, units), " at these sizes.")
   if (note) message <- paste(message, .metro_height_note(limited, state$min_size))
   if (any(errors$type %in% .metro_size_issue_types)) message <- paste0(message, hint)
   condition <- structure(list(message = message, call = NULL, issues = errors),
@@ -345,8 +361,12 @@
 # it were taller: its panels estimated a taller figure, or every error is one
 # that more room fixes. Collapsed routes, stations drawn at one point, render
 # errors and coordinate limits that cut the graph are not fixed by any size.
+# Nor is text off the page: a taller figure does not bring back text that
+# runs off the left or right edge, and the height that the panels estimate
+# is the one their arrows and stations need, not the one their text needs.
 .metro_height_helps <- function(issues, state) {
   errors <- issues$type[issues$severity == "error"]
+  if ("text_bounds" %in% errors) return(FALSE)
   "height" %in% names(state$min_size) || (length(errors) > 0L && !isTRUE(state$coincident) &&
     all(errors %in% c("edge_short", "edge_station", "edge_endpoint", "station_overlap")))
 }
@@ -436,9 +456,14 @@
 
 #' Diagnose a DAG at its intended publication size
 #'
-#' Renders privately on the same device used by [save_metro_dag()] and collects
-#' station, edge and label conflicts, including geometry outside the visible
-#' figure or clipped panel. Label checks use the final trimmed attachments,
+#' Renders a figure privately on the device that [save_metro_dag()] would use,
+#' at its intended size, and collects station, edge and label conflicts,
+#' geometry outside the visible figure or clipped panel, and text that runs off
+#' the page. No file is saved or replaced. This is a rendering check, not a
+#' causal identification check.
+#'
+#' @details
+#' Label checks use the final trimmed attachments,
 #' stroke widths and filled arrowheads, including after label nudges.
 #' Collision checks distinguish circular and square station footprints,
 #' including their visible outline widths and rounded square outline corners.
@@ -450,10 +475,9 @@
 #' crowded station as `arrowhead_overlap`.
 #' Redundant zero-length steps do not alter attachments. An entirely collapsed
 #' route produces an `edge_zero_length` error with its source and destination.
-#' No user figure is saved or replaced.
 #' Reports identify the affected nodes and edges, with panel numbers for
-#' comparisons. This is a rendering check, not a causal identification check.
-#' Font metrics depend on the device; use the intended output format.
+#' comparisons. Font metrics depend on the device; use the intended output
+#' format.
 #' Internal layout conversion preserves ggplot2's last plot, including when
 #' rendering reports errors. A plot explicitly created in the `plot` argument
 #' registers normally and remains the last plot for a later `ggsave()`.
@@ -461,8 +485,10 @@
 #' @section Issue types:
 #' Each row of `issues` has one of these `type` values, given here with its
 #' severity. Errors stop [save_metro_dag()] and set `ok` to FALSE; warnings
-#' do neither. Sizes refer to the export width and height; the `suggestion`
-#' column names the dimension that limits the figure when it is known.
+#' do neither. Sizes refer to the export width and height. The `suggestion`
+#' column names the dimension that limits the figure when it is known, except
+#' for `text_bounds`, where it names the width for text off the left or right
+#' edge and the height for text off the top or bottom.
 #'
 #' * `station_overlap` (error): two stations, `node` and `other_node`,
 #'   overlap. Increase the export size or reduce `node_size`.
@@ -490,6 +516,33 @@
 #' * `render_error` (error): drawing stopped with an error, for example from
 #'   an added layer or scale; `message` gives it. Check the plot, its layers
 #'   and scales, the device options and the figure size.
+#' * `text_bounds` (error): a title, subtitle, caption, legend, rank header,
+#'   axis title, axis label or tag, or the label of `node`, runs off the
+#'   page, as the device draws it, by
+#'   more than 0.25 mm; `message` names the text, the edge it crosses and by
+#'   how much. The page is the whole device: a plot in a patchwork
+#'   composition, added directly or placed with [as_metro_grob()], is
+#'   measured against the page, not its cell. Nothing is left out of the
+#'   drawing, so with
+#'   `on_error = "warn"` [save_metro_dag()] writes the figure as drawn,
+#'   without marking it. A plot that is printed, or drawn in any other way
+#'   than by an export, reports this as a warning. What helps depends on
+#'   the text, as `suggestion` says: a wider figure for text that runs off
+#'   the left or right edge, a taller one for text that runs off the top or
+#'   bottom, shorter text, the legend below the drawing with
+#'   `metro_style(legend_position = "bottom")`, or a label moved inwards
+#'   with `label_nudge`. In a patchwork composition,
+#'   [save_metro_dag()] and `diagnose_metro_dag()` check the titles, legends
+#'   and axes of every plot, and the composition's own titles and collected
+#'   legend, as do `grid::grid.draw()` and `ggplot2::ggsave()` of a
+#'   composition whose last plot is a MetroDAG plot; `panel` is missing for
+#'   text of no MetroDAG panel, such as the title of
+#'   `patchwork::plot_annotation()` or the shared legend of a comparison.
+#'   Printing or knitting a composition, which patchwork's `print()` method
+#'   draws, checks only the labels of its MetroDAG plots, each panel warning
+#'   on its own, as do `grid.draw()` and `ggsave()` of a composition whose
+#'   last plot is another plot. A plot placed with [as_metro_grob()] is the
+#'   exception: it checks all its own text, as it does when printed alone.
 #' * `arrowhead_overlap` (warning): the arrowheads of `from` -> `node` and
 #'   `other_node` -> `node` overlap, outlines included. Arrivals are spread
 #'   up to one arrowhead width apart around a station as far as their routes
@@ -511,8 +564,9 @@
 #'   `other_node`, which may be its own. Increase the export size, shorten
 #'   labels, or move it with `label_nudge`.
 #' * `label_bounds` (warning): the label of `node` extends beyond the figure
-#'   margin. Increase the export size, shorten labels, or move it with
-#'   `label_nudge`.
+#'   margin but stays on the page; a label that runs off the page is
+#'   `text_bounds`. Increase the export size, shorten labels, or move it
+#'   with `label_nudge`.
 #' * `label_association` (warning): the label of `node` is nearer the station
 #'   `other_node` than its own, or nearer than that station's own label; or
 #'   the label is more than 7 mm from its station and the arrow `from` ->
@@ -524,6 +578,45 @@
 #' * `rank_header_overlap` (warning): neighbouring rank headers overlap.
 #'   Shorten `rank_labels`, break them over lines with `"\n"`, or increase
 #'   the width.
+#' * `text_glyph` (warning): a label, title, legend entry or rank header has
+#'   characters outside Latin-1, such as subscript digits or Chinese, Hebrew
+#'   or Arabic script, that the device may draw wrongly; `message` names
+#'   them and says what the device does with them. The base `pdf()` and
+#'   `postscript()` devices convert text to a single-byte encoding and draw
+#'   other characters as dots or similar characters: on Windows, "X"
+#'   followed by a subscript one becomes "X1", and R does not warn. Save with
+#'   [save_metro_dag()], which uses Cairo, with the limits below in R for
+#'   Windows and macOS, or as SVG with svglite or as PNG with ragg; in R
+#'   Markdown, use a device such as `"ragg_png"`, or `"svglite"` for HTML
+#'   output. The Cairo devices `cairo_pdf()`, `cairo_ps()` and `svg()`
+#'   draw text without Pango in R for Windows and macOS, and so draw a
+#'   character that the font lacks as an empty box: choose a `family` whose
+#'   font has it. Whatever the font, they draw right-to-left text, such as
+#'   Hebrew or Arabic, reversed, and do not join or reorder letters as
+#'   scripts such as Devanagari need: save such figures as SVG with svglite
+#'   or as PNG with ragg. On Windows, with the optional systemfonts package,
+#'   the font of each text is checked, and of the characters that need no
+#'   shaping (Latin, Greek and Cyrillic letters, symbols such as subscripts
+#'   and arrows, and Chinese, Japanese and Korean characters) only those that
+#'   it lacks are named. A font is checked only if it is a static font
+#'   installed in Windows and the widths of letters on the device are its
+#'   own, as Windows draws some families that systemfonts finds in another
+#'   font: variable fonts such as `"Segoe UI Variable"`, fonts that
+#'   systemfonts adds itself, such as those in a project's fonts folder, and
+#'   families such as `"Cooper Black"`, which Windows knows as a weight of
+#'   `"Cooper"`. Elsewhere, without systemfonts, and for such families,
+#'   `"mono"` or a family that systemfonts cannot find, the fonts are not
+#'   checked: every such character is named, and the warning remains after a
+#'   suitable family is chosen. A knitr chunk is checked for the devices that
+#'   its `dev` option names. Dashes, curly quotes and the euro sign, which
+#'   common text fonts have, are not reported. In a composition made with
+#'   patchwork, `gridExtra::grid.arrange()` or `cowplot::plot_grid()`, and in
+#'   a plot drawn from `ggplot2::ggplotGrob()`, only labels and rank headers
+#'   are checked, and the font of rank headers is not, as metrodag does not
+#'   know the theme that draws them: their characters are named whatever the
+#'   font. A plot placed with [as_metro_grob()], as in
+#'   `patchwork::wrap_elements(full = as_metro_grob(p))`, has its titles and
+#'   legend entries checked too, and its rank headers in their own font.
 #' * `render_warning` (warning): the device or ggplot2 warned while drawing;
 #'   `message` gives the warning. Check the plot scales, device options and
 #'   dimensions.
@@ -555,6 +648,7 @@
 #'   NULL when no size up to that search fits or no estimate is available, as
 #'   for patchwork compositions. An empty issues table means
 #'   no conflicts were detected; it does not prove an optimal layout.
+#' @family functions to inspect and export figures
 #' @examples
 #' p <- metro_dag(metrodag_examples("chain"))
 #' report <- diagnose_metro_dag(p, width = 85)
@@ -569,6 +663,7 @@ diagnose_metro_dag <- function(plot, width = 180, height = NULL, units = "mm",
   if (!is.null(height)) .assert_number(height, "height", strict = TRUE)
   if (any(names(list(...)) %in% c("path", "filename")))
     stop("Diagnostics do not accept an output path or filename.", call. = FALSE)
+  .metro_check_device_dots(list(...), "diagnose_metro_dag()")
   # Evaluate the caller's expression before the snapshot, as for exports.
   # Only our internal conversion and rendering should restore the last plot.
   is_layout <- inherits(plot, "metrodag_layout")

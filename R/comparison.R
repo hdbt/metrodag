@@ -3,7 +3,7 @@
 #' Computes one layout and displays analysis views in aligned panels with equal
 #' physical panel sizes and a single role legend. Every panel retains the same
 #' nodes, edges, coordinate limits and scale. Panel titles and subtitles are
-#' wrapped on the drawing device, and their heights are synchronized.
+#' wrapped on the drawing device, and their heights are synchronised.
 #'
 #' @param graph Any input accepted by [metro_dag()], or a `metrodag_layout`
 #'   computed in advance.
@@ -38,6 +38,11 @@
 #'   Failed construction preserves the previous last plot. Printing accepts
 #'   `newpage` and `vp`, as for single MetroDAG plots, to compose comparisons
 #'   in [grid::viewport()] regions.
+#'   Each plot in `plots` has the alt text of [plot_metro_dag()] for its own
+#'   view. The comparison itself is not a ggplot and has no alt text that
+#'   `ggplot2::get_alt_text()` can read: give it one where it is shown, for
+#'   example with the knitr chunk option `fig.alt`.
+#' @family functions to compare analyses and check adjustment
 #' @examples
 #' edges <- data.frame(from = c("C", "C", "X"), to = c("X", "Y", "Y"))
 #' views <- list(
@@ -85,7 +90,9 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   fixed <- .metro_store_labels(fixed, labels)
   draw <- function(view) do.call(plot_metro_dag, c(list(layout = fixed, labels = labels, legend = FALSE),
     view, appearance))
-  plots <- lapply(seq_along(views), function(i) {
+  # Every panel checks the shared font family; warn about it once.
+  warned <- FALSE
+  plots <- withCallingHandlers(lapply(seq_along(views), function(i) {
     p <- tryCatch(draw(views[[i]]), error = function(e) {
       # Name the view when its own arguments are at fault: when the shared
       # arguments alone do not fail in the same way (their message in a list,
@@ -103,6 +110,9 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
     if (!"estimand" %in% names(views[[i]]) && is.null(p$labels$title) && !is.null(names(views)) &&
         !is.na(names(views)[i]) && nzchar(names(views)[i])) p <- p + ggplot2::labs(title = names(views)[i])
     p
+  }), metrodag_font_warning = function(w) {
+    if (warned) invokeRestart("muffleWarning")
+    warned <<- TRUE
   })
   names(plots) <- names(views)
   # The shared legend explains the roles drawn in any view, and keeps the
@@ -171,50 +181,113 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
 # problems can name a figure size. Panels narrower than 10 mm cannot be
 # drawn: `narrow` is then TRUE and nothing else is built.
 .build_metro_comparison <- function(x, width, height = NULL) {
-  measured <- .metro_measure_comparison(x, width)
+  measured <- .metro_measure_comparison(x, width, height)
   if (measured$narrow) return(measured)
   .metro_assemble_comparison(measured, height)
 }
 
 # The first step of .build_metro_comparison(): wrap and build the panels and
-# the shared legend at `width` mm, and measure the automatic height. It does
-# not depend on the figure height, so an export measures it once.
-.metro_measure_comparison <- function(x, width) {
+# the shared legend at `width` mm, and measure the automatic height. `height`
+# is the height of the page in mm, when it is known; otherwise the
+# comparison is measured for the height at which save_metro_dag() exports
+# it. An export measures it once, on its preflight page.
+.metro_measure_comparison <- function(x, width, height = NULL) {
   columns <- x$ncol; rows <- ceiling(length(x$plots) / columns); gap <- 4
   cell_width <- (width - gap * (columns - 1L)) / columns
   if (cell_width <= 10) return(list(narrow = TRUE, height = NA_real_, rows = rows))
-  prepared <- lapply(x$plots, .metro_prepare_plot, width = cell_width)
+  # Each panel is prepared for a cell as tall as it needs (height = Inf);
+  # its titles are fitted to the cells of the page below.
+  prepared <- lapply(x$plots, .metro_prepare_plot, width = cell_width, height = Inf)
   plots <- lapply(prepared, `[[`, "plot")
   tables <- lapply(prepared, `[[`, "table")
-  aspects <- vapply(seq_along(plots), function(i)
-    .metro_panel_aspect(plots[[i]], tables[[i]]), numeric(1))
-  widths <- do.call(grid::unit.pmax, lapply(tables, function(g) g$widths))
-  heights <- do.call(grid::unit.pmax, lapply(tables, function(g) g$heights))
-  legend_prepared <- if (is.null(x$legend_plot)) NULL else .metro_prepare_plot(x$legend_plot, width)
+  # The shared legend is drawn below the panels, and is fitted there, also
+  # when the style puts it beside a single plot: it keeps the single column
+  # and the look it has there. Only its legend is drawn.
+  legend_prepared <- if (is.null(x$legend_plot)) NULL else
+    .metro_prepare_plot(x$legend_plot, width, below = TRUE, height = Inf)
   legend <- if (is.null(legend_prepared)) NULL else .metro_legend_grob(legend_prepared$table)
   legend_height <- if (is.null(legend)) 0 else grid::convertHeight(grid::grobHeight(legend), "mm", valueOnly = TRUE) + 2
-  fixed_width <- grid::convertWidth(sum(widths), "mm", valueOnly = TRUE)
-  fixed_height <- grid::convertHeight(sum(heights), "mm", valueOnly = TRUE)
-  cell_height <- max(1, cell_width - fixed_width) * max(aspects) + fixed_height
-  list(narrow = FALSE, plots = plots, tables = tables, widths = widths, heights = heights,
-    legend = legend, legend_height = legend_height, fixed = c(fixed_width, fixed_height),
-    columns = columns, rows = rows, gap = gap, cell_width = cell_width,
-    height = rows * cell_height + gap * (rows - 1L) + legend_height,
+  # The panels share their widths and heights, and the panel with the
+  # tallest aspect fills its cell at the automatic height.
+  share <- function(plots, tables) {
+    aspects <- vapply(seq_along(plots), function(i)
+      .metro_panel_aspect(plots[[i]], tables[[i]]), numeric(1))
+    widths <- do.call(grid::unit.pmax, lapply(tables, function(g) g$widths))
+    heights <- do.call(grid::unit.pmax, lapply(tables, function(g) g$heights))
+    fixed <- c(grid::convertWidth(sum(widths), "mm", valueOnly = TRUE),
+      grid::convertHeight(sum(heights), "mm", valueOnly = TRUE))
+    cell_height <- max(1, cell_width - fixed[1L]) * max(aspects) + fixed[2L]
+    list(widths = widths, heights = heights, fixed = fixed,
+      height = rows * cell_height + gap * (rows - 1L) + legend_height)
+  }
+  # On a page shorter than the comparison's natural height, the cells are
+  # shorter than the panels need, and the panels, which keep their aspect
+  # ratio, narrower than their cells. Each panel's titles are fitted to the
+  # room its cell gives them, with the widths and heights the panels share,
+  # as for a single plot (.metro_fit_titles()), until no panel's titles
+  # change. A title still wider than its panel is then wrapped to the panel
+  # where it takes no more lines there.
+  titles <- lapply(x$plots, .metro_plot_titles)
+  most <- wrapped <- lapply(prepared, `[[`, "wrapped")
+  shared <- share(plots, tables)
+  # The width that each title of panel `i` spans in its cell, or with
+  # `page`, the room that the cell gives it. The shared units are max()
+  # units, so each panel's aspect comes from its own gtable.
+  rooms <- function(i, page = FALSE) {
+    page_height <- if (is.null(height)) .metro_automatic_height(shared$height) else height
+    g <- tables[[i]]; g$widths <- shared$widths; g$heights <- shared$heights
+    .metro_title_room(g, cell_width, (page_height - legend_height - gap * (rows - 1L)) / rows,
+      .metro_panel_aspect(plots[[i]], tables[[i]]), if (page) ggplot2::theme_get() + plots[[i]]$theme)
+  }
+  for (pass in seq_len(6L)) {
+    changed <- FALSE
+    for (i in seq_along(plots)) {
+      step <- .metro_narrow_titles(plots[[i]], titles[[i]], wrapped[[i]], most[[i]], rooms(i, page = TRUE))
+      if (is.null(step)) next
+      wrapped[[i]] <- step$wrapped
+      if (identical(step$plot$labels, plots[[i]]$labels)) next
+      plots[[i]] <- step$plot
+      tables[[i]] <- ggplot2::ggplotGrob(step$plot)
+      changed <- TRUE
+    }
+    if (!changed) break
+    shared <- share(plots, tables)
+  }
+  for (i in seq_along(plots)) {
+    spanned <- .metro_span_titles(plots[[i]], titles[[i]], rooms(i), rooms(i, page = TRUE))
+    if (is.null(spanned)) next
+    plots[[i]] <- spanned
+    tables[[i]] <- ggplot2::ggplotGrob(spanned)
+  }
+  list(narrow = FALSE, plots = plots, tables = tables, widths = shared$widths,
+    heights = shared$heights, legend = legend, legend_height = legend_height, fixed = shared$fixed,
+    columns = columns, rows = rows, gap = gap, cell_width = cell_width, height = shared$height,
     relative = any(vapply(c(prepared, list(legend_prepared)), function(p) isTRUE(p$relative), logical(1))))
 }
 
 # The second step: arrange the measured panels, given the figure `height`
-# when the comparison is the whole figure.
-.metro_assemble_comparison <- function(measured, height = NULL) {
+# when the comparison is the whole figure. Given a `record`
+# (.metro_text_record()), the text of the panels and the shared legend is
+# measured where it is drawn; the shared legend belongs to no panel.
+.metro_assemble_comparison <- function(measured, height = NULL, record = NULL) {
   columns <- measured$columns; rows <- measured$rows; gap <- measured$gap
   legend <- measured$legend; legend_height <- measured$legend_height
   widths <- measured$widths; heights <- measured$heights; plots <- measured$plots
   size <- if (!is.null(height)) c(measured$cell_width, (height - legend_height - gap * (rows - 1L)) / rows)
   arrangement <- list(columns = columns, rows = rows, gap = gap, legend = legend_height)
+  # Every panel checks the text of the whole figure: the panels' titles and
+  # the shared legend.
+  text <- unique(do.call(rbind, c(lapply(measured$tables, .metro_grob_text),
+    list(.metro_grob_text(legend)))))
   tables <- lapply(seq_along(measured$tables), function(i) {
     g <- measured$tables[[i]]; g$widths <- widths; g$heights <- heights
-    .metro_configure_gtable(g, plots[[i]], size, measured$fixed, arrangement)
+    .metro_configure_gtable(g, plots[[i]], size, measured$fixed, arrangement, text, record)
   })
+  if (!is.null(legend) && !is.null(record$config)) {
+    config <- record$config
+    config$diagnostic_panel <- NA_character_
+    legend <- .metro_measure_text(legend, record, .metro_text_item(record, "legend", config))
+  }
   interleave <- function(n) {
     value <- grid::unit(rep(gap, 2L * n - 1L), "mm")
     value[seq.int(1L, length(value), by = 2L)] <- grid::unit(1, "null")
@@ -248,7 +321,7 @@ makeContent.metrodag_comparison_grob <- function(x) {
     device <- grDevices::dev.size("in") * 25.4
     whole <- all(abs(c(width, height) - device) < 0.5)
     measured <- .metro_prepared(x$comparison, width,
-      function() .metro_measure_comparison(x$comparison, width))
+      function() .metro_measure_comparison(x$comparison, width, height))
     # Nothing can be drawn in panels this narrow. While problems are being
     # collected, record it (it is never downgraded by on_error = "warn").
     if (isTRUE(measured$narrow) && is.null(state)) stop(.metro_narrow_comparison, call. = FALSE)
@@ -256,8 +329,13 @@ makeContent.metrodag_comparison_grob <- function(x) {
       .metro_record_fatal(state, "comparison_narrow", .metro_narrow_comparison,
         "Increase the export width or reduce `ncol`.")
       grid::setChildren(x, grid::gList())
-    } else grid::setChildren(x, grid::gList(grid::rectGrob(gp = grid::gpar(
-      col = NA, fill = x$comparison$background)), .metro_assemble_comparison(measured, if (whole) height)$grob))
+    } else {
+      # Text that runs off the page is reported once the comparison is drawn.
+      record <- .metro_text_record()
+      grid::setChildren(x, grid::gList(grid::rectGrob(gp = grid::gpar(col = NA,
+        fill = x$comparison$background)), .metro_assemble_comparison(measured, if (whole) height, record)$grob,
+        .metro_text_reporter(record)))
+    }
   })
 }
 

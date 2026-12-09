@@ -486,45 +486,48 @@ test_that("source placement never returns worse than its default pass", {
   }
 })
 
+# Its crossings, bends and shared track are bounded with the other gallery
+# DAGs below.
 test_that("DAG 1's household-income arrow becomes a straight diagonal", {
   layout <- gallery_layout(1L)
   e <- layout$edges[layout$edges$from == "I" & layout$edges$to == "X", ]
   expect_equal(sum(e$bend), 0)
-  m <- layout_metrics(layout)
-  expect_lte(m$crossings, 3)
-  expect_lte(m$total_bends, 8)
-  expect_lte(m$shared_track_length, 1.9142135623731 + 1e-8)
 })
 
 # ===========================================================================
-# Stability guards: committed gallery baseline (annotated_gallery_metrics.csv)
-# and route integrity of the named examples. Source relaxation reduced DAG 1 bends from 10 to 8.
+# Stability guards: committed gallery baseline and route integrity of the
+# named examples. Source relaxation reduced DAG 1 bends from 10 to 8.
 # ---------------------------------------------------------------------------
-# Committed baselines (annotated_gallery_metrics.csv) of the gallery DAGs in
-# helper-gallery.R, by position.
-gallery_baselines <- list(
-  `01_alcohol_heart` = c(crossings = 3, bends = 8, shared = 1.9142135623731),
-  `02_air_pollution` = c(crossings = 2, bends = 7, shared = 1.4142135623731),
-  `03_sugary_drinks` = c(crossings = 6, bends = 10, shared = 3.82842712474619),
-  `04_statin_events` = c(crossings = 4, bends = 13, shared = 0.5),
-  `05_obesity_admission` = c(crossings = 5, bends = 10, shared = 2.41421356237309),
-  `06_longitudinal` = c(crossings = 8, bends = 15, shared = 0))
-stopifnot(identical(names(gallery_baselines),
+# Upper bounds for the gallery DAGs of helper-gallery.R, by position: their
+# committed crossings, bends and shared track. data-raw/annotated_gallery.R
+# writes them to this fixture along with
+# inst/benchmarks/annotated_gallery_metrics.csv, so a deliberate regeneration
+# of the gallery updates both.
+gallery_baselines <- utils::read.csv(test_path("fixtures", "gallery-baselines.csv"))
+stopifnot(identical(gallery_baselines$id,
   vapply(.metro_gallery_examples, `[[`, "", "id")))
 
-for (k in seq_along(gallery_baselines)) local({
+for (k in seq_len(nrow(gallery_baselines))) local({
   k <- k
-  id <- names(gallery_baselines)[k]
-  case <- gallery_baselines[[k]]
-  test_that(paste("gallery", id, "does not exceed its committed baseline"), {
+  case <- gallery_baselines[k, ]
+  test_that(paste("gallery", case$id, "does not exceed its committed baseline"), {
     layout <- gallery_layout(k)
     expect_silent(metrodag:::.assert_layout_geometry(layout))
     m <- layout_metrics(layout)
-    expect_lte(m$crossings, case[["crossings"]])
-    expect_lte(m$total_bends, case[["bends"]])
-    expect_lte(m$shared_track_length, case[["shared"]] + 1e-8)
+    expect_lte(m$crossings, case$crossings)
+    expect_lte(m$total_bends, case$total_bends)
+    expect_lte(m$shared_track_length, case$shared_track_length + 1e-8)
     expect_equal(m$node_edge_collisions, 0)
   })
+})
+
+# The built package leaves out inst/benchmarks, so this check runs only from
+# a source checkout.
+test_that("the gallery bounds are the committed gallery metrics", {
+  committed <- test_path("..", "..", "inst", "benchmarks", "annotated_gallery_metrics.csv")
+  skip_if_not(file.exists(committed), "the committed gallery metrics are not in the built package")
+  committed <- utils::read.csv(committed)
+  expect_identical(gallery_baselines, committed[names(gallery_baselines)])
 })
 
 test_that("named examples keep attached routes and their committed metrics", {

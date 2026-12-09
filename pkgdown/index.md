@@ -26,9 +26,9 @@ nodes by hand.</p>
 </div>
 </div>
 <div class="md-views-stage" role="img" aria-label="One DAG of alcohol use and coronary events, drawn three times on the same layout. Unadjusted: three backdoor paths are open. Adjusted for household income, baseline health and smoking: every backdoor path is blocked. Baseline health unobserved: its backdoor path stays open. No variable moves between the views.">
-<div class="md-view md-view-1"><img src="views/alcohol-unadjusted.svg" alt="" /></div>
-<div class="md-view md-view-2"><img src="views/alcohol-adjusted.svg" alt="" /></div>
-<div class="md-view md-view-3"><img src="views/alcohol-unobserved.svg" alt="" /></div>
+<div class="md-view md-view-1"><img src="views/alcohol-unadjusted.svg" alt="Unadjusted analysis of alcohol use and coronary events: three backdoor paths are open, drawn in red." /></div>
+<div class="md-view md-view-2"><img src="views/alcohol-adjusted.svg" alt="Analysis adjusted for household income, baseline health and smoking: every backdoor path is blocked." /></div>
+<div class="md-view md-view-3"><img src="views/alcohol-unobserved.svg" alt="Analysis with baseline health unobserved, adjusted for household income and smoking: the backdoor path through baseline health stays open, drawn in red." /></div>
 </div>
 <div class="md-views-captions" aria-hidden="true">
 <p class="md-views-caption md-views-caption-1">No adjustment: three backdoor paths from alcohol use to coronary events stay open.</p>
@@ -45,6 +45,12 @@ nodes by hand.</p>
 </div>
 </div>
 </div>
+
+The figure above draws one DAG of alcohol use and coronary events on a
+single layout for three analyses, so that no variable moves between them:
+without adjustment, three backdoor paths are open; adjusting for household
+income, baseline health and smoking blocks them all; and with baseline health
+unobserved, its backdoor path stays open.
 
 ## Start with a small graph
 
@@ -67,31 +73,33 @@ export. Install the development version with
 
 ## Gallery {#gallery}
 
-Six annotated teaching models, all drawn with the default settings. Click a
-figure to open the full-size SVG, or see the
-[script](https://github.com/hdbt/metrodag/blob/main/data-raw/annotated_gallery.R)
-that generates them. Their roles and adjustment annotations are illustrative:
-in the statin and obesity models, unmeasured confounding leaves no set of
-measured variables that meets the adjustment criterion for the total effect.
+Six annotated teaching models, drawn with the default style; the
+longitudinal model also fixes its survey waves and aligns its repeated
+measures. Click a figure to open the full-size SVG, or see the
+[gallery](articles/gallery.html) for the code that draws each. Their roles and
+adjustment annotations are illustrative: in the statin and obesity models,
+unmeasured confounding leaves no set of measured variables that meets the
+adjustment criterion for the total effect, so the sets drawn there do not
+meet it either; in the other four models, the set drawn meets it.
 
 <div class="md-gallery">
 <div class="md-gallery-item">
-<a href="gallery/annotated_01_alcohol_heart.svg"><img src="gallery/annotated_01_alcohol_heart.svg" alt="Alcohol and coronary heart disease" loading="lazy" /><span>Alcohol and coronary heart disease</span></a>
+<a href="gallery/annotated_01_alcohol_heart.svg"><img src="gallery/annotated_01_alcohol_heart.svg" alt="DAG of alcohol and coronary heart disease, drawn from left to right: parallel mediators and three observed common causes. Exposure: Usual alcohol use. Outcome: Coronary events. Adjusted: Household income, Baseline health and Smoking at baseline." loading="lazy" /><span>Alcohol and coronary heart disease</span></a>
 </div>
 <div class="md-gallery-item">
-<a href="gallery/annotated_02_air_pollution.svg"><img src="gallery/annotated_02_air_pollution.svg" alt="Air pollution and asthma attacks" loading="lazy" /><span>Air pollution and asthma attacks</span></a>
+<a href="gallery/annotated_02_air_pollution.svg"><img src="gallery/annotated_02_air_pollution.svg" alt="DAG of air pollution and asthma attacks, drawn from left to right: long bypass arrows and two routes into respiratory infections. Exposure: PM2.5 exposure. Outcome: Asthma attacks. Adjusted: Household income, Household gas cooking and Distance to main road." loading="lazy" /><span>Air pollution and asthma attacks</span></a>
 </div>
 <div class="md-gallery-item">
-<a href="gallery/annotated_03_sugary_drinks.svg"><img src="gallery/annotated_03_sugary_drinks.svg" alt="Sugary drinks, body fat and HbA1c" loading="lazy" /><span>Sugary drinks, body fat and HbA1c</span></a>
+<a href="gallery/annotated_03_sugary_drinks.svg"><img src="gallery/annotated_03_sugary_drinks.svg" alt="DAG of sugary drinks, body fat and HbA1c, drawn from left to right: several converging parents and a latent common genotype. Exposure: Sugary drinks. Outcome: HbA1c level. Adjusted: none. Unobserved: Metabolic genotype." loading="lazy" /><span>Sugary drinks, body fat and HbA1c</span></a>
 </div>
 <div class="md-gallery-item">
-<a href="gallery/annotated_04_statin_events.svg"><img src="gallery/annotated_04_statin_events.svg" alt="Statin therapy and vascular events" loading="lazy" /><span>Statin therapy and vascular events</span></a>
+<a href="gallery/annotated_04_statin_events.svg"><img src="gallery/annotated_04_statin_events.svg" alt="DAG of statin therapy and vascular events, drawn from left to right: a longer mediation chain with healthy-user confounding. Exposure: Statin therapy given. Outcome: Vascular events. Adjusted: Household income, Comorbidity profile and Age at baseline visit. Unobserved: Health consciousness." loading="lazy" /><span>Statin therapy and vascular events</span></a>
 </div>
 <div class="md-gallery-item">
-<a href="gallery/annotated_05_obesity_admission.svg"><img src="gallery/annotated_05_obesity_admission.svg" alt="Obesity, hospital admission and heart failure" loading="lazy" /><span>Obesity, hospital admission and heart failure</span></a>
+<a href="gallery/annotated_05_obesity_admission.svg"><img src="gallery/annotated_05_obesity_admission.svg" alt="DAG of obesity, hospital admission and heart failure, drawn from left to right: dense pathways, latent confounding and a downstream collider. Exposure: Obesity class. Outcome: Heart failure onset. Adjusted: Educational attainment. Unobserved: Underlying frailty." loading="lazy" /><span>Obesity, hospital admission and heart failure</span></a>
 </div>
 <div class="md-gallery-item">
-<a href="gallery/annotated_06_longitudinal.svg"><img src="gallery/annotated_06_longitudinal.svg" alt="Blood pressure and creatinine across three waves" loading="lazy" /><span>Blood pressure and creatinine across three waves</span></a>
+<a href="gallery/annotated_06_longitudinal.svg"><img src="gallery/annotated_06_longitudinal.svg" alt="DAG of blood pressure and creatinine across three waves, drawn from left to right: fixed wave ranks, cross-lagged arrows and a long mediated path. Repeated measures are aligned in two rows. Exposure: Systolic pressure: wave 2. Outcome: Creatinine: wave 3. Adjusted: Household income, Diabetes duration, Systolic pressure: wave 1 and Creatinine: wave 1." loading="lazy" /><span>Blood pressure and creatinine across three waves</span></a>
 </div>
 </div>
 
@@ -103,7 +111,9 @@ measured variables that meets the adjustment criterion for the total effect.
 | Show observed and unobserved variables, adjustment, and custom groups | [Variables and analysis views](articles/analysis-views.html) |
 | Prepare a figure for a paper | [Publication figures](articles/publication.html) |
 | Draw a standard structure such as M-bias, an instrument or selection bias | [Recipes for common causal structures](articles/recipes.html) |
+| See larger diagrams with the code that draws them | [Gallery of annotated DAGs](articles/gallery.html) |
 | Move from ggdag or dagitty | [Coming from ggdag or dagitty](articles/coming-from-ggdag.html) |
+| Fix fonts, speed up layouts, or size figures in R Markdown | [Frequently asked questions](articles/faq.html) |
 | Understand layout decisions and limitations | [Algorithm and constraints](articles/algorithm.html) |
 | Look up an argument | [Function reference](reference/index.html) |
 
@@ -124,8 +134,9 @@ measured variables that meets the adjustment criterion for the total effect.
   `ggplot2::labs()` still work.
 - **Text is measured on the output device.** `ggplot2::ggsave()` works, but
   `save_metro_dag()` adds journal column widths and automatic height, and
-  refuses to write a figure that cannot fit every arrow. Check the figure with
-  `diagnose_metro_dag()` at its final width and format.
+  refuses to write a figure that cannot fit every arrow or keep its text on
+  the page. Check the figure with `diagnose_metro_dag()` at its final width
+  and format.
 
 ## Cite metrodag
 

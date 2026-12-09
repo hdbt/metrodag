@@ -155,6 +155,62 @@
   paste("Adjusted for:", paste(shown, collapse = ", "))
 }
 
+# The alt text that plot_metro_dag() gives a plot (ggplot2::labs(alt = )),
+# which ggplot2::get_alt_text() returns: the numbers of variables and arrows,
+# and the roles of the analysis, by display label as the adjustment subtitle
+# names them. It restates what the caller gave and infers nothing. Each role
+# names at most five variables and counts the others, and a long label is
+# cut, so that the text stays short enough to be read aloud. Shiny's
+# renderPlot() does not read it: Shiny takes alt text only from what its own
+# print.ggplot() returns, and print.metrodag_plot() is used instead, so an
+# app passes the text as renderPlot(alt = ).
+.metro_alt_text <- function(layout) {
+  graph <- layout$graph
+  analysis <- layout$analysis
+  nm <- igraph::V(graph)$name
+  hidden <- .metro_hidden_nodes(graph)
+  from <- igraph::ends(graph, igraph::E(graph), names = TRUE)[, 1L]
+  count <- function(n, noun) sprintf("%s %s%s", if (n) n else "no", noun, if (n == 1L) "" else "s")
+  text <- sprintf("Directed acyclic graph with %s and %s", count(length(nm) - length(hidden), "variable"),
+    count(sum(!from %in% hidden), "arrow"))
+  # A bidirected arc is drawn as an unlabelled station with two arrows.
+  if (length(hidden)) text <- sprintf("%s, and %s drawn as %s", text, count(length(hidden), "bidirected arc"),
+    if (length(hidden) == 1L) "an unlabelled unobserved common cause" else "unlabelled unobserved common causes")
+  shown <- .display_labels(graph, TRUE, NULL)
+  # A label that is not valid in its encoding, such as Windows-1252 text that
+  # read.csv() reads in a UTF-8 session, or one marked "bytes", would stop
+  # gsub() and nchar() below; the alt text names such a node by its name.
+  invalid <- !validEnc(shown) | Encoding(shown) == "bytes"
+  shown[invalid] <- nm[invalid]
+  shown <- trimws(gsub("[[:space:]]+", " ", shown))
+  shown[!nzchar(shown)] <- nm[!nzchar(shown)]
+  shown <- stats::setNames(vapply(shown, .metro_alt_label, character(1), USE.NAMES = FALSE), nm)
+  # A list that already ends a sentence, with a cut label's "..." or a label's
+  # own full stop, ellipsis, question or exclamation mark, takes no full stop.
+  ends <- paste0("[.!?", intToUtf8(c(0x2026, 0x3002, 0xff01, 0xff1f)), "]$")
+  role <- function(label, nodes) if (length(nodes)) {
+    x <- .metro_quote_list(shown[nodes], quote = "", distinct = FALSE)
+    paste0(label, ": ", x, if (grepl(ends, x)) "" else ".")
+  }
+  plural <- function(word, nodes) if (length(nodes) > 1L) paste0(word, "s") else word
+  adjusted <- if (isTRUE(analysis$adjustment_specified) && !length(analysis$adjusted))
+    "Unadjusted: no covariates." else role("Adjusted for", analysis$adjusted)
+  paste(c(paste0(text, "."), role(plural("Exposure", analysis$exposure), analysis$exposure),
+    role(plural("Outcome", analysis$outcome), analysis$outcome), adjusted,
+    role("Unobserved", setdiff(analysis$unobserved, hidden)),
+    role("Selected (conditioned on)", analysis$selected)), collapse = " ")
+}
+
+# A display label in alt text: at most `width` characters, cut after a word
+# where one ends in the second half, and marked with "..." when cut.
+.metro_alt_label <- function(label, width = 40L) {
+  if (nchar(label) <= width) return(label)
+  cut <- substr(label, 1L, width - 3L)
+  space <- regexpr(" [^ ]*$", cut)
+  if (space > width %/% 2L) cut <- substr(cut, 1L, space - 1L)
+  paste0(sub("[[:punct:][:space:]]+$", "", cut), "...")
+}
+
 .metro_node_style <- function(role, background, style) {
   style <- .as_metro_style(style)
   fill <- rep(background, length(role)); colour <- rep(style$node_outline, length(role))
@@ -222,6 +278,37 @@
   if (is.null(mark)) station else grid::grobTree(station, mark)
 }
 
+# The key glyph of the role legend, whose keys are `keys` with the styles in
+# the rows of `values`. A key finds its style by its name, never by its
+# position, so that a shape scale or guide added to the plot cannot give one
+# role's symbol to another role's label. The name is the shape that
+# metrodag's scale maps the key to. When another shape scale has replaced
+# that one, it is the `metro_key` that the role guide gives each key in the
+# order of the scale's breaks: the keys are a factor in legend order, which a
+# discrete scale keeps. A key named neither way is drawn from its own
+# aesthetics.
+.metro_key_glyph <- function(values, keys) {
+  force(values)
+  force(keys)
+  function(data, params, size) {
+    row <- match(as.character(data$shape)[1L], keys)
+    if (is.na(row) && !is.null(data$metro_key)) row <- match(as.character(data$metro_key)[1L], keys)
+    .draw_key_metro_node(if (is.na(row)) data else values[row, , drop = FALSE], params, size)
+  }
+}
+
+# The guide of the role legend, with `rows` rows of `keys`. An explicit order
+# keeps the role keys above the edge_legend keys: without one, ggplot2 orders
+# guides by a hash that varies by session. High orders leave 1 to 96 to
+# guides the user orders first. Before ggplot2 3.5.0 the guide, not the
+# theme, places the legend title; `top` puts it above the keys
+# (.metro_title_above()).
+.metro_role_guide <- function(rows, keys, top = FALSE) {
+  args <- list(nrow = rows, order = 97L, byrow = TRUE, override.aes = list(metro_key = keys))
+  if (top) args$title.position <- "top"
+  do.call(ggplot2::guide_legend, args)
+}
+
 # `roles` and `specified` describe what the legend explains: the roles drawn
 # and whether an adjustment set was specified. They default to those of
 # `layout`. For a legend shared by several views, give the roles drawn in any
@@ -260,28 +347,33 @@
     keys <- c(keys, group_keys)
     key_labels <- c(key_labels, stats::setNames(groups, group_keys))
   }
-  # NA coordinates create legend keys without adding stations or altering limits.
-  key_data <- data.frame(x = NA_real_, y = NA_real_, role = keys)
+  # NA coordinates create legend keys without adding stations or altering
+  # limits. The scale maps each key to its own name, from which the key glyph
+  # finds its style.
+  key_data <- data.frame(x = NA_real_, y = NA_real_, role = factor(keys, levels = keys))
   rows <- if (style$legend_position %in% c("left", "right")) length(keys) else
     ceiling(length(keys) / style$legend_columns)
   p <- p + ggplot2::geom_point(data = key_data,
     mapping = ggplot2::aes(x = x, y = y, shape = role), inherit.aes = FALSE,
-    na.rm = TRUE, show.legend = NA, key_glyph = .draw_key_metro_node) +
-    ggplot2::scale_shape_manual(name = NULL, values = stats::setNames(values$shape, keys),
+    na.rm = TRUE, show.legend = NA, key_glyph = .metro_key_glyph(values, keys)) +
+    ggplot2::scale_shape_manual(values = stats::setNames(keys, keys),
       breaks = keys, labels = unname(key_labels[keys]), drop = FALSE) +
-    # An explicit order keeps the role keys above the edge_legend keys:
-    # without one, ggplot2 orders guides by a hash that varies by session.
-    # High orders leave 1 to 96 to guides the user orders first.
-    ggplot2::guides(shape = ggplot2::guide_legend(nrow = rows, order = 97L,
-      byrow = TRUE, override.aes = as.list(values))) +
+    ggplot2::guides(shape = .metro_role_guide(rows, keys)) +
+    # The title is a plot label, which labs(shape = ) added later replaces.
+    ggplot2::labs(shape = style$legend_title) +
     ggplot2::theme(legend.position = style$legend_position,
       legend.text = ggplot2::element_text(size = 8),
       legend.key.width = grid::unit(4, "mm"), legend.key.height = grid::unit(4, "mm"),
       legend.margin = .metro_legend_margin(style$legend_position)) +
     .metro_legend_spacing()
+  # A legend title goes above the keys, where ggplot2 puts it in a legend
+  # beside the drawing, rather than left of the keys of a legend above or
+  # below it. The theme sets this from ggplot2 3.5.0, and leaves an untitled
+  # legend as it was; before that, .metro_fit_legend() asks the guide.
+  if (utils::packageVersion("ggplot2") >= "3.5.0") p <- p + ggplot2::theme(legend.title.position = "top")
   attr(p, "metrodag_legend_rows") <- rows
   attr(p, "metrodag_legend_values") <- values
-  if (length(layout$node_groups)) attr(p, "metrodag_legend_labels") <- key_labels[keys]
+  attr(p, "metrodag_legend_labels") <- key_labels[keys]
   p
 }
 

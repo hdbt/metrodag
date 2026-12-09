@@ -17,10 +17,11 @@ modified. Self-loops and other cycles are rejected.
 \description{
 Each TRUE or 1 in row A, column B specifies A -> B. Rows and columns must
 name the same nodes; their order may differ. Isolated nodes are retained.
-Only binary, dense matrices are accepted. Supply weighted edges through
-\code{\link[=metro_graph]{metro_graph()}} to retain their values as attributes.
 }
 \details{
+Only binary, dense matrices are accepted. Supply weighted edges through
+\code{\link[=metro_graph]{metro_graph()}} to retain their values as attributes.
+
 This constructor is explicit because a two-column matrix passed directly to
 \code{\link[=metro_dag]{metro_dag()}} remains an edge list, including a 2 by 2 matrix. An edge
 matrix with columns named \code{from} and \code{to} is read by those names, in either
@@ -33,3 +34,13 @@ adjacency <- matrix(0L, 3, 3, dimnames = list(c("X", "Y", "I"), c("X", "Y", "I")
 adjacency["X", "Y"] <- 1L
 metro_dag(metro_graph_from_adjacency(adjacency), exposure = "X", outcome = "Y")
 }
+\seealso{
+Other functions to create and draw a DAG: 
+\code{\link{layout_metro_dag}()},
+\code{\link{metro_dag}()},
+\code{\link{metro_graph}()},
+\code{\link{metro_style}()},
+\code{\link{metrodag_examples}()},
+\code{\link{plot_metro_dag}()}
+}
+\concept{functions to create and draw a DAG}

@@ -1,3 +1,266 @@
+# metrodag (development version)
+
+## Changes to figures
+
+- A role legend too wide for its figure keeps more keys in a row. Above or
+  below the drawing, it first breaks its longest labels onto two lines, then,
+  with ggplot2 3.5.0 or later, draws its keys closer together, and only then
+  moves keys to another row. At 85 mm a legend of six roles now takes two
+  rows of three keys instead of six rows of one, so the figure is about
+  20 mm shorter, and `metro_style(legend_columns = 2)` now gives two columns
+  there.
+- A legend in one column on the left or right that is wider than the
+  drawing beside it wraps its labels at spaces to the width of that drawing,
+  onto as many lines as they need, which leaves the drawing more room.
+  Labels take more lines only while the legend stays on the page, at the
+  height at which the figure is drawn or exported; ggplot2 centres the
+  legend on the drawing, so a title or subtitle above the drawing leaves it
+  less room. Some figures now export at widths that used to fail: the
+  causal example with a five-key legend on the right exports at 85 mm. A
+  legend that fits on one line is not wrapped, so at 90 to 95 mm that
+  figure may still ask for 100 mm.
+- Legend labels break only between words, unless a single word is wider
+  than the room the page gives a label beside its key; such a word is
+  broken so that the legend stays on the page. A node-group name too wide
+  for its figure could be split inside a word, and beside a narrow drawing
+  letter by letter, into a legend taller than the figure that exported
+  without a warning. Where labels beside the drawing cannot take more lines
+  without leaving the page, the legend stays wide, and a figure whose
+  drawing it leaves too narrow fails its size checks.
+- With `legend_position` `"left"` or `"right"`, a long group name in the
+  shared legend of `compare_metro_dags()`, which is drawn below the panels,
+  is wrapped at spaces to the width of the figure. At 85 to 100 mm, 0.3.1
+  split it letter by letter into a narrow column, which made the figure
+  several times taller.
+- The `"metro"` style no longer draws routes in the exposure's blue or the
+  outcome's vermilion. Its palette is now bluish green, reddish purple, wine,
+  black and dark green, without the role colours or their neighbours sky blue
+  and orange. Adjusted and selected stations keep the outlines of their
+  legend keys, as exposure and outcome stations do. Figures drawn with
+  `style = "metro"` change colour; layouts do not.
+
+## New features
+
+- `metro_style()` has a new argument `legend_title` that titles the role
+  legend; `ggplot2::labs(shape = )` added to a plot does the same. The title
+  is drawn above the keys with every supported version of ggplot2, and
+  above or below the drawing it is wrapped to the drawing's width. From
+  ggplot2 3.5.0 the plot's theme places it, with
+  `legend.title.position = "top"`, so the titles of legends added to the
+  plot go above their keys too. By default the legend has no title, as
+  before, and `legend_title = ""` draws none either. So does
+  `labs(shape = "")`, except in a plain patchwork composition, where ggplot2
+  may draw it as a blank line above the keys; place such a plot with
+  `patchwork::wrap_elements(full = as_metro_grob(p))`.
+
+- Plots from `metro_dag()` and `plot_metro_dag()` have a default alt text,
+  which `ggplot2::get_alt_text()` returns. It gives the numbers of
+  variables and arrows, then names the roles given (exposure, outcome,
+  adjustment set, unobserved and selected variables) by display label, at
+  most five per role. It infers nothing, and `ggplot2::labs(alt = ...)`
+  replaces it. Neither knitr nor `shiny::renderPlot()` reads it from the
+  plot, so pass it on: as the chunk option `fig.alt`, or as
+  `renderPlot(..., alt = ggplot2::get_alt_text(p))`. Each panel of
+  `compare_metro_dags()` has its own alt text. The comparison itself has
+  none, and neither has a plot placed with `as_metro_grob()`: give a
+  composition its text with `+ ggplot2::labs(alt = )`. Nothing is drawn
+  differently.
+
+## Bug fixes
+
+- The role legend keeps each key's symbol beside its label when a shape
+  guide, or a shape scale without labels of its own, is added to the plot.
+  `+ scale_shape_discrete()` sorted the keys, so the exposure's symbol could
+  be labelled "adjusted", and `+ guides(shape = ...)` drew every key hollow.
+  An added shape scale shows the legend's labels unless it is given labels of
+  its own, which node-group figures used to replace. In a patchwork
+  composition it still shows the keys' internal names, as in 0.3.1: place
+  such a plot with `patchwork::wrap_elements(full = as_metro_grob(p))`, or
+  give the scale labels of its own. Shape scales that reorder or drop the
+  roles, and a shape scale added together with a shape guide, are not
+  supported.
+- The title, subtitle and caption of a plot with its legend beside the
+  drawing are wrapped to the drawing that the fitted legend leaves. They
+  were wrapped to the narrower drawing beside the legend as first drawn, so
+  a legend moved there by `ggplot2::theme(legend.position = )`, or a long
+  group name, could leave them a few letters per line: at 100 mm, the
+  six-key causal example with an estimand, its legend moved to the right by
+  a theme, was 153 mm tall instead of 45 mm.
+- A legend moved beside the drawing by
+  `ggplot2::theme(legend.position = "left")` or `"right"` takes one column,
+  as `metro_style(legend_position = )` gives it, only when that column, with
+  its labels wrapped to the drawing beside it, lies on the page. Otherwise
+  it keeps more keys in a row, breaks its longest labels onto two lines, and
+  moves keys to further rows only while it stays on the page; a figure too
+  narrow for it fails its size checks. In 0.3.1 such a legend, of twelve
+  keys at 130 mm or of ten keys and an edge legend at 150 mm, was written
+  cut off with no warning.
+- With `rank_labels` on a vertical drawing, a y scale added to the plot,
+  such as `ggplot2::scale_y_continuous(expand = )`, no longer makes the
+  title, or a legend above or below the drawing, wider than the room that
+  the rank headers leave. Both were wrapped and arranged for the room beside
+  the scale's numbers, which the wider rank headers replace when the plot is
+  drawn: at 85 mm a legend key, and the title of a figure with an estimand,
+  were written past the right edge of the page with no warning.
+- Titles, subtitles and captions stay on the page when it is shorter than
+  the figure's natural height: with an automatic export height limited to
+  220 mm, a `height` given to `save_metro_dag()`, or the viewport of a
+  printed plot, a comparison or a plot placed with `as_metro_grob()` in a
+  composition. Such a page narrows the drawing, which keeps its aspect ratio
+  and is centred on the page, but the titles were wrapped to the room beside
+  the drawing as if it took all of it, so a title ran past the right edge of
+  the page, and a caption past its left edge, while `save_metro_dag()` wrote
+  the file and `diagnose_metro_dag()` reported no problem. The causal
+  example drawn downwards with `rank_labels` and a long `estimand` did so at
+  150 to 200 mm, as in 0.3.1. Titles are now wrapped to the room that the
+  page, or the cell of a comparison, gives them, aligned as the theme aligns
+  them, and to the drawing where that takes no more lines. A word wider than
+  that room, or text without spaces such as Chinese or Japanese, is broken
+  there.
+  Figures on pages as tall as they need do not change. On shorter pages a
+  title can take more lines than before, which leaves the drawing smaller,
+  most of all in the narrow cells of a comparison with `rank_labels`; some
+  figures that were written with their titles off the page now fail their
+  size checks.
+
+## Clearer inputs, messages and diagnostics
+
+- `save_metro_dag()` refuses to write a figure whose text runs off the
+  page: any text that ggplot2 draws around the panel, such as a title,
+  subtitle, caption, legend, rank header, axis title, axis label or tag, or
+  a label. `diagnose_metro_dag()` reports such text as a new issue type,
+  `text_bounds`, which names the text, the edge it crosses and by how much,
+  and says what helps. Text is measured where the device draws it, against
+  the whole page: in comparisons too, and in patchwork compositions, where
+  the text of every plot, added directly, with `as_metro_grob()` or as an
+  inset, the composition's own titles and the legends that it collects,
+  also into a `guide_area()`, are checked. At 85 mm a long `edge_legend`
+  entry, or the first rank header beside a drawing that a legend narrows,
+  used to run off the page without a word, and a legend beside the drawing
+  taller than the page was cut off at its foot. `on_error = "warn"` writes
+  such a figure as it is drawn, without the "Incomplete" mark, and a
+  printed plot only warns, so that a small preview still shows it.
+  Printing or knitting a patchwork composition, which patchwork's `print()`
+  method draws, checks only the labels of its MetroDAG plots, except a plot
+  placed with `as_metro_grob()`, which checks all its own text, as it does
+  when printed alone. `save_metro_dag()` and `diagnose_metro_dag()` check
+  all the text of a composition, as do `grid::grid.draw()` and
+  `ggplot2::ggsave()` of one whose last plot is a MetroDAG plot. A label
+  that reaches past the margin but stays on the page is still a
+  `label_bounds` warning.
+- Text outside Latin-1, such as subscript digits or Chinese, Hebrew or
+  Arabic script, gives a `text_glyph` warning when the device may draw it
+  wrongly. The warning names the characters and says what the device does
+  with them and what draws them correctly there, and `diagnose_metro_dag()`
+  lists it. The base `pdf()` and `postscript()` devices, which
+  `ggplot2::ggsave()` and R Markdown's PDF documents use, draw characters
+  outside their single-byte encoding as dots or similar characters: on
+  Windows, "X" followed by a subscript one becomes "X1", and R does not
+  warn. Where R's Cairo draws text without Pango, as in R for Windows and
+  macOS, the Cairo devices that `save_metro_dag()` uses for PDF and EPS
+  files, and for SVG files without svglite, draw characters that the font
+  lacks as empty boxes, draw right-to-left text reversed, and do not join or
+  reorder letters as scripts such as Devanagari need. SVG files from
+  svglite and PNG files from ragg avoid all of these. On Windows, with
+  systemfonts, the font of each text is checked, so Chinese labels with
+  `family = "Microsoft YaHei"` export without the warning; on other systems,
+  and for fonts that Windows may draw in another font, such as variable
+  fonts, every such character is named. A knitr chunk is checked for the
+  devices that its `dev` option names, not for the PDF device on which
+  knitr records chunks for devices such as `"tiff"`. The warning covers
+  labels, rank headers, titles and legend entries. In a composition made
+  with patchwork, `gridExtra::grid.arrange()` or `cowplot::plot_grid()`, and
+  in a plot drawn from `ggplot2::ggplotGrob()`, it covers only labels and
+  rank headers, and it names the characters of rank headers whatever their
+  font, as metrodag does not know the theme that draws them; a plot placed
+  with `patchwork::wrap_elements(full = as_metro_grob(p))` is checked as it
+  is on its own. Dashes, curly quotes and the euro sign, which common text
+  fonts have, are not reported.
+- A `family` that the optional systemfonts package cannot find gives a
+  warning that names the font systemfonts finds instead: devices would draw
+  the text in another font without saying so. A family counts as found when
+  systemfonts resolves its name to a font of that family, so on Windows the
+  names of styles, such as `"Arial Black"` or `"Segoe UI Semibold"`, warn
+  too, since devices there draw them in Arial, and so do PostScript names
+  such as `"Times"`, which systemfonts resolves to Arial there. The generic
+  families `"sans"`, `"serif"` and `"mono"` are not checked. systemfonts is
+  a new suggested package.
+- `edge_style` checks each setting. In a list, `linetype`, `colour` and
+  `width` each take one value, and `NULL` or `NA` leaves a setting unset. A
+  data frame may have only the columns `from`, `to`, `linetype`, `colour`
+  (or `color`) and `width`, and one without rows styles no arrows. Vectors
+  and `NULL` settings stopped with errors about data frames, a `width` of
+  `NA` stopped unless another arrow set a width, a misspelt column was
+  ignored, and an empty table was reported as naming the arrow `NA -> NA`.
+- The text options `fontface`, `lineheight` and `colour` of `metro_dag()`,
+  `plot_metro_dag()` and `compare_metro_dags()` are checked when the plot is
+  made, with an error that says what each takes, rather than when it is
+  drawn. `fontface` takes `"plain"`, `"bold"`, `"italic"`, `"bold.italic"`
+  or a number from 1 to 4, so faces that grid also drew, such as
+  `"oblique"`, `"symbol"` or `5`, are now refused, as is a negative
+  `lineheight`, which drew labels upside down. `NULL` keeps an option's
+  default, where `colour = NULL` drew labels in black.
+- `save_metro_dag()` refuses `device`, `res` and `family` among its device
+  arguments, and `diagnose_metro_dag()` refuses `res` and `family`; its own
+  `device` argument still chooses the format. The errors say to use the
+  file extension, `dpi`, or `family` in `metro_dag()` instead. These
+  arguments failed inside the device, except `family` in PDF and EPS files,
+  which set only the font of other plots in a composition.
+
+## Documentation
+
+- `?layout_metro_dag` and the algorithm vignette now say how the
+  intermediate placement pass compares placements: by their routes after a
+  half-grid refinement of the component, made only where
+  `2 * route steps * arrows <= 12000`, and not by the routes of the final
+  half-grid pass. Layouts are unchanged, except with the internal setting
+  that switches the half-grid pass off.
+
+- Each help page opens with a description of two to four sentences, with
+  the details after it; `?layout_metro_dag` no longer opens with 177 lines
+  of stage rules. Its new section "Search budgets" lists every refinement
+  under the name that `layout$parameters$stages` reports, with the most it
+  tries and its work budget, and says which stages explicit ranks, `align`,
+  `ordering = "none"` and `sweeps = 0` skip. The algorithm guide, now
+  titled "Algorithm and constraints", refers to that table instead of
+  repeating its numbers. It now describes the third starting point that
+  the layout tries after a V-shaped detour, which it had left out, and its
+  figures have alt text. Each help page links to the others of its
+  reference section, and the examples of `layout_metro_dag()` show
+  `direction`, `rank`, `align` and `plot()` of a layout.
+- "Preparing figures for publication" shows what happens when a figure does
+  not fit: `save_metro_dag()` refuses two analyses side by side in a single
+  column, `diagnose_metro_dag()` lists each problem and gives a size that
+  fits in `min_size`, and stacking the panels fits the column. It also shows
+  a legend entry that runs off the page (`text_bounds`) and a real label
+  warning (`label_association`), each with its fix, and its table of
+  symptoms names the issue type of each.
+- Two new website articles. "Frequently asked questions" covers fonts that
+  are not installed, SVG text from svglite and `grDevices::svg()`,
+  characters that a device cannot draw, reusing, saving and caching
+  layouts, `on_error = "warn"` as a drafting aid, and sizing figures in
+  R Markdown and Quarto. "Gallery of annotated DAGs" gives the code that
+  draws each of the six annotated DAGs and draws the longitudinal DAG with
+  and without `align`. Each caption says whether the adjustment set drawn
+  meets the adjustment criterion, as `check_metro_adjustment()` reports.
+  The README, the home page and the guides link to it.
+- The home page figure and the gallery images have alt text, and the home
+  page has a sentence that describes its figure, which the site's
+  `llms.txt` now includes.
+- "Getting started with metrodag" defines station, arrow, route, rank,
+  role, node group and analysis view. The help and the guides write
+  "backdoor" and call the package "metrodag", and the help pages and the
+  algorithm guide use British spelling. The example of `node_groups` names
+  "Socioeconomic factors" instead of "Selection factors": a group never
+  encodes selection, which is the role `selected`. The table of common
+  adjustments in the README shows how to mirror a drawing top to bottom
+  while keeping its padding.
+- The vignettes and NEWS no longer link to files that are not in the
+  package.
+- `?as_metro_grob` now says that closing the device after a composition
+  too small for one of its panels warns "Killing locked device" only with
+  R 4.6.
+
 # metrodag 0.3.1
 
 ## Changes to figures
@@ -198,8 +461,7 @@ First version submitted to CRAN.
 - Layout is about twice as fast with identical drawings: the causal example
   takes 1.0 s instead of 2.2 s and a 100-node DAG 32 s instead of 42 s. Crossing
   counts, route merging and obstacle checks are vectorised; a geometry
-  snapshot test guards every drawing. See
-  <https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/SPEED.md>.
+  snapshot test guards every drawing.
 
 - Layout is about four times as fast again, with identical layouts. Laid out
   one per fresh R session, the 40 graphs of the evaluation corpus take 117 s
@@ -278,11 +540,9 @@ First version submitted to CRAN.
 - `layout$parameters$stages` records, for each refinement stage, whether it
   ran, was skipped or partly skipped by its work budget, was not applicable or
   was disabled; `print()` lists the stages a work budget skipped. The
-  evaluation report,
-  <https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/EVALUATION.md>,
-  now reports how often each stage ran on the evaluation corpus, and how many
-  of the crossings already arise in the layer ordering, before any arrow is
-  routed.
+  evaluation report now reports how often each stage ran on the evaluation
+  corpus, and how many of the crossings already arise in the layer ordering,
+  before any arrow is routed.
 - Over the 40-graph evaluation corpus, crossings fall from 1238 to 1229 and
   bends from 1635 to 1611. These passes made layout 17% slower when they were
   added; the speed-ups under Performance more than make up for it.
@@ -297,12 +557,12 @@ First version submitted to CRAN.
   from 25 to 7 of 76 at 85 mm, from 9 to 0 of 98 at 120 mm and from 2 to 0 of
   110 at 180 mm. Labels touching a route rose from 12 to 21 at 85 mm and from
   2 to 7 at 120 mm, and stayed at 0 at 180 mm. The counts cover the figures
-  that fit at each width (9, 11 and 12 of 12, before and after);
-  <https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/label_association.R>
-  reproduces them. Narrower rewrapping of colliding labels breaks only at
-  spaces. With the later placement changes below, the same benchmark has 1
-  such label of 76 at 85 mm, while labels touching a route stay at 21, 7 and
-  0. With DejaVu Sans as the sans font it has 4 at 85 mm (previously 3).
+  that fit at each width (9, 11 and 12 of 12, before and after); the
+  benchmark script `inst/benchmarks/label_association.R` in the source
+  repository reproduces them. Narrower rewrapping of colliding labels breaks
+  only at spaces. With the later placement changes below, the same benchmark
+  has 1 such label of 76 at 85 mm, while labels touching a route stay at 21, 7
+  and 0. With DejaVu Sans as the sans font it has 4 at 85 mm (previously 3).
 - Labels are no longer placed on the far side of another arrow, cut off from
   their own station, when a slot on the station's side is clear. Where no
   such slot exists, a cut-off label is still preferred to one drawn across a
@@ -358,9 +618,9 @@ First version submitted to CRAN.
   route has already moved to that side, turning one way only. With the
   arrowhead spacing below, hooked arrows across the gallery, node-groups and
   five DAGitty figures at 180 and 240 mm fall from 64 to 13 of 332 (gallery 32
-  to 0); 11 of the 13 are in van Kampen's DAG.
-  <https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/arrow_hooks.R>
-  reproduces the counts.
+  to 0); 11 of the 13 are in van Kampen's DAG. The benchmark script
+  `inst/benchmarks/arrow_hooks.R` in the source repository reproduces the
+  counts.
 - Arrowheads converging on a station are spaced by their size. Neighbouring
   tips keep up to one arrowhead width (`2 * arrow_length * sin(arrow_angle)`)
   of arc, and each pair keeps clear of its own two route widths; arrivals
@@ -456,11 +716,9 @@ First version submitted to CRAN.
 - `?diagnose_metro_dag` lists every issue type with its severity, meaning and
   usual remedy.
 - Test files run in parallel. The rank-header test passes on ggplot2 3.4, the
-  algorithm vignette and the benchmark report
-  (<https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/REPORT.md>)
-  state the current budgets and crossing definition, and the README
-  (<https://github.com/hdbt/metrodag/blob/main/README.md>) and
-  analysis-views vignette document the `selected` role.
+  algorithm vignette and the benchmark report state the current budgets and
+  crossing definition, and the README and analysis-views vignette document
+  the `selected` role.
 
 ## Tests
 

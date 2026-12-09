@@ -32,7 +32,7 @@
   list(graph = g, layer = expanded_layer, chains = chains, n = n)
 }
 
-# Centered, separated coordinates; align ranks with their neighbours while
+# Centred, separated coordinates; align ranks with their neighbours while
 # preserving the crossing-reduced order. Isotonic regression prevents swaps.
 .compact_positions <- function(graph, layer, ord, spacing = 4, neighbour_mode = "all") {
   levels <- sort(unique(layer))
@@ -251,7 +251,7 @@
   for (j in seq_along(align)) aligned[match(align[[j]], igraph::V(graph)$name)] <- j
   backbone <- which(aligned[ends[, 1L]] > 0L &
     aligned[ends[, 1L]] == aligned[ends[, 2L]])
-  # Short edges first; deterministic name ties also stabilize reordered inputs.
+  # Short edges first; deterministic name ties also stabilise reordered inputs.
   # keep this order for fan targets too; routing in-degree >= 3 fans
   # last added bends/crossings in the gallery at every in-degree threshold.
   priority <- order(!seq_len(nrow(ends)) %in% backbone, lengths(proper$chains),

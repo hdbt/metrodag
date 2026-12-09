@@ -10,6 +10,307 @@
 # as an outline, which cannot be edited or searched.
 .metro_svglite_available <- function() requireNamespace("svglite", quietly = TRUE)
 
+# Whether R's Cairo devices draw text with Pango, as on most Linux systems.
+# Pango takes a character that the requested font lacks from another font,
+# and shapes right-to-left text. Without Pango, as in R for Windows and
+# macOS, Cairo draws each string in the one font that it matched for the
+# family. grSoftVersion() reports "cairoFT" only when Cairo uses FreeType
+# without Pango, so that entry does not show fallback.
+.metro_cairo_pango <- function()
+  isTRUE(tryCatch(nzchar(grDevices::grSoftVersion()[["pango"]]), error = function(e) FALSE))
+
+# The name of the device `device` (by default the current one) if it has no
+# font fallback, and "" otherwise. These are the base pdf() and postscript()
+# devices, which convert text to a single-byte encoding, and the Cairo
+# devices cairo_pdf(), cairo_ps() and svg() of an R whose Cairo does not use
+# Pango, which draw each character from the requested font alone and do not
+# shape text. Cairo bitmaps share their names with other bitmap devices, so
+# they are not detected. `device` may name several devices, as for a knitr
+# chunk; then a base device is named first. Tests replace this function to
+# check the warning about such text on any platform.
+.metro_device_without_fallback <- function(device = .metro_current_device()) {
+  base <- intersect(device, c("pdf", "postscript"))
+  if (length(base)) return(base[1L])
+  cairo <- intersect(device, c("cairo_pdf", "cairo_ps", "svg"))
+  if (length(cairo) && !.metro_cairo_pango()) cairo[1L] else ""
+}
+
+# The name of the current device. knitr draws a chunk on the devices that
+# its option `dev` names, except that it draws a chunk for other devices,
+# such as tiff() and jpeg(), on pdf(NULL) and then draws the recorded figure
+# again on those devices. While knitr draws on such a PDF device, which has
+# no file, the chunk's devices are returned instead. A PDF device with a
+# file, such as one opened by ggsave() in a chunk, is returned as itself.
+.metro_current_device <- function() {
+  current <- grDevices::dev.cur()
+  name <- names(current)
+  if (!identical(name, "pdf") || !isTRUE(getOption("knitr.in.progress")) ||
+      !is.null(attr(get(".Devices", envir = baseenv())[[current]], "filepath")) ||
+      !requireNamespace("knitr", quietly = TRUE)) return(name)
+  devices <- knitr::opts_current$get("dev")
+  if (is.character(devices) && length(devices)) devices else name
+}
+
+# The characters that Windows code page 1252 adds to Latin-1: typographic
+# punctuation such as dashes and curly quotes, the euro sign and a few
+# letters. Common text fonts have them, as does the encoding of the base
+# pdf() device on Windows, so they are not reported.
+.metro_cp1252_extra <- c(0x152L, 0x153L, 0x160L, 0x161L, 0x178L, 0x17DL, 0x17EL, 0x192L, 0x2C6L,
+  0x2DCL, 0x2013L, 0x2014L, 0x2018L, 0x2019L, 0x201AL, 0x201CL, 0x201DL, 0x201EL, 0x2020L, 0x2021L,
+  0x2022L, 0x2026L, 0x2030L, 0x2039L, 0x203AL, 0x20ACL, 0x2122L)
+
+# The code points of `text` outside Latin-1 (above 255), other than those
+# above, in increasing order.
+.metro_beyond_latin1 <- function(text) {
+  text <- as.character(text)
+  codes <- unlist(lapply(enc2utf8(text[!is.na(text)]), utf8ToInt), use.names = FALSE)
+  codes <- codes[!is.na(codes) & codes > 255L & !codes %in% .metro_cp1252_extra]
+  sort(unique(as.integer(codes)))
+}
+
+# The Unicode blocks of right-to-left scripts: Hebrew, Arabic, Syriac,
+# Thaana, N'Ko and others, with their presentation forms, as rows of first
+# and last code points.
+.metro_rtl_blocks <- matrix(c(0x0590L, 0x08FFL, 0xFB1DL, 0xFDFFL, 0xFE70L, 0xFEFCL,
+  0x10800L, 0x10FFFL, 0x1E800L, 0x1EFFFL), ncol = 2L, byrow = TRUE)
+
+# The Unicode blocks whose characters need no shaping, so that a device
+# without it draws them correctly, one glyph per character from left to
+# right, when its font has them: Latin, Greek, Cyrillic, Armenian and
+# Georgian letters, spaces and punctuation, subscripts and superscripts,
+# currency, arrows, mathematical and other symbols, and Chinese, Japanese and
+# Korean characters. Other characters, such as combining marks and the
+# letters of Devanagari or Thai, need a device to join, reorder or place them.
+.metro_unshaped_blocks <- matrix(c(0x0100L, 0x02FFL, 0x0370L, 0x0482L, 0x048AL, 0x058FL,
+  0x10A0L, 0x10FFL, 0x1E00L, 0x1FFFL, 0x2000L, 0x200AL, 0x2010L, 0x2027L, 0x202FL, 0x205FL,
+  0x2070L, 0x20CFL, 0x2100L, 0x2BFFL, 0x2E80L, 0x9FFFL, 0xAC00L, 0xD7A3L, 0xF900L, 0xFAFFL,
+  0xFF01L, 0xFFEFL, 0x1D400L, 0x1D7FFL, 0x20000L, 0x3FFFFL), ncol = 2L, byrow = TRUE)
+
+# Whether each code point of `codes` lies in one of the blocks `blocks`.
+.metro_in_blocks <- function(codes, blocks)
+  vapply(codes, function(code) any(code >= blocks[, 1L] & code <= blocks[, 2L]), logical(1))
+
+# The font folders of Windows: the system's and the user's.
+.metro_windows_font_folders <- function()
+  c(file.path(Sys.getenv("WINDIR"), "Fonts"),
+    file.path(Sys.getenv("LOCALAPPDATA"), "Microsoft", "Windows", "Fonts"))
+
+# Whether each font of `font`, rows of systemfonts::system_fonts() or
+# font_info(), is a static font installed in Windows: its file is in one of
+# the font folders `folders`, and by the rows of systemfonts::system_fonts()
+# `fonts`, neither it nor any font of its family is variable. Windows does
+# not know the fonts that systemfonts adds itself, such as those in a
+# project's fonts folder, and knows a variable font only by the names of its
+# instances, such as "Segoe UI Variable Text" for the family "Segoe UI
+# Variable". Tests pass their own `fonts` and `folders`.
+.metro_static_windows_font <- function(font, fonts = systemfonts::system_fonts(),
+  folders = .metro_windows_font_folders()) {
+  key <- function(path) tolower(sub("/+$", "", gsub("\\", "/", as.character(path), fixed = TRUE)))
+  paths <- key(fonts$path)
+  families <- tolower(fonts$family)
+  variable <- if (is.logical(fonts$variable)) fonts$variable else rep(NA, length(paths))
+  vapply(seq_along(font$path), function(i) {
+    path <- key(font$path[i])
+    own <- !is.na(paths) & paths == path & fonts$index %in% font$index[i]
+    family <- !is.na(families) & families == tolower(font$family[i])
+    isTRUE(dirname(path) %in% key(folders)) && any(own) && all(variable[own | family] %in% FALSE)
+  }, logical(1))
+}
+
+# The letters whose advances tell fonts apart (.metro_font_glyphs()).
+.metro_probe_text <- c(letters, LETTERS)
+
+# The advances of the letters .metro_probe_text on the current device, in
+# big points, in the family `family` and the face `face` at 1000 points.
+# Tests replace this function to check .metro_font_glyphs() on any device.
+.metro_device_advances <- function(family, face) {
+  grid::pushViewport(grid::viewport(gp = grid::gpar(fontfamily = family, fontface = face, fontsize = 1000,
+    cex = 1)))
+  on.exit(grid::popViewport())
+  grid::convertWidth(grid::stringWidth(.metro_probe_text), "bigpts", valueOnly = TRUE)
+}
+
+# The advances of the letters .metro_probe_text in the font file `path` and
+# face `index`, in big points at 1000 points, kept for the session, as
+# systemfonts::glyph_info() takes a while.
+.metro_font_advance_cache <- new.env(parent = emptyenv())
+.metro_font_advances <- function(path, index) {
+  key <- paste(path, index)
+  if (is.null(.metro_font_advance_cache[[key]])) assign(key, systemfonts::glyph_info(.metro_probe_text,
+    path = path, index = index, size = 1000, res = 72)$x_advance, envir = .metro_font_advance_cache)
+  .metro_font_advance_cache[[key]]
+}
+
+# Whether the font in which the current device draws text of the family
+# `family` and the face `face` (1 to 4) has the characters `codes`: a
+# logical vector, or NULL where that is not known. Only the Cairo devices of
+# R for Windows are checked, with the optional systemfonts package. Without
+# Pango, Cairo draws each string in the one font that Windows finds for the
+# family and the face, or in Arial where Windows finds no such family, as
+# reading the fonts embedded in cairo_pdf() files showed with R 4.5 and
+# Cairo 1.18. "sans" and "serif" are Arial and Times New Roman. Windows does
+# not find every family that systemfonts lists, such as "Cooper Black",
+# which it knows as a weight of "Cooper", and may choose a font of a family
+# for a face that systemfonts would not, such as the Black font of Roboto
+# for bold. So a font that systemfonts lists for the family counts only if
+# it is a static font installed in Windows (.metro_static_windows_font()) and
+# the device draws text of the family and the face with its advances: those
+# of the letters agree to 1% of the font size. Fonts differ in some of these
+# by far more, unless one copies the metrics of another, as Liberation Sans
+# copies those of Arial, or all are one width, as in a monospaced family;
+# each font that counts must have a character. Elsewhere, and where R's
+# Cairo uses FreeType, Cairo finds fonts with fontconfig, which was not
+# compared with systemfonts. Tests replace this function to check the
+# warning with the fonts of any system.
+.metro_font_glyphs <- function(codes, family, face = 1L) {
+  # grSoftVersion() names FreeType under "cairoFT" when R's Cairo uses it.
+  freetype <- tryCatch(nzchar(grDevices::grSoftVersion()[["cairoFT"]]), error = function(e) NA)
+  if (.Platform$OS.type != "windows" || !isFALSE(freetype) || !isTRUE(face %in% 1:4) ||
+      !is.character(family) || length(family) != 1L || is.na(family) || !nzchar(family) ||
+      !names(grDevices::dev.cur()) %in% c("cairo_pdf", "cairo_ps", "svg") ||
+      !requireNamespace("systemfonts", quietly = TRUE)) return(NULL)
+  name <- switch(family, sans = "Arial", serif = "Times New Roman", family)
+  tryCatch({
+    fonts <- systemfonts::system_fonts()
+    members <- which(tolower(fonts$family) == tolower(name))
+    members <- members[.metro_static_windows_font(list(path = fonts$path[members], index = fonts$index[members],
+      family = fonts$family[members]), fonts)]
+    if (!length(members)) return(NULL)
+    drawn <- .metro_device_advances(family, face)
+    has <- NULL
+    for (i in members) {
+      advance <- .metro_font_advances(fonts$path[i], fonts$index[i])
+      if (length(advance) != length(drawn) || !isTRUE(all(abs(advance - drawn) <= 10))) next
+      found <- systemfonts::glyph_info(intToUtf8(codes, multiple = TRUE), path = fonts$path[i],
+        index = fonts$index[i])$index != 0L
+      has <- if (is.null(has)) found else has & found
+    }
+    has
+  }, error = function(e) NULL)
+}
+
+# The characters of the text runs `runs` (.metro_text_runs()) that the
+# current device may draw wrongly, as a list of the device's name (from
+# .metro_device_without_fallback()) and the code points outside Latin-1, by
+# what the device does with them. The base devices draw each of them as a
+# dot or a similar character (`encoding`). Cairo devices without Pango draw
+# right-to-left text reversed (`rtl`) and do not join, reorder or place the
+# characters of other scripts that need it (`shaped`), whatever the font. Of
+# the characters that need no shaping, they draw those that the font of
+# their text lacks as empty boxes (`lacks`); where that font is not known
+# (.metro_font_glyphs()), the characters are reported as `unknown`. NULL
+# when there is nothing to report. Code points already reported to `state`,
+# which collects the drawing problems of a figure, are left out, so that a
+# comparison reports its shared text once.
+.metro_missing_glyphs <- function(runs, state = NULL) {
+  device <- .metro_device_without_fallback()
+  if (!nzchar(device)) return(NULL)
+  codes <- .metro_beyond_latin1(runs$text)
+  if (!is.null(state)) codes <- setdiff(codes, state$glyphs)
+  if (!length(codes)) return(NULL)
+  found <- if (device %in% c("pdf", "postscript")) list(encoding = codes) else {
+    rtl <- .metro_in_blocks(codes, .metro_rtl_blocks)
+    unshaped <- codes[.metro_in_blocks(codes, .metro_unshaped_blocks)]
+    # A character is drawn well only if the fonts of all its text have it.
+    lacks <- doubt <- fine <- integer()
+    for (group in split(runs, list(runs$family, runs$face), drop = TRUE)) {
+      mine <- intersect(unshaped, .metro_beyond_latin1(group$text))
+      if (!length(mine)) next
+      has <- .metro_font_glyphs(mine, group$family[1L], group$face[1L])
+      if (is.null(has)) doubt <- c(doubt, mine) else {
+        lacks <- c(lacks, mine[!has])
+        fine <- c(fine, mine[has])
+      }
+    }
+    fine <- setdiff(fine, c(lacks, doubt))
+    list(lacks = intersect(unshaped, lacks), unknown = setdiff(unshaped, c(lacks, fine)), rtl = codes[rtl],
+      shaped = setdiff(codes[!rtl], unshaped))
+  }
+  reported <- unlist(found, use.names = FALSE)
+  if (!length(reported)) return(NULL)
+  if (!is.null(state)) state$glyphs <- c(state$glyphs, reported)
+  c(list(device = device), found)
+}
+
+# What a device without font fallback does with each kind of character of
+# .metro_missing_glyphs().
+.metro_glyph_problems <- c(
+  encoding = "draws characters outside its single-byte encoding as dots or similar characters",
+  lacks = "draws characters that its font lacks as empty boxes",
+  unknown = paste("draws characters that its font lacks as empty boxes, and metrodag cannot check the",
+    "font for these"),
+  rtl = "draws right-to-left text, such as Hebrew or Arabic, reversed in any font",
+  shaped = paste("may not join or reorder letters, or place marks, as scripts such as Devanagari need, in",
+    "any font"))
+
+# The warning and the suggestion for `found`, from .metro_missing_glyphs():
+# what the device does with the characters, and what draws them correctly.
+.metro_glyph_message <- function(found) {
+  kinds <- intersect(names(.metro_glyph_problems), names(found)[lengths(found) > 0L])
+  problems <- .metro_glyph_problems
+  if ("lacks" %in% kinds)
+    problems[["unknown"]] <- "may draw these as empty boxes too, as metrodag cannot check their font"
+  problem <- paste(vapply(kinds, function(kind) sprintf("%s: %s", problems[[kind]],
+    .metro_quote_list(sprintf("\"%s\" (U+%04X)", vapply(found[[kind]], intToUtf8, character(1)), found[[kind]]),
+      max = 6L, quote = "")), character(1)), collapse = "; it ")
+  svg_png <- "as SVG with svglite or as PNG with ragg"
+  # A family helps only with characters that need no shaping.
+  family <- if (any(c("lacks", "unknown") %in% kinds))
+    "; for the other characters, a `family` whose font has them also works"
+  remedy <- if ("encoding" %in% kinds) {
+    # save_metro_dag() uses Cairo where R has it, and the same base devices
+    # otherwise. Cairo without Pango draws only characters that need no
+    # shaping, and only in a family whose font has them. LaTeX cannot
+    # include the SVG files of R Markdown's "svglite" device.
+    cairo <- if (.metro_cairo_available()) {
+      if (.metro_cairo_pango()) "with save_metro_dag(), which uses Cairo, or " else
+      if (all(.metro_in_blocks(found$encoding, .metro_unshaped_blocks)))
+        "with save_metro_dag(), which uses Cairo, in a `family` whose font has them, or "
+    }
+    paste0("Save ", cairo, svg_png, "; in R Markdown, use a device such as \"ragg_png\", or \"svglite\" for",
+      " HTML output.")
+  } else
+    if (any(c("rtl", "shaped") %in% kinds)) paste0("Save ", svg_png, family, ".") else
+    paste0("Choose a `family` whose font has them, or save ", svg_png, ".")
+  list(message = sprintf("The %s() device %s. %s", found$device, problem, remedy),
+    suggestion = gsub("`", "", remedy, fixed = TRUE))
+}
+
+# Text runs: the strings `text`, with the font family and face (1 to 4) in
+# which they are drawn, as a data frame.
+.metro_text_runs <- function(text = character(), family = "", face = 1L) {
+  text <- as.character(text)
+  data.frame(text = text, family = rep(if (is.null(family)) "" else as.character(family)[1L], length(text)),
+    face = rep(if (is.null(face)) 1L else as.integer(face)[1L], length(text)), stringsAsFactors = FALSE)
+}
+
+# The text of the text grobs in `grob`, a gtable or any other grob, as text
+# runs (.metro_text_runs()): the titles, legend entries and axis text (rank
+# headers) that ggplot2 builds. A grob without a font family or face of its
+# own is drawn in those of the grob holding it. MetroDAG labels are made only
+# when their panel is drawn. gpar() objects have no `$` method, so `$font`
+# would match `fontfamily` or `fontsize` partially; `[[` matches exactly.
+.metro_grob_text <- function(grob) {
+  text <- family <- character()
+  face <- integer()
+  visit <- function(grob, inherited_family, inherited_face) {
+    gp <- grob$gp
+    if (!is.null(gp[["fontfamily"]])) inherited_family <- as.character(gp[["fontfamily"]])[1L]
+    if (!is.null(gp[["font"]])) inherited_face <- as.integer(gp[["font"]])[1L]
+    if (inherits(grob, "text")) {
+      if (!is.character(grob$label)) return(invisible())
+      text <<- c(text, grob$label)
+      family <<- c(family, rep(inherited_family, length(grob$label)))
+      face <<- c(face, rep(inherited_face, length(grob$label)))
+      return(invisible())
+    }
+    children <- if (inherits(grob, "gtable")) grob$grobs else if (inherits(grob, "gTree")) grob$children
+    for (child in children) visit(child, inherited_family, inherited_face)
+  }
+  visit(grob, "", 1L)
+  data.frame(text = text, family = family, face = face, stringsAsFactors = FALSE)
+}
+
 .metro_legend_grob <- function(table) {
   ids <- which(grepl("^guide-box", table$layout$name))
   for (id in ids) if (!inherits(table$grobs[[id]], "zeroGrob")) return(table$grobs[[id]])
@@ -189,52 +490,614 @@
   invisible(heights)
 }
 
+# The title, subtitle and caption of `plot` as given, NULL where there is
+# none.
+.metro_plot_titles <- function(plot)
+  lapply(c(title = "title", subtitle = "subtitle", caption = "caption"), function(key) plot$labels[[key]])
+
+# The graphical parameters of the title `key` ("title", "subtitle" or
+# "caption") in the complete theme `theme`, or NULL when the theme leaves it
+# blank.
+.metro_title_gp <- function(theme, key) {
+  element <- ggplot2::calc_element(paste0("plot.", key), theme)
+  if (inherits(element, "element_blank")) return(NULL)
+  grid::gpar(fontsize = element$size, fontfamily = element$family,
+    fontface = element$face, lineheight = element$lineheight)
+}
+
+# `plot` with its title, subtitle and caption wrapped to `width` mm, from
+# `titles`, their text as the caller gave it (NULL where there is none).
+# `width` is one width for all of them, or a width for each, named by title.
+# With `most`, also one width or a width for each, lines break only at
+# spaces unless a word is wider than `most` (.metro_wrap_words()). A title
+# that the theme leaves blank is left as it is.
+.metro_wrap_titles <- function(plot, theme, width, titles, most = NULL) {
+  pick <- function(x, key) if (is.null(names(x))) x else x[[key]]
+  for (key in names(titles)) {
+    gp <- .metro_title_gp(theme, key)
+    if (is.null(gp)) next
+    text <- titles[[key]]
+    value <- if (is.null(most) || !is.character(text) || length(text) != 1L || is.na(text))
+      .metro_wrap_text(text, pick(width, key), gp) else
+      .metro_wrap_words(text, pick(width, key), pick(most, key), gp)
+    if (!identical(value, plot$labels[[key]]))
+      plot <- plot + do.call(ggplot2::labs, stats::setNames(list(value), key))
+  }
+  plot
+}
+
+# The widths (mm) that the title, subtitle and caption of `table` have when
+# the table is drawn on a page `width` mm wide and `height` mm tall, named
+# by title, or Inf for one that the table does not place. grid gives each
+# column its fixed width and the panel the rest. A table that keeps its
+# panel's aspect ratio `aspect` (height to width, .metro_panel_aspect()), as
+# coord_equal() does, gives the panel the smaller of the width and the
+# height left beside the fixed widths and heights, so on a page shorter than
+# the table's natural height the panel is narrower than the room beside it,
+# and grid centres the table on the page. A title spans the panel
+# (plot.title.position = "panel", the default) or the whole plot within its
+# margins ("plot"), and so does the caption, by plot.caption.position; its
+# room is the width it spans. Given the plot's complete `theme`, the room is
+# instead the widest the title can be and stay within the page's plot
+# margins, aligned on what it spans as the theme aligns it (hjust).
+.metro_title_room <- function(table, width, height, aspect, theme = NULL) {
+  rooms <- c(title = Inf, subtitle = Inf, caption = Inf)
+  panel <- table$layout[table$layout$name == "panel", , drop = FALSE]
+  if (nrow(panel) != 1L) return(rooms)
+  # The panel's null width and height count as nothing here.
+  drawn <- grid::convertWidth(table$widths, "mm", valueOnly = TRUE)
+  room <- max(0, width - sum(drawn))
+  if (any(table$respect) && is.finite(aspect) && aspect > 0) room <- min(room,
+    max(0, height - grid::convertHeight(sum(table$heights), "mm", valueOnly = TRUE)) / aspect)
+  drawn[panel$l] <- drawn[panel$l] + room
+  # The left edge of each column on the page, and the right edge of the last.
+  edges <- (width - sum(drawn)) / 2 + cumsum(c(0, drawn))
+  if (!is.null(theme))
+    margin <- grid::convertWidth(ggplot2::calc_element("plot.margin", theme), "mm", valueOnly = TRUE)
+  for (key in names(rooms)) {
+    entry <- table$layout[table$layout$name == key, , drop = FALSE]
+    if (nrow(entry) != 1L) next
+    span <- edges[c(entry$l, entry$r + 1L)]
+    rooms[[key]] <- span[2L] - span[1L]
+    if (is.null(theme)) next
+    element <- ggplot2::calc_element(paste0("plot.", key), theme)
+    hjust <- if (inherits(element, "element_blank")) NULL else element$hjust
+    hjust <- if (is.numeric(hjust) && length(hjust) == 1L && is.finite(hjust)) min(1, max(0, hjust)) else 0.5
+    anchor <- span[1L] + hjust * (span[2L] - span[1L])
+    rooms[[key]] <- min(if (hjust > 0) (anchor - margin[4L]) / hjust else Inf,
+      if (hjust < 1) (width - margin[2L] - anchor) / (1 - hjust) else Inf)
+  }
+  rooms
+}
+
+# The height (mm) of the page on which a plot `width` mm wide, with the
+# gtable `table`, is drawn: `height`, when it is known, or otherwise the
+# height at which save_metro_dag() exports the plot.
+.metro_page_height <- function(plot, width, table, height = NULL)
+  if (is.null(height)) .metro_automatic_height(.metro_plot_height(plot, width, table)) else height
+
+# One pass of .metro_fit_titles(): `plot` with the titles of `titles` (as
+# given) that are wrapped wider than their room `rooms` (.metro_title_room())
+# wrapped again to that room, less 1 mm as in .metro_prepare_plot(), and the
+# widths to which the titles are now wrapped. `wrapped` holds the widths to
+# which they were wrapped, and `most` the widths to which they were wrapped
+# for the room beside the panel, both named by title: lines break only at
+# spaces, unless a word is wider than that or than the room. A word wider
+# than the room, or unspaced text such as Chinese or Japanese, is broken at
+# the room, so that it stays on the page. NULL when every title is within
+# its room.
+.metro_narrow_titles <- function(plot, titles, wrapped, most, rooms) {
+  given <- names(titles)[!vapply(titles, is.null, logical(1))]
+  if (!length(given)) return(NULL)
+  room <- pmax(1, rooms[given] - 1)
+  narrower <- room < wrapped[given] - 1e-6
+  if (!any(narrower)) return(NULL)
+  wrapped[given[narrower]] <- room[narrower]
+  most[given] <- pmin(most[given], room)
+  list(plot = .metro_wrap_titles(plot, ggplot2::theme_get() + plot$theme, wrapped, titles, most),
+    wrapped = wrapped)
+}
+
+# `plot` with each of its titles `titles` (as given) that is wider than the
+# width it spans, `spans` (.metro_title_room() without a theme), wrapped to
+# that width instead, where it then takes as many lines as it does now. A
+# word is broken only where it is wider than `pages`, the room that the page
+# gives the title. With as many lines, the gtable keeps its heights and the
+# panel its size. A title that is not a single string is left as it is.
+# NULL when no title changes.
+.metro_span_titles <- function(plot, titles, spans, pages) {
+  theme <- ggplot2::theme_get() + plot$theme
+  breaks <- function(text) nchar(gsub("[^\n]", "", text))
+  changed <- FALSE
+  for (key in names(titles)) {
+    given <- titles[[key]]
+    text <- plot$labels[[key]]
+    gp <- .metro_title_gp(theme, key)
+    if (is.null(gp) || !is.character(given) || length(given) != 1L || is.na(given) ||
+        !is.character(text) || length(text) != 1L || is.na(text)) next
+    if (grid::convertWidth(grid::grobWidth(grid::textGrob(text, gp = gp)), "mm", valueOnly = TRUE) <=
+      spans[[key]] + 1e-6) next
+    value <- .metro_wrap_words(given, max(1, spans[[key]] - 1), max(1, pages[[key]] - 1), gp)
+    if (identical(value, text) || breaks(value) != breaks(text)) next
+    plot <- plot + do.call(ggplot2::labs, stats::setNames(list(value), key))
+    changed <- TRUE
+  }
+  if (changed) plot
+}
+
+# `plot`, whose titles `titles` (as given) are wrapped to the widths
+# `wrapped`, named by title, and its gtable `table`, with the titles fitted
+# to the room they have on a page `width` mm wide and `height` mm tall, or,
+# without `height`, as tall as save_metro_dag() exports it
+# (.metro_page_height()). The panel keeps its aspect ratio, so on a page
+# shorter than the plot's natural height it is narrower than the room beside
+# it, and grid centres the figure on the page. A title wrapped to that room
+# can then run off the page. Such a title is wrapped again to the room that
+# the page gives it, aligned on what it spans as the theme aligns it
+# (.metro_title_room()). More lines take height from the panel and narrow
+# it, which moves what the titles span, so this is repeated until the lines
+# no longer change, at most six times. A title that is then still wider than
+# what it spans, the drawing or the whole plot, is wrapped to that width
+# where it takes no more lines there (.metro_span_titles()). Wrapping every
+# title to the drawing could take many more lines, and each line narrows
+# the drawing further. A page as tall as the plot needs leaves the titles as
+# they are. Returns the plot, its gtable and the widths to which its titles
+# are wrapped.
+.metro_fit_titles <- function(plot, table, width, height, titles, wrapped) {
+  if (all(vapply(titles, is.null, logical(1)))) return(list(plot = plot, table = table, wrapped = wrapped))
+  rooms <- function(p, g, page = FALSE) .metro_title_room(g, width, .metro_page_height(p, width, g, height),
+    .metro_panel_aspect(p, g), if (page) ggplot2::theme_get() + p$theme)
+  most <- wrapped
+  for (pass in seq_len(6L)) {
+    step <- .metro_narrow_titles(plot, titles, wrapped, most, rooms(plot, table, page = TRUE))
+    if (is.null(step)) break
+    wrapped <- step$wrapped
+    if (identical(step$plot$labels, plot$labels)) break
+    plot <- step$plot
+    table <- ggplot2::ggplotGrob(plot)
+  }
+  spanned <- .metro_span_titles(plot, titles, rooms(plot, table), rooms(plot, table, page = TRUE))
+  if (!is.null(spanned)) {
+    plot <- spanned
+    table <- ggplot2::ggplotGrob(plot)
+  }
+  list(plot = plot, table = table, wrapped = wrapped)
+}
+
+# Whether the theme `after`, which .metro_annotation_room() made from the
+# theme `before` of a plot, can give the plot's gtable other widths. Titles,
+# subtitles and captions take rows of the gtable, and the top and bottom
+# margins of a legend set only the height of its box, so changes to them
+# cannot.
+.metro_widths_changed <- function(before, after) {
+  rows <- c("plot.title", "plot.subtitle", "plot.caption")
+  for (name in setdiff(union(names(before), names(after)), rows)) {
+    old <- before[[name]]
+    new <- after[[name]]
+    if (identical(old, new)) next
+    if (name != "legend.margin" || !grid::is.unit(old) || !grid::is.unit(new) ||
+        length(old) != 4L || length(new) != 4L) return(TRUE)
+    sides <- c(2L, 4L)
+    if (!identical(grid::unitType(old)[sides], grid::unitType(new)[sides]) ||
+        !identical(as.numeric(old)[sides], as.numeric(new)[sides])) return(TRUE)
+  }
+  FALSE
+}
+
 # The plot with its annotations wrapped for `width` mm, as
 # .metro_wrap_annotations() returns it, and its gtable. Fitting the legend
 # builds that gtable already, which is then kept rather than built again.
-.metro_prepare_plot <- function(plot, width, keep_table = TRUE) {
+# A comparison draws the legend of its legend plot below its panels, centred
+# on the whole figure, whatever side the style names: with `below`, the
+# legend is fitted there, in the room that the drawing has below it.
+# `height` is the height of the page in mm, when it is known; otherwise the
+# plot is prepared for the height at which save_metro_dag() exports it. The
+# titles are fitted to the room they have on that page (.metro_fit_titles());
+# a comparison, whose cells take their height from the whole figure, passes
+# Inf. The result also holds the widths to which the titles are wrapped
+# (`wrapped`).
+.metro_prepare_plot <- function(plot, width, keep_table = TRUE, below = FALSE, height = NULL) {
   last <- ggplot2::last_plot()
   on.exit(ggplot2::set_last_plot(last), add = TRUE)
   theme <- ggplot2::theme_get() + plot$theme
+  # Judged from the theme as given: the steps below convert some of its units.
+  relative <- .metro_theme_relative(theme)
+  titles <- .metro_plot_titles(plot)
+  # The room for the titles and the legend is measured on the plot as it
+  # will be drawn. Restoring the rank headers and keeping room around the
+  # panel can change the widths beside the panel: an added scale draws
+  # numbers where the headers go, and a wide plot margin widens the headers'
+  # margin. The plot is then built again, unless these steps changed nothing
+  # that sets widths (.metro_widths_changed()). The first gtable shows on
+  # which sides a legend is drawn.
   table <- ggplot2::ggplotGrob(plot)
+  restored <- .metro_restore_headers(plot)
+  annotated <- .metro_annotation_room(restored, theme, table)
+  if (!identical(restored, plot) || .metro_widths_changed(plot$theme, annotated$theme))
+    table <- ggplot2::ggplotGrob(annotated)
+  plot <- annotated
+  theme <- ggplot2::theme_get() + plot$theme
   fixed <- grid::convertWidth(sum(table$widths), "mm", valueOnly = TRUE)
   available <- max(1, width - fixed - 1)
-  for (key in c("title", "subtitle", "caption")) {
-    element <- ggplot2::calc_element(paste0("plot.", key), theme)
-    if (inherits(element, "element_blank")) next
-    gp <- grid::gpar(fontsize = element$size, fontfamily = element$family,
-      fontface = element$face, lineheight = element$lineheight)
-    value <- .metro_wrap_text(plot$labels[[key]], available, gp)
-    plot <- plot + do.call(ggplot2::labs, stats::setNames(list(value), key))
+  # The titles span the panel. A legend beside it may still be narrowed,
+  # which widens the panel; the titles are then wrapped again
+  # (.metro_fit_legend()).
+  plot <- .metro_wrap_titles(plot, theme, available, titles)
+  room <- available
+  page <- .metro_legend_page(table, width)
+  if (below) {
+    page <- width - 1
+    # A legend beside the drawing takes part of its width; the room below
+    # the drawing is measured without it.
+    position <- ggplot2::calc_element("legend.position", theme)
+    if (is.character(position) && any(position %in% c("left", "right"))) room <- max(1, width - 1 -
+      grid::convertWidth(sum(ggplot2::ggplotGrob(plot + ggplot2::theme(legend.position = "none"))$widths),
+        "mm", valueOnly = TRUE))
   }
-  plot <- .metro_restore_headers(plot)
-  plot <- .metro_annotation_room(plot, theme, table)
-  values <- attr(plot, "metrodag_legend_values")
+  fitted <- .metro_fit_legend(plot, theme, width, room, page, below, titles, height)
+  # Without a role legend, the titles are fitted to the page here.
+  if (is.null(fitted$table)) fitted <- .metro_fit_titles(fitted$plot, ggplot2::ggplotGrob(fitted$plot), width,
+    height, titles, c(title = available, subtitle = available, caption = available))
+  list(plot = fitted$plot, table = if (keep_table) fitted$table, relative = relative, wrapped = fitted$wrapped)
+}
+
+# The widest a legend above or below the panel of `table` can be and still
+# lie on a page `width` mm wide. ggplot2 centres such a legend on the panel,
+# so this is the page width less the difference between the widths left and
+# right of the panel, and less 1 mm, as for the panel itself.
+.metro_legend_page <- function(table, width) {
+  panel <- table$layout[table$layout$name == "panel", , drop = FALSE]
+  if (nrow(panel) != 1L) return(width - 1)
+  widths <- grid::convertWidth(table$widths, "mm", valueOnly = TRUE)
+  width - abs(sum(widths[seq_len(panel$l - 1L)]) - sum(widths[-seq_len(panel$r)])) - 1
+}
+
+# The tallest a legend beside the panel of `table` can be and still lie on a
+# page `height` mm tall. ggplot2 centres such a legend on the panel, which
+# takes the height that the rows above and below it leave, so this is the
+# page height less the difference between the heights above and below the
+# panel: a title above the drawing leaves the legend less room below it.
+.metro_side_legend_room <- function(table, height) {
+  panel <- table$layout[table$layout$name == "panel", , drop = FALSE]
+  if (nrow(panel) != 1L) return(height)
+  heights <- grid::convertHeight(table$heights, "mm", valueOnly = TRUE)
+  height - abs(sum(heights[seq_len(panel$t - 1L)]) - sum(heights[-seq_len(panel$b)]))
+}
+
+# `text` broken at spaces into lines no wider than `width` mm, or than its
+# widest word when that is wider. A word is broken inside only when it is
+# wider than `most` mm, the room the figure has for it; the lines are then
+# filled up to that room.
+.metro_wrap_words <- function(text, width, most, gp) {
+  measure <- function(s) grid::convertWidth(grid::grobWidth(grid::textGrob(s, gp = gp)), "mm", valueOnly = TRUE)
+  words <- strsplit(trimws(text), "[[:space:]]+")[[1L]]
+  widest <- max(0, vapply(words, measure, numeric(1)))
+  .metro_wrap_text(text, max(width, min(widest, most)), gp, split_words = widest > most)
+}
+
+# The gap, in millimetres, to which a role legend too wide for its figure may
+# close its columns: about ggplot2's default, and still wider than the gap
+# between a key and its label.
+.metro_close_key_spacing <- 2
+
+# The gap between legend columns set by `theme`, in millimetres. It is
+# legend.key.spacing.x from ggplot2 3.5.0; before that version it cannot be
+# changed, and 0 is returned.
+.metro_key_spacing <- function(theme) {
+  if (utils::packageVersion("ggplot2") < "3.5.0") return(0)
+  spacing <- ggplot2::calc_element("legend.key.spacing.x", theme)
+  if (!grid::is.unit(spacing)) return(0)
+  grid::convertWidth(spacing, "mm", valueOnly = TRUE)
+}
+
+# `label` broken at the space that best balances its two lines, as measured
+# by `measure`, or `label` itself when it has one word or several lines.
+.metro_two_lines <- function(label, measure) {
+  if (grepl("\n", label, fixed = TRUE)) return(label)
+  words <- strsplit(trimws(label), "[[:space:]]+")[[1L]]
+  if (length(words) < 2L) return(label)
+  splits <- vapply(seq_len(length(words) - 1L), function(i) paste0(
+    paste(words[seq_len(i)], collapse = " "), "\n", paste(words[-seq_len(i)], collapse = " ")),
+    character(1))
+  splits[[which.min(vapply(splits, measure, numeric(1)))]]
+}
+
+# The title of the role legend of `plot`, where it can be changed: the shape
+# scale's name, unless the scale has none, or else the plot's label for the
+# shape, which labs(shape = ) and metro_style(legend_title = ) set. NULL
+# draws no title.
+.metro_legend_title <- function(plot) {
+  name <- plot$scales$get_scales("shape")$name
+  if (inherits(name, "waiver")) plot$labels$shape else name
+}
+
+# `plot` without the title of its role legend where that title is empty
+# (.metro_legend_title()). ggplot2 draws an empty title as a blank line
+# above the keys: beside the drawing, and from ggplot2 3.5.0, where the
+# theme puts the title above the keys (.metro_role_legend()), above or below
+# it too. A title given to a shape guide added to the plot is left as it is.
+.metro_drop_empty_legend_title <- function(plot) {
+  if (!identical(.metro_legend_title(plot), "")) return(plot)
+  if (inherits(plot$scales$get_scales("shape")$name, "waiver")) return(plot + ggplot2::labs(shape = NULL))
+  # Scale objects are mutable ggproto objects: never rename the caller's copy.
+  plot$scales <- plot$scales$clone()
+  scale <- plot$scales$get_scales("shape")
+  scale$name <- NULL
+  plot
+}
+
+# `plot` with the title of its role legend wrapped to `width` mm where it is
+# set (.metro_legend_title()), unless it fits. Only a word wider than `most`
+# mm is broken.
+.metro_wrap_legend_title <- function(plot, theme, width, most) {
+  element <- ggplot2::calc_element("legend.title", theme)
+  title <- .metro_legend_title(plot)
+  if (!inherits(element, "element_text") || !is.character(title) || length(title) != 1L || is.na(title))
+    return(plot)
+  gp <- grid::gpar(fontsize = element$size, fontfamily = element$family,
+    fontface = element$face, lineheight = element$lineheight)
+  if (grid::convertWidth(grid::grobWidth(grid::textGrob(title, gp = gp)), "mm", valueOnly = TRUE) <= width)
+    return(plot)
+  wrapped <- .metro_wrap_words(title, width, most, gp)
+  if (inherits(plot$scales$get_scales("shape")$name, "waiver")) return(plot + ggplot2::labs(shape = wrapped))
+  # Scale objects are mutable ggproto objects: never rename the caller's copy.
+  plot$scales <- plot$scales$clone()
+  scale <- plot$scales$get_scales("shape")
+  scale$name <- wrapped
+  plot
+}
+
+# Whether the guide of the role legend of `plot`, above or below its panel,
+# must put the legend's title above the keys. Before ggplot2 3.5.0 the guide
+# places the title, and puts it left of the keys there; from 3.5.0 the theme
+# puts it above them (.metro_role_legend()). An untitled legend is left
+# alone, as before 3.5.0 the place of a missing title still changes the
+# legend's size. ggplot2 looks for the title in the guide, a list before
+# 3.5.0, then in the scale and the plot's labels.
+.metro_title_above <- function(plot) {
+  if (utils::packageVersion("ggplot2") >= "3.5.0") return(FALSE)
+  guide <- plot$guides$shape
+  title <- if (is.list(guide) && !inherits(guide$title, "waiver")) guide$title else .metro_legend_title(plot)
+  length(title) > 0L && !identical(title, "")
+}
+
+# Fit the role legend of `plot` into a figure `width` mm wide whose panel, as
+# first drawn, is `available` mm wide, and on which a legend above or below
+# the panel can be `page` mm wide (.metro_legend_page()). With `below`, the
+# legend is fitted as one below the panel wherever the plot places it, as
+# the shared legend of a comparison is drawn. `titles` holds the plot's
+# title, subtitle and caption as given (.metro_wrap_titles()), and `height`
+# the height of the page, if it is known (.metro_prepare_plot()).
+# An empty legend title is first dropped (.metro_drop_empty_legend_title()).
+# A legend above or below the panel fits when it is no wider than
+# `available`; there, its title goes above the keys and is wrapped to that
+# width, and every label is first wrapped to fit a single column. A legend
+# beside the panel takes its width from the drawing, and fits when it is no
+# wider than the panel left beside it; each of its arrangements is drawn
+# with the plot's titles wrapped to that panel. In every arrangement, above,
+# below or beside the panel, the titles are then fitted to the room they
+# have on the page (.metro_fit_titles()). One that fits as the plot
+# arranges it is kept; otherwise it takes one column, and every label is
+# first wrapped to the width of the panel left beside it, unless the legend
+# would then reach past the top or bottom of the page
+# (.metro_side_legend_room()). A column that, so drawn, still reaches past
+# the page is not taken: the legend keeps the plot's arrangement and its
+# labels. Nor does any other line break, or another row, take it there.
+# A legend still too wide keeps as many keys per row as it can: first its
+# longest labels are broken onto two balanced lines, widest first and only
+# as many as needed; then, from ggplot2 3.5.0, its columns are moved closer
+# together; and only then do keys move to another row. Labels break only at
+# spaces, unless a word is wider than the room the page gives a label beside
+# its key. A shape scale added to the plot with labels of its own keeps
+# them, but its keys may still move. Each number of rows is drawn once as
+# it is.
+# Since each column is as wide as its widest label, the width with some
+# labels on two lines or the columns closer is predicted from the widths of
+# the labels; the first arrangement predicted to fit is drawn, and kept if it
+# fits. When nothing fits, the plain arrangement with the most rows is kept,
+# of those beside the panel that lie on the page, or else the plot's own;
+# and a figure too narrow for it fails its size checks. Returns the plot, its
+# gtable and the widths to which its titles are wrapped, or a NULL gtable
+# when the plot has no role legend.
+.metro_fit_legend <- function(plot, theme, width, available, page, below = FALSE, titles = list(),
+  height = NULL) {
   labels <- attr(plot, "metrodag_legend_labels")
-  if (!is.null(labels)) {
-    element <- ggplot2::calc_element("legend.text", theme)
-    gp <- grid::gpar(fontsize = element$size, fontfamily = element$family,
-      fontface = element$face, lineheight = element$lineheight)
-    wrapped <- vapply(labels, .metro_wrap_text, character(1),
-      width = max(1, available - 8), gp = gp)
-    # Scale objects are mutable ggproto objects: never reflow the caller's copy.
-    plot$scales <- plot$scales$clone()
-    scale <- plot$scales$get_scales("shape")
-    scale$labels <- unname(wrapped)
+  if (is.null(attr(plot, "metrodag_legend_values")) || is.null(labels))
+    return(list(plot = plot, table = NULL))
+  plot <- .metro_drop_empty_legend_title(plot)
+  keys <- names(labels)
+  n <- length(keys)
+  element <- ggplot2::calc_element("legend.text", theme)
+  gp <- grid::gpar(fontsize = element$size, fontfamily = element$family,
+    fontface = element$face, lineheight = element$lineheight)
+  measure <- function(text) grid::convertWidth(grid::grobWidth(grid::textGrob(text, gp = gp)),
+    "mm", valueOnly = TRUE)
+  relabel <- function(p, text) {
+    # Scale objects are mutable ggproto objects: never relabel the caller's copy.
+    p$scales <- p$scales$clone()
+    scale <- p$scales$get_scales("shape")
+    scale$labels <- unname(text)
+    p
   }
-  table <- NULL
-  if (!is.null(values)) for (rows in seq_len(nrow(values))) {
-    built <- ggplot2::ggplotGrob(plot)
-    legend <- .metro_legend_grob(built)
-    if (is.null(legend) || grid::convertWidth(grid::grobWidth(legend), "mm", valueOnly = TRUE) <= available) {
-      table <- built
-      break
+  position <- ggplot2::calc_element("legend.position", theme)
+  beside <- !below && is.character(position) && any(position %in% c("left", "right"))
+  # `room` is the width a legend drawn in `table` may take. Beside the panel,
+  # that is the panel's width. The titles span the panel, so they are
+  # wrapped to it again. Then, in every arrangement, they are fitted to the
+  # page (.metro_fit_titles()), and `table` has the rows they will take.
+  draw <- function(p) {
+    table <- ggplot2::ggplotGrob(p)
+    room <- available
+    if (beside) {
+      room <- width - grid::convertWidth(sum(table$widths), "mm", valueOnly = TRUE) - 1
+      wrapped <- .metro_wrap_titles(p, theme, max(1, room), titles)
+      if (!identical(wrapped$labels, p$labels)) {
+        p <- wrapped
+        table <- ggplot2::ggplotGrob(p)
+      }
     }
-    plot <- plot + ggplot2::guides(shape = ggplot2::guide_legend(nrow = rows, order = 97L,
-      byrow = TRUE, override.aes = as.list(values)))
+    wrap <- if (beside) max(1, room) else available
+    fitted <- .metro_fit_titles(p, table, width, height, titles,
+      c(title = wrap, subtitle = wrap, caption = wrap))
+    p <- fitted$plot
+    table <- fitted$table
+    box <- .metro_legend_grob(table)
+    list(plot = p, table = table,
+      width = if (is.null(box)) 0 else grid::convertWidth(grid::grobWidth(box), "mm", valueOnly = TRUE),
+      height = if (is.null(box)) 0 else grid::convertHeight(grid::grobHeight(box), "mm", valueOnly = TRUE),
+      room = room, wrapped = fitted$wrapped)
   }
-  if (keep_table && is.null(table)) table <- ggplot2::ggplotGrob(plot)
-  list(plot = plot, table = if (keep_table) table, relative = .metro_theme_relative(theme))
+  # Whether a legend `w` mm wide fits, judged from the arrangement `drawn`: a
+  # legend beside the panel that is narrower than that one leaves the panel
+  # as much more room.
+  fits <- function(drawn, w = drawn$width) w <= drawn$room + beside * (drawn$width - w)
+  # Whether the legend of `drawn` lies on the page: on a page `height` mm
+  # tall or, when that is not known, as tall as save_metro_dag() exports the
+  # figure. A legend beside the panel that reaches past the top or bottom of
+  # the page is cut off there, which only text_bounds reports, so it takes
+  # one column, its labels more lines and its keys more rows only when it
+  # stays on the page.
+  short <- function(drawn) {
+    if (!beside) return(TRUE)
+    drawn$height <= .metro_side_legend_room(drawn$table,
+      .metro_page_height(drawn$plot, width, drawn$table, height))
+  }
+  # The title of a legend above or below the panel goes above its keys, so
+  # it has the width of the whole legend, less the legend's margins. Before
+  # ggplot2 3.5.0, `top` asks each role guide to put it there.
+  top <- FALSE
+  if (!beside) {
+    margin <- ggplot2::calc_element("legend.margin", theme)
+    sides <- if (is.null(margin)) 0 else sum(grid::convertWidth(margin, "mm", valueOnly = TRUE)[c(2L, 4L)])
+    plot <- .metro_wrap_legend_title(plot, theme, available - sides, page - sides)
+    top <- .metro_title_above(plot)
+    if (top && is.list(plot$guides$shape) && is.null(plot$guides$shape$title.position))
+      plot$guides$shape$title.position <- "top"
+  }
+  start <- attr(plot, "metrodag_legend_rows")
+  start <- min(if (is.null(start)) 1L else start, n)
+  plain <- two <- labels
+  # The legend labels its own shape scale, and a shape scale added to the
+  # plot that keeps its default labels, which would show the keys' internal
+  # names. It labels them in its own order, which is the order in which the
+  # role guide styles the keys, so that each label stays beside its symbol
+  # even when such a scale reorders the keys. Labels given to an added scale
+  # are kept, also when its breaks are the keys: metrodag's own scale is the
+  # one with both the keys as breaks and the legend's labels.
+  scale <- plot$scales$get_scales("shape")
+  own <- identical(scale$breaks, keys) && identical(scale$labels, unname(labels))
+  relabelled <- own || inherits(scale$labels, "waiver")
+  if (relabelled) plot <- relabel(plot, labels)
+  drawn <- NULL
+  # The plot's own arrangement of a legend beside the panel, while one
+  # column is tried.
+  arrangement <- NULL
+  if (beside) {
+    # A legend beside the panel that does not fit as the plot arranges it
+    # takes one column, as metro_style() arranges a legend there: a theme
+    # that moved it beside the panel leaves the rows of a legend below it.
+    # The column is judged as drawn once its labels are wrapped below: they
+    # make it taller, but also narrower, and the wider drawing beside it
+    # makes the page taller.
+    drawn <- draw(plot)
+    if (fits(drawn)) return(drawn)
+    if (start < n) {
+      arrangement <- list(plot = plot, drawn = drawn, start = start)
+      start <- n
+      plot <- plot + ggplot2::guides(shape = .metro_role_guide(n, keys))
+      drawn <- draw(plot)
+    }
+  }
+  if (relabelled) {
+    # A label wider than its room goes on two balanced lines when they fit,
+    # and otherwise on as many lines as it needs. Its room is a single
+    # column's above or below the panel, and beside the panel the width of
+    # the panel left beside the legend as drawn, less the key and its gap:
+    # the key's width and less than 4 mm, so 8 mm for the role legend's own
+    # keys and more for the wider keys of an edge legend. Lines break at
+    # spaces and are filled up to the room, or up to the width of the
+    # label's widest word when that is wider. A word is broken only when it
+    # is wider than the room the page gives a label beside its key. Beside
+    # the panel, labels that would take the legend off the page stay as they
+    # were.
+    key <- ggplot2::calc_element("legend.key.width", theme)
+    key <- if (grid::is.unit(key)) grid::convertWidth(key, "mm", valueOnly = TRUE) else 4
+    limit <- max(1, (if (beside) drawn$room else available) - key - 4)
+    most <- max(1, (if (beside) width - 1 else page) - key - 4)
+    plain <- vapply(labels, function(label) {
+      if (measure(label) <= limit) return(label)
+      lines <- .metro_two_lines(label, measure)
+      if (measure(lines) <= limit) return(lines)
+      .metro_wrap_words(label, limit, most, gp)
+    }, character(1))
+    if (!identical(plain, labels)) {
+      relaid <- draw(relabel(plot, plain))
+      # The titles of `relaid` are fitted to its arrangement; the arrangements
+      # tried below start from the plot's own.
+      if (short(relaid)) {
+        plot <- relabel(plot, plain)
+        drawn <- relaid
+      } else plain <- labels
+    }
+  }
+  # A column that still reaches past the top or bottom of the page is not
+  # taken. The legend keeps the plot's arrangement, and its labels are left
+  # to the search over rows below.
+  if (!is.null(arrangement) && !short(drawn)) {
+    plot <- arrangement$plot
+    drawn <- arrangement$drawn
+    start <- arrangement$start
+    plain <- labels
+  }
+  if (relabelled) two <- vapply(plain, .metro_two_lines, character(1), measure = measure)
+  if (is.null(drawn)) drawn <- draw(plot)
+  if (fits(drawn)) return(drawn)
+  # The labels that two lines make narrower, widest first. Choice i puts the
+  # first i - 1 of them on two lines; `widths` holds the label widths of each.
+  label_width <- vapply(plain, measure, numeric(1))
+  narrower <- vapply(two, measure, numeric(1))
+  wrap <- which(narrower < label_width)
+  wrap <- wrap[order(-label_width[wrap], wrap)]
+  wrapped <- lapply(c(0L, seq_along(wrap)), function(k) wrap[seq_len(k)])
+  widths <- lapply(wrapped, function(i) replace(label_width, i, narrower[i]))
+  spacing <- .metro_key_spacing(theme)
+  close <- min(spacing, .metro_close_key_spacing)
+  rows <- seq.int(start, n)
+  # Of the row counts that give the same number of columns, the fewest.
+  rows <- rows[!duplicated(ceiling(n / rows))]
+  # More rows make a legend beside the panel taller: an arrangement is kept
+  # only if it lies on the page.
+  kept <- NULL
+  for (r in rows) {
+    columns <- ceiling(n / r)
+    arranged <- plot + ggplot2::guides(shape = .metro_role_guide(r, keys, top))
+    trial <- if (r == rows[[1L]]) drawn else draw(arranged)
+    if (short(trial)) {
+      if (fits(trial)) return(trial)
+      kept <- trial
+    }
+    # ggplot2 fills the rows in turn, so key i is in column (i - 1) %% columns + 1.
+    column <- (seq_len(n) - 1L) %% columns + 1L
+    total <- vapply(widths, function(w) sum(tapply(w, column, max)), numeric(1))
+    predicted <- trial$width - total[[1L]] + total
+    saving <- (columns - 1L) * (spacing - close)
+    for (closer in c(FALSE, TRUE)) {
+      if (closer && saving <= 0) next
+      choices <- which(fits(trial, predicted - closer * saving))
+      # Without closer columns, at least one label must go on two lines.
+      if (!closer) choices <- choices[choices > 1L]
+      if (!length(choices)) next
+      choice <- choices[[1L]]
+      candidate <- if (choice > 1L) relabel(arranged,
+        replace(plain, wrapped[[choice]], two[wrapped[[choice]]])) else arranged
+      if (closer) candidate <- candidate + ggplot2::theme(legend.key.spacing.x = grid::unit(close, "mm"))
+      tried <- draw(candidate)
+      if (fits(tried) && short(tried)) return(tried)
+    }
+  }
+  # Nothing fits: keep the plain arrangement with the most rows that lies on
+  # the page, or else the first one, as the plot arranges it.
+  if (is.null(kept)) drawn else kept
 }
 
 # The gtable's null-unit ratio already includes coord_fixed(), transformed
@@ -259,6 +1122,11 @@
   max(1, width - fixed_width) * .metro_panel_aspect(plot, table) + fixed_height
 }
 
+# The height (mm) at which save_metro_dag() exports a figure without a given
+# `height`: its natural height, from .metro_plot_height(), kept within 45 to
+# 220 mm.
+.metro_automatic_height <- function(natural) max(45, min(220, natural))
+
 # Carry the final theme into the device-space layer, including themes added
 # after metro_dag(). A bare ggplotGrob() uses the conservative panel bounds.
 # Given the figure size (mm) when the plot is the whole figure, also record
@@ -271,8 +1139,15 @@
 # A comparison passes each panel its cell as `size`, the fixed widths and
 # heights shared by its panels as `fixed` (mm), and its grid of panels as
 # `comparison` (columns, rows, gap, legend height), so that size advice can
-# be given for the whole figure.
-.metro_configure_gtable <- function(table, plot, size = NULL, fixed = NULL, comparison = NULL) {
+# be given for the whole figure, and the text of the whole figure as `text`
+# (text runs, from .metro_grob_text()). Each panel learns the text drawn
+# around it, which it checks for characters that the device may not draw
+# (.metro_missing_glyphs()). Given a `record` (.metro_text_record()), the
+# titles, legends and rank headers are measured where they are drawn
+# (.metro_probe_table()), and the record keeps the configuration of the
+# first MetroDAG panel as `config`.
+.metro_configure_gtable <- function(table, plot, size = NULL, fixed = NULL, comparison = NULL,
+  text = NULL, record = NULL) {
   margin <- ggplot2::calc_element("plot.margin", ggplot2::theme_get() + plot$theme)
   limiting <- available <- NULL
   if (!is.null(size)) {
@@ -284,7 +1159,8 @@
     limiting <- if (available[1L] * .metro_panel_aspect(plot, table) <=
       available[2L] + 0.5) "width" else "height"
   }
-  # The text that actually draws the rank headers, for the overlap check.
+  # The text that actually draws the rank headers, for the overlap and glyph
+  # checks. A panel drawn without this function does not know it.
   final <- ggplot2::theme_get() + plot$theme
   header_text <- function(config) {
     if (is.null(config$rank_header)) return(NULL)
@@ -294,6 +1170,8 @@
     list(size = element$size, face = element$face, family = element$family,
       lineheight = element$lineheight, angle = if (is.null(element$angle)) 0 else element$angle)
   }
+  figure_text <- unique(rbind(.metro_grob_text(table), text))
+  config <- NULL
   set_margin <- function(grob) {
     if (inherits(grob, "metrodag_grob")) {
       grob$config$label_margin <- margin
@@ -302,13 +1180,17 @@
       grob$config$available <- available
       grob$config$comparison <- comparison
       grob$config$header_text <- header_text(grob$config)
+      grob$config$figure_text <- figure_text
+      if (is.null(config)) config <<- grob$config
     }
     if (inherits(grob, "gTree"))
       grob$children <- do.call(grid::gList, lapply(grob$children, set_margin))
     grob
   }
   table$grobs <- lapply(table$grobs, set_margin)
-  table
+  if (is.null(record) || is.null(config)) return(table)
+  if (is.null(record$config)) record$config <- config
+  .metro_probe_table(table, plot, config, record)
 }
 
 # Wrap at draw time, not when the ggplot is constructed, so resizing, print(),
@@ -321,13 +1203,17 @@ makeContent.metrodag_plot_grob <- function(x) {
     .metro_reset_text_metrics()
     width <- grid::convertWidth(grid::unit(1, "npc"), "mm", valueOnly = TRUE)
     height <- grid::convertHeight(grid::unit(1, "npc"), "mm", valueOnly = TRUE)
-    prepared <- .metro_prepared(x$plot, width, function() .metro_prepare_plot(x$plot, width))
+    prepared <- .metro_prepared(x$plot, width, function() .metro_prepare_plot(x$plot, width, height = height))
     # Size advice applies only when this plot is the whole figure, not a
     # cell of a composition or a user viewport.
     device <- grDevices::dev.size("in") * 25.4
     whole <- all(abs(c(width, height) - device) < 0.5)
+    # Its titles, legends and rank headers are measured as they are drawn,
+    # and those that run off the page are reported once the plot is drawn.
+    record <- .metro_text_record()
     grid::setChildren(x, if (is.null(prepared)) grid::gList() else grid::gList(
-      .metro_configure_gtable(prepared$table, prepared$plot, if (whole) c(width, height))))
+      .metro_configure_gtable(prepared$table, prepared$plot, if (whole) c(width, height), record = record),
+      .metro_text_reporter(record)))
   })
 }
 
@@ -366,8 +1252,9 @@ makeContent.metrodag_plot_grob <- function(x) {
 }
 
 # Problems found while drawing are collected and raised once drawing has
-# returned, as for exports: an error raised inside makeContent() leaves the
-# device locked, so that the next dev.off() warns "Killing locked device".
+# returned, as for exports. With R 4.6, an error raised inside makeContent()
+# leaves the device locked: the next dev.off() then warns
+# "Killing locked device".
 # An error from ggplot2 or an added layer is raised as it was.
 #' @export
 #' @importFrom grid grid.draw
@@ -386,12 +1273,34 @@ grid.draw.metrodag_composition <- function(x, recording = TRUE) .metro_draw_comp
 
 # patchwork draws a composition, every panel of it, once the text metrics are
 # reset (see .metro_reset_text_metrics()) on the page that the reset starts.
+# It is drawn as print() draws it, from the table that patchworkGrob()
+# builds, with its text measured as it is drawn: the text that runs off the
+# page is reported once the composition has been drawn.
 .metro_draw_composition <- function(x) {
   # Drawing prints an internal copy; the caller's plot stays the last plot.
   on.exit(ggplot2::set_last_plot(x), add = TRUE)
   .metro_draw_collected(x, function(p) {
     .metro_reset_text_metrics()
-    print(p, newpage = FALSE)
+    if (!inherits(p, "patchwork")) return(print(p, newpage = FALSE))
+    owner <- NULL
+    .metro_map_panels(p, function(params, panel) {
+      if (is.null(owner)) owner <<- list(config = params$config, header = "", beside = FALSE)
+      params
+    })
+    owner$config$diagnostic_panel <- NA_character_
+    record <- .metro_text_record()
+    table <- .metro_probe_composition(patchwork::patchworkGrob(p), record, owner)
+    grDevices::recordGraphics(requireNamespace("patchwork", quietly = TRUE), list(),
+      getNamespace("patchwork"))
+    # As print() does, patchwork says when a viewport is too small, and
+    # other errors leave what was drawn.
+    tryCatch(grid::grid.draw(table), error = function(e) {
+      if (inherits(e, "simpleError") && identical(deparse(conditionCall(e)[[1L]]), "grid.Call"))
+        stop("The viewport may be too small to show this patchwork. Please make the window larger.",
+          call. = FALSE)
+    })
+    grid::grid.draw(.metro_text_reporter(record))
+    invisible(p)
   })
 }
 
@@ -427,7 +1336,7 @@ print.metrodag_plot <- function(x, newpage = is.null(vp), vp = NULL, ...) {
 }
 
 # Use the S3 method directly so both classes retain its graphics recording
-# behavior, including notebooks that draw and diagnose plots in later chunks.
+# behaviour, including notebooks that draw and diagnose plots in later chunks.
 #' @export
 print.metrodag_comparison <- print.metrodag_plot
 
@@ -494,8 +1403,9 @@ plot.metrodag_plot <- function(x, ...) print(x, ...)
 # A blank preflight page measures annotations with exactly the chosen device,
 # including user-supplied fonts/device options. It never draws a reduced DAG.
 # Errors are kept for save_metro_dag() to raise after the page is closed,
-# rather than raised here, which would leave the device locked. The content
-# prepared for the measurement is kept, with its width, for the final render.
+# rather than raised here, which with R 4.6 would leave the device locked.
+# The content prepared for the measurement is kept, with its width, for the
+# final render.
 #' @export
 #' @importFrom grid makeContent
 makeContent.metrodag_measure_grob <- function(x) {
@@ -530,6 +1440,24 @@ makeContent.metrodag_measure_grob <- function(x) {
   }
   .assert_number(width, "width", strict = TRUE)
   width
+}
+
+# Device arguments in the `...` of save_metro_dag() or diagnose_metro_dag()
+# (`where`) that would fail in the device or are not the way to set what they
+# set: the file extension chooses the device and `dpi` sets the resolution.
+# MetroDAG text has a font family of its own, so a device's default font
+# reaches only other plots in a composition, whose themes can set it. Stop
+# with what to use instead.
+.metro_check_device_dots <- function(dots, where) {
+  instead <- c(
+    device = "The extension of `filename` chooses the format: .pdf, .svg, .eps, .ps, .png or .tiff",
+    res = "Set the resolution of PNG and TIFF files with `dpi`",
+    family = paste("Set the font with `family` in metro_dag() or plot_metro_dag(), and the font",
+      "of other plots in a composition with their theme"))
+  given <- intersect(names(dots), names(instead))
+  if (!length(given)) return(invisible(TRUE))
+  stop(paste(sprintf("%s does not take `%s`. %s.", where, given, instead[given]), collapse = " "),
+    call. = FALSE)
 }
 
 # The font families that the text of a figure asks for: the `family` of each
@@ -624,20 +1552,31 @@ makeContent.metrodag_measure_grob <- function(x) {
 #'
 #' Plain `ggplot2::ggplotGrob()` and patchwork's default handling also work,
 #' and labels then keep the plot's default margins; but titles are not
-#' re-wrapped to the final width, so prefer this function for titled panels.
+#' re-wrapped to the final width, and a shape scale added to the plot shows
+#' the keys' internal names in the legend (see the `legend` argument of
+#' [plot_metro_dag()]), so prefer this function for titled panels and for
+#' such plots.
 #' Drawn on its own, the grob raises its problems once drawing returns, as a
 #' printed plot does. Drawn inside another grob (a patchwork composition,
 #' `gridExtra::grid.arrange()` or a `gTree`), it raises them while that grob
 #' draws: patchwork intercepts such errors, so a composition that is too
-#' small for one of its panels can print without a message, and closing the
-#' device afterwards warns "Killing locked device". Check it with
+#' small for one of its panels can print without a message, and, with R 4.6,
+#' closing the device afterwards warns "Killing locked device". Check it with
 #' [diagnose_metro_dag()] or export it with [save_metro_dag()] (with an
 #' explicit `height`), which report every panel's problems.
+#'
+#' The grob has no alt text: `ggplot2::get_alt_text()` fails on it, and
+#' returns `""` for a patchwork composition whose last plot it is. Give the
+#' composition the plot's text with
+#' `+ ggplot2::labs(alt = ggplot2::get_alt_text(p))`, or pass a text where
+#' the figure is shown, as the knitr chunk option `fig.alt` or as
+#' `shiny::renderPlot(..., alt = )`.
 #'
 #' @param plot A MetroDAG plot, layout or result of [compare_metro_dags()].
 #' @return A grid `gTree` of class `metrodag_plot_grob`, or
 #'   `metrodag_comparison_grob` for a comparison. It holds the figure and lays
 #'   it out each time it is drawn, at the size of the viewport it is drawn in.
+#' @family functions to inspect and export figures
 #' @examples
 #' p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y")
 #' g <- as_metro_grob(p)

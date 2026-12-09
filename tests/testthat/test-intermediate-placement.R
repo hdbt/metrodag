@@ -115,6 +115,25 @@ test_that("smaller intermediate drawings cannot purchase extra crossings or wigg
   expect_false(.intermediate_placement_improves(candidate, base, base))
 })
 
+test_that("placements are judged within their own half-grid budget and stage gate", {
+  fixture <- .test_intermediate_geometry()
+  judge <- function(control) {
+    old <- options(metrodag.control = control)
+    on.exit(options(old))
+    .intermediate_geometry_quality(fixture$nodes, fixture$routes)
+  }
+  unit_grid <- .intermediate_geometry_quality(fixture$nodes, fixture$routes, refine = FALSE)
+  refined <- judge(NULL)
+  # The half-grid refinement changes these routes.
+  expect_false(identical(refined, unit_grid))
+  # The final pass's budget does not bound this refinement; its own does.
+  expect_identical(judge(list(budgets = c(half_grid = 0))), refined)
+  expect_identical(judge(list(budgets = c(intermediate_half_grid = 0))), unit_grid)
+  # Without the final half-grid pass, placements are judged on the unit-grid
+  # routes that are drawn.
+  expect_identical(judge(list(stages = c(half_grid = FALSE))), unit_grid)
+})
+
 test_that("alignment and disabled ordering skip intermediate placement", {
   graph <- metrodag_examples("chain")
   calls <- logical()

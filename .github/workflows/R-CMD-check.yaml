@@ -322,6 +322,19 @@ jobs:
           # not the website-only vignettes/articles.
           moved <- nzchar(res$New) & !nzchar(res$CRAN) & res$Status %in% c("200", "405")
           refused <- !moved & !nzchar(res$CRAN) & res$Status %in% c("403", "429")
+          # The site is published only from a release version (see
+          # pkgdown.yaml), so while DESCRIPTION has a development version it
+          # lacks the articles added since the release. A 404 for such an
+          # article, whose source is in vignettes/ or vignettes/articles/, is
+          # reported as not yet published but does not fail the job; with a
+          # release version it is broken. DEVELOPMENT.md says to publish the
+          # site before a CRAN submission.
+          development <- grepl("[.]9[0-9]{3,}$", read.dcf("DESCRIPTION", fields = "Version")[1, 1])
+          article <- sub("^https://hdbt[.]github[.]io/metrodag/articles/([^/#?]+)[.]html([#?].*)?$",
+            "\\1", res$URL)
+          unpublished <- development & !moved & !nzchar(res$CRAN) & res$Status == "404" &
+            article != res$URL & (file.exists(file.path("vignettes", paste0(article, ".Rmd"))) |
+              file.exists(file.path("vignettes", "articles", paste0(article, ".Rmd"))))
           # The README links the package's CRAN page, which answers 404 until
           # CRAN first publishes the package. CRAN keeps the page of every
           # package it has published, archived ones included, so that 404 means
@@ -335,8 +348,9 @@ jobs:
           problem <- ifelse(moved, paste("Moved to", res$New),
             ifelse(nzchar(res$CRAN), "CRAN URL not in canonical form",
               ifelse(refused, paste(res$Status, "(automated access refused; check by hand)"),
-                ifelse(uncran, "404, not yet on CRAN: the package's own page",
-                  trimws(paste(res$Status, res$Message))))))
+                ifelse(unpublished, "404, not yet published: an article added since the release",
+                  ifelse(uncran, "404, not yet on CRAN: the package's own page",
+                    trimws(paste(res$Status, res$Message)))))))
           from <- vapply(res$From, paste, "", collapse = ", ")
           cell <- function(x) gsub("|", "&#124;", gsub("[[:space:]]+", " ", x), fixed = TRUE)
           cat("## URLs", "",
@@ -345,7 +359,7 @@ jobs:
               sprintf("| %s | %s | %s |", cell(res$URL), cell(from), cell(problem))), "",
             file = Sys.getenv("GITHUB_STEP_SUMMARY"), sep = "\n", append = TRUE)
           print(res)
-          broken <- !moved & !refused & !uncran
+          broken <- !moved & !refused & !unpublished & !uncran
           if (any(broken)) stop(sum(broken), " broken URL(s); see the run summary.", call. = FALSE)
       - name: Check spelling (report only)
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}

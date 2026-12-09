@@ -1487,6 +1487,31 @@ makeContent.metrodag_grob <- function(x)
   gp_text <- grid::gpar(fontsize = cfg$label_size * 72.27 / 25.4,
     fontfamily = cfg$family, fontface = cfg$text_options$fontface,
     lineheight = cfg$text_options$lineheight, col = cfg$text_options$colour)
+  # Rank headers are drawn by ggplot2 as axis labels outside the panel, with
+  # the text element of the final theme when it is known.
+  text <- cfg$header_text
+  gp_header <- if (is.null(text)) grid::gpar(fontsize = cfg$label_size * 72.27 / 25.4,
+    fontfamily = cfg$family, fontface = "bold", lineheight = cfg$text_options$lineheight) else
+    grid::gpar(fontsize = text$size, fontfamily = if (is.null(text$family)) cfg$family else text$family,
+      fontface = if (is.null(text$face)) "plain" else text$face,
+      lineheight = if (is.null(text$lineheight)) 1 else text$lineheight)
+  # A device without font fallback may draw characters outside Latin-1
+  # wrongly: labels, rank headers and the text that ggplot2 draws around the
+  # panel (titles, legend entries), given by .metro_configure_gtable(), each
+  # in its own font. Labels are drawn here, in metrodag's font. Without the
+  # final theme, as in a patchwork, gridExtra or cowplot composition or a
+  # bare ggplotGrob(), the font of the headers is not known: they are given
+  # the family "", which .metro_font_glyphs() does not check.
+  # gpar fields are read with `[[`, as `$` matches names partially.
+  header_family <- if (is.null(text)) "" else gp_header[["fontfamily"]]
+  runs <- rbind(.metro_text_runs(n$label, gp_text[["fontfamily"]], gp_text[["font"]]),
+    if (!isTRUE(text$blank)) .metro_text_runs(x$headers$label, header_family, gp_header[["font"]]),
+    cfg$figure_text)
+  glyphs <- .metro_missing_glyphs(runs, cfg$diagnostic_state)
+  if (!is.null(glyphs)) {
+    glyphs <- .metro_glyph_message(glyphs)
+    report("text_glyph", "warning", glyphs$message, suggestion = glyphs$suggestion)
+  }
   # Only margins from the final theme can extend the safe label area. When a
   # raw panel grob is drawn on its own, stay within that panel conservatively.
   margin <- cfg$label_margin
@@ -1496,15 +1521,9 @@ makeContent.metrodag_grob <- function(x)
   vertical <- pmax(0, grid::convertHeight(margin[c(3L, 1L)], "mm", valueOnly = TRUE))
   bounds <- c(-horizontal[1L], width + horizontal[2L], -vertical[1L], height + vertical[2L])
   bounds <- .metro_visible_bounds(bounds, width, height, cfg$clip)
-  # Rank headers are drawn by ggplot2 as axis labels outside the panel. Report
-  # neighbours that overlap along the axis at this size.
-  text <- cfg$header_text
+  # Report rank headers that overlap their neighbours along the axis at this
+  # size.
   if (!is.null(x$headers) && !is.null(cfg$rank_header) && nrow(x$headers) > 1L && !isTRUE(text$blank)) {
-    gp_header <- if (is.null(text)) grid::gpar(fontsize = cfg$label_size * 72.27 / 25.4,
-      fontfamily = cfg$family, fontface = "bold", lineheight = cfg$text_options$lineheight) else
-      grid::gpar(fontsize = text$size, fontfamily = if (is.null(text$family)) cfg$family else text$family,
-        fontface = if (is.null(text$face)) "plain" else text$face,
-        lineheight = if (is.null(text$lineheight)) 1 else text$lineheight)
     along_x <- (cfg$rank_header$side == "top") != isTRUE(cfg$flipped)
     # Rotated headers are measured by their rotated extent along the axis.
     grobs <- lapply(x$headers$label, grid::textGrob, gp = gp_header,
@@ -1849,8 +1868,26 @@ makeContent.metrodag_grob <- function(x)
     sprintf("The label of %s crosses arrow %s", obscured$node[1L],
       .metro_arrow_text(obscured$from[1L], obscured$to[1L])), obscured$node),
     node = obscured$node, from = obscured$from, to = obscured$to)
-  outside <- boxes[, 1L] < bounds[1L] - 1e-8 | boxes[, 2L] > bounds[2L] + 1e-8 |
-    boxes[, 3L] < bounds[3L] - 1e-8 | boxes[, 4L] > bounds[4L] + 1e-8
+  # A label whose text runs off the page, as drawn (.metro_label_crossing()).
+  # One that reaches only past the margin around the panel, and stays on the
+  # page, is reported as label_bounds instead.
+  off <- logical(length(active))
+  if (length(active)) {
+    crossing <- .metro_label_crossing(texts[active], placement$centers[active, , drop = FALSE],
+      sizes[active, , drop = FALSE])
+    off <- apply(crossing > .metro_text_tolerance, 1L, any)
+  }
+  if (any(off)) {
+    # The edges of the page that these labels cross say what helps them.
+    crossed <- colnames(crossing)[colSums(crossing[off, , drop = FALSE] > .metro_text_tolerance) > 0L]
+    advice <- .metro_text_advice("label", cfg, crossed)
+    report("text_bounds", .metro_text_severity(cfg), paste0(.metro_text_crossing(sprintf("The label of %s",
+      label_nodes[off][1L]), crossing[which(off)[1L], ]),
+      if (sum(off) > 1L) sprintf("; %d labels are affected", sum(off)) else "", ". ", advice),
+      node = label_nodes[off], suggestion = advice)
+  }
+  outside <- !off & (boxes[, 1L] < bounds[1L] - 1e-8 | boxes[, 2L] > bounds[2L] + 1e-8 |
+    boxes[, 3L] < bounds[3L] - 1e-8 | boxes[, 4L] > bounds[4L] + 1e-8)
   if (any(outside)) report("label_bounds", "warning", label_warning("extend beyond the figure margin",
     sprintf("The label of %s does not fit", label_nodes[outside][1L]), label_nodes[outside]),
     node = label_nodes[outside])

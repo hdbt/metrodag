@@ -68,6 +68,7 @@
 #'   stopped at `limit` for some pair and may have missed a path to
 #'   highlight. Bidirected arcs drawn as hidden latent variables appear as
 #'   `<->` in the path text.
+#' @family functions to compare analyses and check adjustment
 #' @examples
 #' if (requireNamespace("dagitty", quietly = TRUE)) {
 #'   p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y",
@@ -244,7 +245,7 @@ highlight_paths <- function(plot, from = NULL, to = NULL, paths = "open",
   path_nodes <- lapply(causal, function(t) t[seq.int(1L, length(t), by = 2L)])
   # The nodes on such paths are those after the first on each one, when all
   # were listed. Otherwise they are the nodes reached from `from` that still
-  # reach `to` in the proper back-door graph, which lacks the first arrow of
+  # reach `to` in the proper backdoor graph, which lacks the first arrow of
   # every proper causal path.
   on_path <- if (complete) unique(as.character(unlist(lapply(path_nodes, `[`, -1L)))) else {
     dagitty::exposures(dag) <- from_ids

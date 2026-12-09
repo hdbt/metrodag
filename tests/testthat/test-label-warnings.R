@@ -28,10 +28,28 @@ test_that("label warnings name the label, what it meets and how many are affecte
     Y = "Lung cancer risk", U = "Unmeasured inheritance", S = "Occupational hazards")
   p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y", labels = labels)
   report <- diagnose_metro_dag(p, width = 40)
-  for (type in c("label_route", "label_bounds", "label_station")) .test_label_warning(report$issues, type)
+  for (type in c("label_route", "label_station")) .test_label_warning(report$issues, type)
   # The issue types are unchanged.
   expect_true(all(report$issues$type[report$issues$severity == "warning"] %in%
     c("label_route", "label_bounds", "label_station", "label_association", "label_overlap")))
+  # At 40 mm, labels that reach past the figure margin may also run off the
+  # page, as they do with some fonts, and are then text_bounds. The label of
+  # Y, moved over the legend beside the drawing at 150 mm, reaches past the
+  # margin and stays more than 7 mm inside the page: label_bounds. Moved
+  # further, with the label of S, about 32 mm from the left edge, moved 50
+  # mm off the other side, both run off the page: text_bounds, which names
+  # the first and counts them in the same way.
+  beside <- metro_style(legend_position = "right")
+  over <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y", labels = labels, style = beside,
+    label_nudge = list(Y = c(20, 0)))
+  issues <- diagnose_metro_dag(over, width = 150)$issues
+  expect_false("text_bounds" %in% issues$type)
+  expect_identical(.test_label_warning(issues, "label_bounds")$node, "Y")
+  off <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y", labels = labels, style = beside,
+    label_nudge = list(Y = c(40, 0), S = c(-50, 0)))
+  issues <- diagnose_metro_dag(off, width = 150)$issues
+  expect_setequal(issues$node[issues$type == "text_bounds"], c("S", "Y"))
+  .test_label_warning(issues, "text_bounds")
   # A warning that is raised says the same, as does its summary.
   file <- tempfile(fileext = ".pdf")
   on.exit(unlink(file), add = TRUE)

@@ -49,7 +49,7 @@
 }
 
 
-# Normalize each axis independently so its units do not set crossing
+# Normalise each axis independently so its units do not set crossing
 # tolerances. Ignore points when choosing spans, but retain their coordinates
 # for original route endpoints. Translate first to retain large-origin detail.
 .normalize_crossing_coordinates <- function(e) {
@@ -83,17 +83,21 @@
 #' part (a fork or merge), touch at a point, or share a section and leave it on
 #' the sides they entered are not crossings; shared sections are reported by
 #' [layout_metrics()]. An edge that runs through a shared section and leaves
-#' on the other side crosses once. For a pair of edges that are not both
+#' on the other side crosses once.
+#'
+#' @details
+#' For a pair of edges that are not both
 #' monotone along one axis (which every layout from [layout_metro_dag()] is),
 #' each distinct intersection point other than a shared original endpoint
 #' counts. Gaps between segments remain gaps: a route with gaps is compared
 #' piece by piece, and only connected collinear segments merge.
-#' Calculations normalize each coordinate axis independently and use
+#' Calculations normalise each coordinate axis independently and use
 #' floating-point precision for boundary contacts and repeated intersections.
 #' Distinct nearby crossings are not merged by rounding coordinates to a fixed
 #' number of decimal places.
-#' Zero-length segments do not contribute crossings or set the normalization
+#' Zero-length segments do not contribute crossings or set the normalisation
 #' scales; their original endpoint positions are retained.
+#'
 #' @param x A `metrodag_layout`, or its edge-segment data frame. Requires
 #'   non-missing `edge_id` values and finite real numeric coordinates `x`, `y`,
 #'   `xend`, and `yend`. Factor edge IDs use their labels; unused levels are
@@ -101,6 +105,7 @@
 #'   within each edge; otherwise input row order is used.
 #' @return A single non-negative integer: the number of crossings between
 #'   routes of different edges.
+#' @family functions to inspect and export figures
 #' @examples
 #' layout <- layout_metro_dag(metrodag_examples("diamond"))
 #' count_crossings(layout)
@@ -396,8 +401,13 @@ count_crossings <- function(x) {
 
 #' Quantitative metrics for a MetroDAG drawing
 #'
-#' Diagnostics describe stored geometry, before physical-size arrow attachments
-#' and label placement. `node_edge_collisions` counts distinct unrelated
+#' Measures the stored geometry of a layout: crossings, bends, route lengths,
+#' area and shared track. The measures describe the layout before arrow
+#' attachments and labels are fitted on a device, so also check a figure at
+#' its printed size with [diagnose_metro_dag()].
+#'
+#' @details
+#' `node_edge_collisions` counts distinct unrelated
 #' node/edge pairs with distance below half a grid unit. `overlap_segments`
 #' counts collinear overlapping pairs after merging straight runs. A graph can
 #' have unavoidable crossings and shared terminal tracks at high-degree nodes.
@@ -413,6 +423,7 @@ count_crossings <- function(x) {
 #' `node_spacing_variance` is the variance of all pairwise station distances;
 #' it grows with graph size and is only comparable between drawings of the
 #' same graph.
+#'
 #' @param layout A `metrodag_layout`.
 #'   Its nodes must match the graph vertices one-to-one. Its edge rows must
 #'   describe exactly one continuous route for every graph edge, with finite
@@ -434,6 +445,7 @@ count_crossings <- function(x) {
 #'     height).
 #'   * `node_spacing_variance`, `directional_consistency`, `overlap_segments`,
 #'     `shared_track_length`, `node_edge_collisions`: as described above.
+#' @family functions to inspect and export figures
 #' @examples
 #' layout <- layout_metro_dag(metrodag_examples("causal"))
 #' layout_metrics(layout)

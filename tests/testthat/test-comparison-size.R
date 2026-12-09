@@ -25,8 +25,16 @@ test_that("a comparison too small for its panels names the width it needs", {
   expect_false(file.exists(file))
   report <- diagnose_metro_dag(cmp, width = 85)
   expect_false(report$ok)
+  # The arrows and stations need a wider export. Labels come within 0.5 mm
+  # of the left and right edges of the page, and the legend within 1 mm of
+  # its bottom edge, so with other fonts some text may run off the page
+  # too: its advice names the export width or height, as the side it
+  # crosses needs.
   errors <- report$issues$severity == "error"
-  expect_true(all(grepl("export width", report$issues$suggestion[errors], fixed = TRUE)))
+  text <- report$issues$type == "text_bounds"
+  expect_true(any(errors & !text))
+  expect_true(all(grepl("export width", report$issues$suggestion[errors & !text], fixed = TRUE)))
+  expect_true(all(grepl("^Increase the export (width|height)", report$issues$suggestion[errors & text])))
   # The estimate is checked at its own size, and the export fits there.
   expect_named(report$min_size, "width")
   expect_gt(report$min_size[["width"]], 85)

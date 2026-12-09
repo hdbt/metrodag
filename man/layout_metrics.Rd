@@ -33,8 +33,13 @@ height).
 }
 }
 \description{
-Diagnostics describe stored geometry, before physical-size arrow attachments
-and label placement. \code{node_edge_collisions} counts distinct unrelated
+Measures the stored geometry of a layout: crossings, bends, route lengths,
+area and shared track. The measures describe the layout before arrow
+attachments and labels are fitted on a device, so also check a figure at
+its printed size with \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}.
+}
+\details{
+\code{node_edge_collisions} counts distinct unrelated
 node/edge pairs with distance below half a grid unit. \code{overlap_segments}
 counts collinear overlapping pairs after merging straight runs. A graph can
 have unavoidable crossings and shared terminal tracks at high-degree nodes.
@@ -42,8 +47,7 @@ have unavoidable crossings and shared terminal tracks at high-degree nodes.
 shared by three arrows therefore contributes three times its length.
 Zero-length steps are ignored when merging straight runs and measuring
 route lengths, overlaps and node/edge collisions.
-}
-\details{
+
 \code{directional_consistency} is the share of route steps that advance along
 the causal direction. It is an invariant check rather than a quality score:
 every layout computed by \code{\link[=layout_metro_dag]{layout_metro_dag()}} has the value 1, and lower
@@ -56,3 +60,11 @@ same graph.
 layout <- layout_metro_dag(metrodag_examples("causal"))
 layout_metrics(layout)
 }
+\seealso{
+Other functions to inspect and export figures: 
+\code{\link{as_metro_grob}()},
+\code{\link{count_crossings}()},
+\code{\link{diagnose_metro_dag}()},
+\code{\link{save_metro_dag}()}
+}
+\concept{functions to inspect and export figures}

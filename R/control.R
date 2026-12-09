@@ -22,11 +22,15 @@
   "half_grid"                # final half-grid route refinement
 )
 
+# Each budget but intermediate_half_grid belongs to the stage of its name.
+# intermediate_half_grid bounds the half-grid refinement by which
+# intermediate relaxation judges each placement; the final pass has the far
+# larger half_grid budget.
 .metro_control_defaults <- function() list(
   stages = stats::setNames(rep(TRUE, length(.metro_layout_stages)), .metro_layout_stages),
   budgets = c(arrangement = 24000, rank_refinement = 12000, half_grid = 400000,
     restart_variants = 4000, layering_variants = 8000, intermediate_relaxation = 60000,
-    source_relaxation = 120000),
+    source_relaxation = 120000, intermediate_half_grid = 12000),
   crossing_pairs = 24L, crossing_pairs_aligned = 48L, sift_per_rank = 8L)
 
 .metro_control <- function() {

@@ -13,13 +13,17 @@ metro_graph(nodes, edges = NULL)
 Other columns are retained as edge attributes. NULL creates isolated nodes.}
 }
 \value{
-A validated directed acyclic igraph, accepted by every MetroDAG graph
-entry point. Input tables are not modified. Duplicate edges and cycles are
-rejected rather than simplified.
+A validated directed acyclic igraph, accepted by every function of
+metrodag that takes a graph. Input tables are not modified. Duplicate
+edges and cycles are rejected rather than simplified.
 }
 \description{
+Builds a validated graph from a table of variables and a table of arrows.
 An explicit node table retains isolated variables and their metadata. Node
-identifiers are matched by name, never by row number. Other columns become
+identifiers are matched by name, never by row number.
+}
+\details{
+Other columns become
 igraph attributes: \code{label} supplies display text and \code{role} may explicitly
 identify \code{observed}, \code{exposure}, \code{outcome}, \code{adjusted}, \code{unobserved} or
 \code{selected} nodes.
@@ -33,3 +37,13 @@ nodes <- data.frame(name = c("X", "Y", "I"),
 g <- metro_graph(nodes, data.frame(from = "X", to = "Y"))
 metro_dag(g)
 }
+\seealso{
+Other functions to create and draw a DAG: 
+\code{\link{layout_metro_dag}()},
+\code{\link{metro_dag}()},
+\code{\link{metro_graph_from_adjacency}()},
+\code{\link{metro_style}()},
+\code{\link{metrodag_examples}()},
+\code{\link{plot_metro_dag}()}
+}
+\concept{functions to create and draw a DAG}

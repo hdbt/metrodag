@@ -50,6 +50,21 @@
   data.frame(left = left, right = left + width, text = text)
 }
 
+# The strings of the text elements that reach past an edge of the page, more
+# than `slack` points. A line is taken to reach three quarters of its font
+# size above its baseline and a quarter below it.
+.svg_text_off_page <- function(file, slack = 0.5) {
+  svg <- readLines(file, warn = FALSE)
+  page <- as.numeric(strsplit(sub(".* viewBox='([^']+)'.*", "\\1", grep("<svg ", svg, value = TRUE)[[1L]]),
+    " ", fixed = TRUE)[[1L]])
+  bounds <- .svg_text_bounds(file)
+  baseline <- as.numeric(sub(".* y='([^']+)'.*", "\\1", bounds$text))
+  size <- as.numeric(sub(".*font-size: *([0-9.]+)px.*", "\\1", bounds$text))
+  off <- bounds$left < page[[1L]] - slack | bounds$right > page[[1L]] + page[[3L]] + slack |
+    baseline - 0.75 * size < page[[2L]] - slack | baseline + 0.25 * size > page[[2L]] + page[[4L]] + slack
+  sub(".*>([^<]*)</text>.*", "\\1", bounds$text[off])
+}
+
 # Export checks. save_metro_dag() renders to a staging file and replaces its
 # target only once the new figure is complete. The dedicated test in
 # test-device-safety.R checks five kinds of failure in every format, and

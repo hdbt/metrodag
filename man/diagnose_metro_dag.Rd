@@ -62,9 +62,14 @@ for patchwork compositions. An empty issues table means
 no conflicts were detected; it does not prove an optimal layout.
 }
 \description{
-Renders privately on the same device used by \code{\link[=save_metro_dag]{save_metro_dag()}} and collects
-station, edge and label conflicts, including geometry outside the visible
-figure or clipped panel. Label checks use the final trimmed attachments,
+Renders a figure privately on the device that \code{\link[=save_metro_dag]{save_metro_dag()}} would use,
+at its intended size, and collects station, edge and label conflicts,
+geometry outside the visible figure or clipped panel, and text that runs off
+the page. No file is saved or replaced. This is a rendering check, not a
+causal identification check.
+}
+\details{
+Label checks use the final trimmed attachments,
 stroke widths and filled arrowheads, including after label nudges.
 Collision checks distinguish circular and square station footprints,
 including their visible outline widths and rounded square outline corners.
@@ -76,10 +81,9 @@ headers as \code{rank_header_overlap}; and arrowheads that still overlap at a
 crowded station as \code{arrowhead_overlap}.
 Redundant zero-length steps do not alter attachments. An entirely collapsed
 route produces an \code{edge_zero_length} error with its source and destination.
-No user figure is saved or replaced.
 Reports identify the affected nodes and edges, with panel numbers for
-comparisons. This is a rendering check, not a causal identification check.
-Font metrics depend on the device; use the intended output format.
+comparisons. Font metrics depend on the device; use the intended output
+format.
 Internal layout conversion preserves ggplot2's last plot, including when
 rendering reports errors. A plot explicitly created in the \code{plot} argument
 registers normally and remains the last plot for a later \code{ggsave()}.
@@ -88,8 +92,10 @@ registers normally and remains the last plot for a later \code{ggsave()}.
 
 Each row of \code{issues} has one of these \code{type} values, given here with its
 severity. Errors stop \code{\link[=save_metro_dag]{save_metro_dag()}} and set \code{ok} to FALSE; warnings
-do neither. Sizes refer to the export width and height; the \code{suggestion}
-column names the dimension that limits the figure when it is known.
+do neither. Sizes refer to the export width and height. The \code{suggestion}
+column names the dimension that limits the figure when it is known, except
+for \code{text_bounds}, where it names the width for text off the left or right
+edge and the height for text off the top or bottom.
 \itemize{
 \item \code{station_overlap} (error): two stations, \code{node} and \code{other_node},
 overlap. Increase the export size or reduce \code{node_size}.
@@ -117,6 +123,33 @@ less, so none is drawn. Increase the width or reduce \code{ncol} in
 \item \code{render_error} (error): drawing stopped with an error, for example from
 an added layer or scale; \code{message} gives it. Check the plot, its layers
 and scales, the device options and the figure size.
+\item \code{text_bounds} (error): a title, subtitle, caption, legend, rank header,
+axis title, axis label or tag, or the label of \code{node}, runs off the
+page, as the device draws it, by
+more than 0.25 mm; \code{message} names the text, the edge it crosses and by
+how much. The page is the whole device: a plot in a patchwork
+composition, added directly or placed with \code{\link[=as_metro_grob]{as_metro_grob()}}, is
+measured against the page, not its cell. Nothing is left out of the
+drawing, so with
+\code{on_error = "warn"} \code{\link[=save_metro_dag]{save_metro_dag()}} writes the figure as drawn,
+without marking it. A plot that is printed, or drawn in any other way
+than by an export, reports this as a warning. What helps depends on
+the text, as \code{suggestion} says: a wider figure for text that runs off
+the left or right edge, a taller one for text that runs off the top or
+bottom, shorter text, the legend below the drawing with
+\code{metro_style(legend_position = "bottom")}, or a label moved inwards
+with \code{label_nudge}. In a patchwork composition,
+\code{\link[=save_metro_dag]{save_metro_dag()}} and \code{diagnose_metro_dag()} check the titles, legends
+and axes of every plot, and the composition's own titles and collected
+legend, as do \code{grid::grid.draw()} and \code{ggplot2::ggsave()} of a
+composition whose last plot is a MetroDAG plot; \code{panel} is missing for
+text of no MetroDAG panel, such as the title of
+\code{patchwork::plot_annotation()} or the shared legend of a comparison.
+Printing or knitting a composition, which patchwork's \code{print()} method
+draws, checks only the labels of its MetroDAG plots, each panel warning
+on its own, as do \code{grid.draw()} and \code{ggsave()} of a composition whose
+last plot is another plot. A plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}} is the
+exception: it checks all its own text, as it does when printed alone.
 \item \code{arrowhead_overlap} (warning): the arrowheads of \code{from} -> \code{node} and
 \code{other_node} -> \code{node} overlap, outlines included. Arrivals are spread
 up to one arrowhead width apart around a station as far as their routes
@@ -138,8 +171,9 @@ overlap. Increase the export size, shorten labels, or move one with
 \code{other_node}, which may be its own. Increase the export size, shorten
 labels, or move it with \code{label_nudge}.
 \item \code{label_bounds} (warning): the label of \code{node} extends beyond the figure
-margin. Increase the export size, shorten labels, or move it with
-\code{label_nudge}.
+margin but stays on the page; a label that runs off the page is
+\code{text_bounds}. Increase the export size, shorten labels, or move it
+with \code{label_nudge}.
 \item \code{label_association} (warning): the label of \code{node} is nearer the station
 \code{other_node} than its own, or nearer than that station's own label; or
 the label is more than 7 mm from its station and the arrow \code{from} ->
@@ -151,6 +185,45 @@ or move it with \code{label_nudge}.
 \item \code{rank_header_overlap} (warning): neighbouring rank headers overlap.
 Shorten \code{rank_labels}, break them over lines with \code{"\\n"}, or increase
 the width.
+\item \code{text_glyph} (warning): a label, title, legend entry or rank header has
+characters outside Latin-1, such as subscript digits or Chinese, Hebrew
+or Arabic script, that the device may draw wrongly; \code{message} names
+them and says what the device does with them. The base \code{pdf()} and
+\code{postscript()} devices convert text to a single-byte encoding and draw
+other characters as dots or similar characters: on Windows, "X"
+followed by a subscript one becomes "X1", and R does not warn. Save with
+\code{\link[=save_metro_dag]{save_metro_dag()}}, which uses Cairo, with the limits below in R for
+Windows and macOS, or as SVG with svglite or as PNG with ragg; in R
+Markdown, use a device such as \code{"ragg_png"}, or \code{"svglite"} for HTML
+output. The Cairo devices \code{cairo_pdf()}, \code{cairo_ps()} and \code{svg()}
+draw text without Pango in R for Windows and macOS, and so draw a
+character that the font lacks as an empty box: choose a \code{family} whose
+font has it. Whatever the font, they draw right-to-left text, such as
+Hebrew or Arabic, reversed, and do not join or reorder letters as
+scripts such as Devanagari need: save such figures as SVG with svglite
+or as PNG with ragg. On Windows, with the optional systemfonts package,
+the font of each text is checked, and of the characters that need no
+shaping (Latin, Greek and Cyrillic letters, symbols such as subscripts
+and arrows, and Chinese, Japanese and Korean characters) only those that
+it lacks are named. A font is checked only if it is a static font
+installed in Windows and the widths of letters on the device are its
+own, as Windows draws some families that systemfonts finds in another
+font: variable fonts such as \code{"Segoe UI Variable"}, fonts that
+systemfonts adds itself, such as those in a project's fonts folder, and
+families such as \code{"Cooper Black"}, which Windows knows as a weight of
+\code{"Cooper"}. Elsewhere, without systemfonts, and for such families,
+\code{"mono"} or a family that systemfonts cannot find, the fonts are not
+checked: every such character is named, and the warning remains after a
+suitable family is chosen. A knitr chunk is checked for the devices that
+its \code{dev} option names. Dashes, curly quotes and the euro sign, which
+common text fonts have, are not reported. In a composition made with
+patchwork, \code{gridExtra::grid.arrange()} or \code{cowplot::plot_grid()}, and in
+a plot drawn from \code{ggplot2::ggplotGrob()}, only labels and rank headers
+are checked, and the font of rank headers is not, as metrodag does not
+know the theme that draws them: their characters are named whatever the
+font. A plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}}, as in
+\code{patchwork::wrap_elements(full = as_metro_grob(p))}, has its titles and
+legend entries checked too, and its rank headers in their own font.
 \item \code{render_warning} (warning): the device or ggplot2 warned while drawing;
 \code{message} gives the warning. Check the plot scales, device options and
 dimensions.
@@ -162,3 +235,11 @@ p <- metro_dag(metrodag_examples("chain"))
 report <- diagnose_metro_dag(p, width = 85)
 report$issues
 }
+\seealso{
+Other functions to inspect and export figures: 
+\code{\link{as_metro_grob}()},
+\code{\link{count_crossings}()},
+\code{\link{layout_metrics}()},
+\code{\link{save_metro_dag}()}
+}
+\concept{functions to inspect and export figures}

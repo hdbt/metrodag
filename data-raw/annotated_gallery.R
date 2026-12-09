@@ -1,4 +1,7 @@
-# Six annotated examples used by the README evaluation gallery.
+# Six annotated examples: the evaluation gallery of the README and the home
+# page. vignettes/articles/gallery.Rmd shows the code that draws each and
+# checks its adjustment set; its build stops if its graphs differ from
+# tests/testthat/helper-gallery.R, which this script reads.
 # From the package root: R CMD INSTALL .
 # Then: Rscript data-raw/annotated_gallery.R
 # Source this file interactively to inspect gallery_plots and gallery_layouts.
@@ -9,6 +12,9 @@
 library(metrodag)
 
 source(file.path("tests", "testthat", "helper-gallery.R"))
+# Arrowheads are the triangles among the SVG polygons (.svg_arrowheads()):
+# dashed station outlines are polygons too.
+source(file.path("tests", "testthat", "helper-svg.R"))
 examples <- .metro_gallery_examples
 
 output_dir <- file.path("inst", "benchmarks", "figures")
@@ -49,6 +55,10 @@ for (example in examples) {
 gallery_metrics <- do.call(rbind, metrics)
 write.csv(gallery_metrics, file.path("inst", "benchmarks", "annotated_gallery_metrics.csv"),
   row.names = FALSE)
+# The gallery regression tests take these layout metrics as upper bounds, so a
+# regeneration updates the bounds too.
+write.csv(gallery_metrics[c("id", "crossings", "total_bends", "shared_track_length")],
+  file.path("tests", "testthat", "fixtures", "gallery-baselines.csv"), row.names = FALSE)
 # Write even when empty, so a later clean regeneration removes stale warnings.
 gallery_issues <- if (length(issues)) do.call(rbind, issues) else
   cbind(id = character(), device = character(), reports$svg$issues)
@@ -75,7 +85,7 @@ check_gallery_rendering <- function(plots, diagnostics) {
         temporary_files <- c(temporary_files, file)
         save_metro_dag(file, plot, width = width, dpi = 300)
       }
-      heads <- sum(grepl("<polygon", readLines(file), fixed = TRUE))
+      heads <- .svg_arrowheads(file)
       stopifnot(heads == expected)
       if (width != 240) unlink(file)
     }
