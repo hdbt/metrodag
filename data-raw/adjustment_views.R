@@ -44,6 +44,6 @@ p <- metro_dag(
 )
 readme <- compare_metro_dags(attr(p, "metrodag_layout"), list(
   Unadjusted = list(exposure = "X", outcome = "Y", unadjusted = TRUE),
-  Adjusted = list(exposure = "X", outcome = "Y", adjusted = "C")
+  Adjusted = list(exposure = "X", outcome = "Y", adjusted = c("C", "S"))
 ))
 save_metro_dag(file.path(out, "adjustment_views.png"), readme, width = 190, dpi = 300)

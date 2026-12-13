@@ -59,6 +59,31 @@
   env <- new.env(parent = globalenv())
   for (chunk in chunks)
     expect_no_error(eval(parse(text = chunk), envir = env))
+  invisible(env)
+}
+
+# Every MetroDAG plot a document leaves behind, including comparison panels.
+.document_plots <- function(env) {
+  objects <- mget(ls(env), envir = env)
+  plots <- lapply(objects, function(x) {
+    if (inherits(x, "metrodag_comparison")) x$plots
+    else if (inherits(x, "metrodag_plot")) list(x)
+  })
+  unlist(plots, recursive = FALSE)
+}
+
+.expect_valid_adjustment_sets <- function(env, source) {
+  plots <- .document_plots(env)
+  adjusted <- Filter(function(p) {
+    analysis <- attr(p, "metrodag_layout")$analysis
+    length(analysis$adjusted) && length(analysis$exposure) && length(analysis$outcome)
+  }, plots)
+  expect_gt(length(adjusted), 0)
+  for (p in adjusted) {
+    set <- paste(attr(p, "metrodag_layout")$analysis$adjusted, collapse = ", ")
+    expect_true(check_metro_adjustment(p)$valid,
+      label = sprintf("%s: adjustment set {%s} meets the adjustment criterion", source, set))
+  }
 }
 
 test_that("the package help page names every export and nothing else", {
@@ -82,10 +107,16 @@ test_that("the pkgdown home page names only exported functions", {
 test_that("README code runs", {
   skip_on_cran()
   skip_if_not_installed("svglite")
-  .run_chunks(.source_file("README.md"))
+  skip_if_not_installed("dagitty")
+  env <- .run_chunks(.source_file("README.md"))
+  # The README shows adjustment sets as examples to copy, so each must be one
+  # that DAGitty accepts for the assumed graph.
+  .expect_valid_adjustment_sets(env, "README.md")
 })
 
 test_that("pkgdown home page code runs", {
   skip_on_cran()
-  .run_chunks(.source_file("pkgdown", "index.md"))
+  env <- .run_chunks(.source_file("pkgdown", "index.md"))
+  skip_if_not_installed("dagitty")
+  .expect_valid_adjustment_sets(env, "pkgdown/index.md")
 })

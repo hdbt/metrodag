@@ -183,12 +183,12 @@ while the exposure, outcome and adjustment set change:
 fixed <- attr(p, "metrodag_layout")
 crude <- metro_dag(fixed, exposure = "X", outcome = "Y", unadjusted = TRUE,
   estimand = "Unadjusted X-Y association")
-total <- metro_dag(fixed, exposure = "X", outcome = "Y", adjusted = "C",
+total <- metro_dag(fixed, exposure = "X", outcome = "Y", adjusted = c("C", "S"),
   estimand = "Total effect of X on Y")
 
 comparison <- compare_metro_dags(fixed, list(
   Unadjusted = list(exposure = "X", outcome = "Y", unadjusted = TRUE),
-  Adjusted = list(exposure = "X", outcome = "Y", adjusted = "C")
+  Adjusted = list(exposure = "X", outcome = "Y", adjusted = c("C", "S"))
 ))
 save_metro_dag("analyses.pdf", comparison, width = 190)
 ```
@@ -198,10 +198,18 @@ by side need 190 mm; `ncol = 1` stacks them within 180 mm.
 
 ![One fixed DAG with unadjusted and adjusted views](https://raw.githubusercontent.com/hdbt/metrodag/main/inst/benchmarks/figures/adjustment_views.png)
 
-`estimand` is a descriptive label, not an identification check. With the
-optional dagitty package, `check_metro_adjustment(p)` tests whether the
-selected set meets the adjustment criterion for a total effect under the
-assumed graph.
+`estimand` is a descriptive label, not an identification check, and the
+"Adjusted for:" subtitle restates the set you chose. With the optional
+dagitty package, `check_metro_adjustment()` tests whether that set meets the
+adjustment criterion for a total effect under the assumed graph. Here
+adjusting for C alone would not: the backdoor path through S stays open.
+
+```r
+check_metro_adjustment(total)
+#> <metrodag_adjustment_check> total effect: X -> Y
+#> Adjustment set: {C, S}
+#> Meets DAGitty's adjustment criterion: TRUE
+```
 
 ## Common Adjustments
 
