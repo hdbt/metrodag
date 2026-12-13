@@ -15,7 +15,9 @@ check_metro_adjustment(
 )
 }
 \arguments{
-\item{graph}{Any input accepted by \code{\link[=metro_dag]{metro_dag()}}, or a MetroDAG ggplot.}
+\item{graph}{Any input accepted by \code{\link[=metro_dag]{metro_dag()}}, or a MetroDAG ggplot. A
+patchwork composition of several plots is refused: check each plot in it
+on its own.}
 
 \item{exposure, outcome, adjusted, unobserved}{Character vectors of node names.
 NULL inherits roles. Supply \code{adjusted = character(0)} or \code{unadjusted = TRUE}

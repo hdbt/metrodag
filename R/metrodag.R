@@ -148,7 +148,13 @@
 #'   variables, which encodes the same assumption for adjustment checks.
 #' @return A `metrodag_layout` list containing the nodes (`nodes`), routed
 #'   edge segments (`edges`, unit or half-unit octilinear steps), the graph
-#'   topology (`graph`), the `direction` and the layout `parameters`. Nodes and
+#'   topology (`graph`), the `direction` and the layout `parameters`.
+#'   `nodes` has the columns `node`, `x`, `y`, `layer`, `order`, `path`,
+#'   `label_x` and `label_y`; `edges` has one row per segment, with `from`,
+#'   `to`, `edge_id`, `segment`, `x`, `y`, `xend`, `yend`, `bend` and
+#'   `path_id`. `parameters$format` numbers the layout's format: a layout of
+#'   a format this version does not read, such as one saved by a later
+#'   version, stops with an error when it is drawn or checked. Nodes and
 #'   topology are those of the input graph, plus the unlabelled common cause
 #'   drawn for each bidirected arc when `bidirected = "latent"`. The layout is
 #'   deterministic: ties are broken by node name, not by input order.
@@ -203,7 +209,7 @@ layout_metro_dag <- function(graph, direction = "right", rank = NULL,
   rotated <- .rotate_geometry(nodes, edges, direction)
   parameters <- list(layering = layering, ordering = ordering,
     sweeps = sweeps, layer_gap = geom$gaps, component_packing = packed, align = align,
-    stages = .metro_recorded_stages())
+    stages = .metro_recorded_stages(), format = .metro_layout_format)
   # Named rank_labels refer to ranks by the values supplied here, kept named
   # by node so that they still match if the graph's vertices are reordered.
   if (!is.null(rank)) parameters$rank <- .metro_named_rank(rank,

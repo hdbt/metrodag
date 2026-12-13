@@ -83,7 +83,13 @@ variables, which encodes the same assumption for adjustment checks.}
 \value{
 A \code{metrodag_layout} list containing the nodes (\code{nodes}), routed
 edge segments (\code{edges}, unit or half-unit octilinear steps), the graph
-topology (\code{graph}), the \code{direction} and the layout \code{parameters}. Nodes and
+topology (\code{graph}), the \code{direction} and the layout \code{parameters}.
+\code{nodes} has the columns \code{node}, \code{x}, \code{y}, \code{layer}, \code{order}, \code{path},
+\code{label_x} and \code{label_y}; \code{edges} has one row per segment, with \code{from},
+\code{to}, \code{edge_id}, \code{segment}, \code{x}, \code{y}, \code{xend}, \code{yend}, \code{bend} and
+\code{path_id}. \code{parameters$format} numbers the layout's format: a layout of
+a format this version does not read, such as one saved by a later
+version, stops with an error when it is drawn or checked. Nodes and
 topology are those of the input graph, plus the unlabelled common cause
 drawn for each bidirected arc when \code{bidirected = "latent"}. The layout is
 deterministic: ties are broken by node name, not by input order.

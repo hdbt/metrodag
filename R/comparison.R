@@ -32,7 +32,11 @@
 #'   heights no longer allow for it.
 #' @return A printable `metrodag_comparison`, supported by [save_metro_dag()]
 #'   and `ggplot2::ggsave()`. Its `plots` component contains the individual
-#'   ggplots, and `layout` contains the shared geometry.
+#'   ggplots, and `layout` contains the shared geometry. A comparison is not
+#'   a ggplot: adding to it (`cmp + ...`) stops with an error, so change the
+#'   panels through `plots`,
+#'   as in `cmp$plots[] <- lapply(cmp$plots, function(p) p + ...)`.
+#'   `plot()` draws it, as `print()` does.
 #'   Creating or printing a comparison registers it as ggplot2's last plot,
 #'   so a subsequent `ggsave()` without `plot` saves every panel.
 #'   Failed construction preserves the previous last plot. Printing accepts
@@ -80,6 +84,7 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   layout_args <- appearance[intersect(names(appearance), setdiff(.metro_layout_arguments, "direction"))]
   appearance <- appearance[setdiff(names(appearance), names(layout_args))]
   if (inherits(graph, "metrodag_layout")) {
+    .assert_metro_layout_format(graph)
     if (!missing(direction) || length(layout_args))
       stop("When reusing a layout, omit `direction` and layout arguments such as `rank`.", call. = FALSE)
     fixed <- graph
@@ -352,4 +357,28 @@ grid.draw.metrodag_comparison_grob <- function(x, recording = TRUE) {
     x$comparison <- p
     .metro_draw_whole(x, .metro_collecting_state(p), recording)
   }, rethrow = TRUE)
+}
+
+# A comparison is a list, not a ggplot: ggplot2's `+` would return NULL for
+# `cmp + component` without a word. Stop instead and say how to change the
+# panels. From R 4.3, chooseOpsMethod() lets this method win when the
+# comparison is on the left; it is registered in .onLoad because the generic
+# does not exist in older R. There, ggplot2 3.x components have no `+` method
+# of their own, so this one runs; where both sides have one, R refuses the
+# call itself. With a ggplot2 component on the left, ggplot2 decides.
+# patchwork's & and | end here too, so the message names no single operator.
+#' @export
+`+.metrodag_comparison` <- function(e1, e2) {
+  stop(paste0("A comparison from compare_metro_dags() is not a ggplot, so ggplot2 components ",
+    "cannot be added to it, nor can it be combined with patchwork operators. ",
+    "To change every panel, use `cmp$plots[] <- lapply(cmp$plots, function(p) p + ...)`, ",
+    "or pass appearance arguments to compare_metro_dags()."), call. = FALSE)
+}
+
+.metro_choose_ops_method <- function(x, y, mx, my, cl, reverse) inherits(x, "metrodag_comparison")
+
+.onLoad <- function(libname, pkgname) {
+  if (getRversion() >= "4.3.0")
+    registerS3method("chooseOpsMethod", "metrodag_comparison", .metro_choose_ops_method,
+      envir = baseenv())
 }

@@ -346,3 +346,29 @@
   invisible(layout)
 }
 
+
+# Layouts record a format number, so that a layout saved with saveRDS() by a
+# later version, whose fields may differ, fails loudly here instead of
+# drawing wrongly. Layouts made before the number existed have none and are
+# format 1.
+.metro_layout_format <- 1L
+
+.assert_metro_layout <- function(x, arg = "layout") {
+  if (!inherits(x, "metrodag_layout")) {
+    hint <- if (inherits(x, "ggplot") && !is.null(attr(x, "metrodag_layout")))
+      " To use the layout of a MetroDAG plot, pass attr(plot, \"metrodag_layout\")." else ""
+    stop(sprintf("`%s` must be a metrodag_layout.%s", arg, hint), call. = FALSE)
+  }
+  .assert_metro_layout_format(x)
+}
+
+.assert_metro_layout_format <- function(x) {
+  format <- x$parameters$format
+  if (is.null(format) || (is.numeric(format) && length(format) == 1L &&
+      !is.na(format) && format == .metro_layout_format))
+    return(invisible(x))
+  shown <- if (is.atomic(format) && length(format) == 1L) format(format) else "unknown"
+  stop(sprintf(paste0("This layout has format %s, but this version of metrodag reads layouts ",
+    "of format %d; it was probably made by a newer version. Recompute it with ",
+    "layout_metro_dag(), or update metrodag."), shown, .metro_layout_format), call. = FALSE)
+}

@@ -121,6 +121,8 @@ NULL inherits each role from the graph; a supplied vector replaces that
 role, and \code{character(0)} clears it. Roles must be disjoint, including
 inherited roles. Adjusted variables use filled squares; observed variables
 not adjusted for use hollow circles. Unobserved variables are dashed.
+The "Adjusted for:" subtitle restates \code{adjusted} as given; it does not
+check that the set is valid, which \code{\link[=check_metro_adjustment]{check_metro_adjustment()}} does.
 Inherited factor role attributes use their labels; missing roles are observed.
 When a role is inherited, every value of the graph's \code{role} vertex
 attribute should be \code{"observed"}, one of these role names in lower case,
@@ -188,7 +190,9 @@ Spaces around the arrow in a key are ignored, so \code{"U -> X"} names the
 same arrow, unless the key names an arrow exactly as written, as for node
 names that begin or end with a space. A data frame names nodes exactly.
 Unknown edges are rejected. Styles describe assumptions about individual
-arrows and do not change layout, roles or causal checks.}
+arrows and do not change layout, roles or causal checks. A layout reused
+from a plot does not keep them: give \code{edge_style} again when drawing from
+it. In \code{\link[=compare_metro_dags]{compare_metro_dags()}}, \code{edge_style} styles every panel.}
 
 \item{edge_legend}{Optional legend entries for arrow conventions set with
 \code{edge_style}: a character vector of labels named by linetype, for example

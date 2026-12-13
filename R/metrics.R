@@ -112,10 +112,14 @@
 #' count_crossings(layout$edges)
 #' @export
 count_crossings <- function(x) {
+  if (inherits(x, "metrodag_layout")) .assert_metro_layout_format(x)
   edges <- if (inherits(x, "metrodag_layout")) x$edges else x
   required <- c("edge_id", "x", "y", "xend", "yend")
-  if (!is.data.frame(edges) || !all(required %in% names(edges)))
-    stop("`x` must be a metrodag layout or edge-segment data frame.", call. = FALSE)
+  if (!is.data.frame(edges) || !all(required %in% names(edges))) {
+    hint <- if (inherits(x, "ggplot") && !is.null(attr(x, "metrodag_layout")))
+      " To use the layout of a MetroDAG plot, pass attr(plot, \"metrodag_layout\")." else ""
+    stop("`x` must be a metrodag layout or edge-segment data frame.", hint, call. = FALSE)
+  }
   if (!all(vapply(c("x", "y", "xend", "yend"),
       function(key) .real_finite_vector(edges[[key]]), logical(1))))
     stop("Edge segments must have finite real numeric coordinates.", call. = FALSE)
@@ -451,7 +455,7 @@ count_crossings <- function(x) {
 #' layout_metrics(layout)
 #' @export
 layout_metrics <- function(layout) {
-  if (!inherits(layout, "metrodag_layout")) stop("`layout` must be a metrodag_layout.", call. = FALSE)
+  .assert_metro_layout(layout)
   .assert_layout_nodes(layout)
   .assert_layout_edges(layout)
   .assert_layout_geometry(layout)
