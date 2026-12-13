@@ -64,7 +64,7 @@ jobs:
           )
           mv "$site_source/_site" _site
       - name: Upload website for review
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: metrodag-documentation
           path: _site
@@ -90,11 +90,11 @@ jobs:
       - name: Check GitHub Pages configuration
         if: github.repository == 'hdbt/metrodag' && github.ref == 'refs/heads/main' && ((github.event_name == 'push' && steps.version.outputs.release == 'true') || inputs.publish)
         id: pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
         continue-on-error: ${{ github.event_name == 'push' }}
       - name: Prepare Pages artifact
         if: steps.pages.outcome == 'success'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
@@ -111,4 +111,4 @@ jobs:
     steps:
       - name: Deploy documentation
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

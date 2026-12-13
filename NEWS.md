@@ -261,6 +261,11 @@
   too small for one of its panels warns "Killing locked device" only with
   R 4.6.
 
+## Dependencies
+
+- metrodag now requires igraph 2.0.1 or later and gtable 0.3.4 or later,
+  the oldest versions its checks run on. Earlier versions were never tested.
+
 # metrodag 0.3.1
 
 ## Changes to figures

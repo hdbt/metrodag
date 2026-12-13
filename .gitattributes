@@ -1,0 +1,4 @@
+# Snapshots are compared byte for byte, and testthat writes them with LF line
+# endings on every platform. Keep them LF in Windows checkouts too, so that a
+# test run does not show them as modified.
+tests/testthat/_snaps/** text eol=lf
