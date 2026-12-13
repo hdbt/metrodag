@@ -214,19 +214,22 @@ test_that("labels beside the drawing take more lines only while the legend stays
   }
   # Before, lines of the legend were written below the page at 85 to 110 mm,
   # with nothing reported. A figure is now written with its legend on the
-  # page, or fails its size checks.
-  saved <- c(vapply(c(85, 100, 110, 120), written, logical(1), p = adjusted),
+  # page, or fails its size checks. Where it is first written depends on the
+  # font and the SVG device's text metrics (DejaVu Sans with svglite 2.3.0 is
+  # wider), so wider pages are tried too.
+  saved <- c(vapply(c(85, 100, 110, 120, 130, 150), written, logical(1), p = adjusted),
     vapply(c(85, 100, 110, 115), written, logical(1), p = titled),
     vapply(c(85, 100), written, logical(1), p = chain))
   expect_true(any(saved))
   # Without a title, the legend has as much room above the drawing as below
-  # it, on a page at least 45 mm tall: at 85 mm the long name takes several
-  # lines, and the figure is written. A lower page, given as the height,
+  # it, on a page at least 45 mm tall: at about 85 mm (90 mm in DejaVu Sans
+  # with svglite 2.3.0) the long name takes several lines, and the figure is
+  # written. A lower page, given as the height,
   # leaves it less room. Before, the legend was fitted to the automatic
   # height there too, and ran off a page 30 mm tall. Such a page is written
   # from 140 mm in Arial, and from 160 mm in Verdana, whose text is about a
   # tenth wider.
-  expect_true(written(85, untitled))
+  expect_true(any(vapply(c(85, 90, 100), written, logical(1), p = untitled)))
   expect_true(written(180, untitled, height = 30))
   expect_false(written(120, untitled, height = 30))
 })
@@ -278,8 +281,9 @@ test_that("a legend moved beside the drawing by a theme takes no column taller t
   # Before, the legend took one column taller than the page whenever the
   # plot's own arrangement was too wide, and was written cut off at these
   # widths, with nothing reported: its last keys, or the edge legend below
-  # them.
-  saved <- c(vapply(c(110, 130, 140), written, logical(1), p = twelve),
+  # them. Wider pages are tried too, as the width at which it is first
+  # written depends on the font and the SVG device's text metrics.
+  saved <- c(vapply(c(110, 130, 140, 160), written, logical(1), p = twelve),
     vapply(c(130, 150), written, logical(1), p = edged))
   expect_true(any(saved))
   # Where it is written, it keeps more keys in a row, with labels on at most
