@@ -1341,6 +1341,9 @@ print.metrodag_plot <- function(x, newpage = is.null(vp), vp = NULL, ...) {
 print.metrodag_comparison <- print.metrodag_plot
 
 #' @export
+plot.metrodag_comparison <- function(x, ...) print(x, ...)
+
+#' @export
 plot.metrodag_plot <- function(x, ...) print(x, ...)
 
 # Render beside the destination, then publish only a complete figure. POSIX

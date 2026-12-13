@@ -123,6 +123,17 @@
   figures that were written with their titles off the page now fail their
   size checks.
 
+- `check_metro_adjustment()` refuses a patchwork composition of several
+  plots. It used to check only the composition's last panel without saying
+  so, so `p1 + p2` and `p2 + p1` could give opposite answers. A composition
+  of one plot, such as `p + patchwork::plot_annotation()`, is still checked.
+- Adding a ggplot2 component to a comparison from `compare_metro_dags()`,
+  such as `cmp + ggplot2::labs(title = "x")`, stops with an error that says
+  how to change its panels; it used to return NULL without a word. With R
+  older than 4.3 the addition still stops, though the error may come from
+  R. A ggplot2 component on the left, as in `labs() + cmp`, is still
+  ggplot2's to handle. `plot()` now draws a comparison, as `print()` does.
+
 ## Clearer inputs, messages and diagnostics
 
 - `save_metro_dag()` refuses to write a figure whose text runs off the
@@ -207,6 +218,17 @@
   arguments failed inside the device, except `family` in PDF and EPS files,
   which set only the font of other plots in a composition.
 
+- Layouts record a format number in `parameters$format`. A layout of a
+  format this version does not read, such as one saved with `saveRDS()` by
+  a later version, stops with an error when it is drawn or checked, instead
+  of drawing wrongly. Layouts made before this version have no number and
+  still draw.
+- `layout_metrics()`, `plot_metro_dag()` and `count_crossings()` given a
+  MetroDAG plot instead of a layout say how to take its layout, with
+  `attr(plot, "metrodag_layout")`.
+- The deprecated `layering = "shortest"` still works, with its warning, but
+  is no longer listed among the choices when another value is refused.
+
 ## Documentation
 
 - `?layout_metro_dag` and the algorithm vignette now say how the
@@ -260,6 +282,10 @@
 - `?as_metro_grob` now says that closing the device after a composition
   too small for one of its panels warns "Killing locked device" only with
   R 4.6.
+- The help for `adjusted` says that the "Adjusted for:" subtitle restates
+  the set and does not check it; the help for `edge_style` says that a
+  reused layout does not keep arrow styles. `?layout_metro_dag` lists the
+  columns of the `nodes` and `edges` tables.
 
 ## Dependencies
 

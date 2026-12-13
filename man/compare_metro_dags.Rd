@@ -53,7 +53,11 @@ heights no longer allow for it.}
 \value{
 A printable \code{metrodag_comparison}, supported by \code{\link[=save_metro_dag]{save_metro_dag()}}
 and \code{ggplot2::ggsave()}. Its \code{plots} component contains the individual
-ggplots, and \code{layout} contains the shared geometry.
+ggplots, and \code{layout} contains the shared geometry. A comparison is not
+a ggplot: adding to it (\code{cmp + ...}) stops with an error, so change the
+panels through \code{plots},
+as in \code{cmp$plots[] <- lapply(cmp$plots, function(p) p + ...)}.
+\code{plot()} draws it, as \code{print()} does.
 Creating or printing a comparison registers it as ggplot2's last plot,
 so a subsequent \code{ggsave()} without \code{plot} saves every panel.
 Failed construction preserves the previous last plot. Printing accepts

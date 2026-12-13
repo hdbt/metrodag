@@ -12,7 +12,7 @@ if (isTRUE(as.logical(Sys.getenv("NOT_CRAN")))) {
   # messages for common mistakes. Their exhaustive loops, and the full routing
   # and rendering regression suite, run with NOT_CRAN=true in GitHub CI.
   cran_tests <- c(
-    "adjustment-views", "argument-checks", "causal-safety", "comparison-nudges", "components",
+    "adjustment-views", "api-safety", "argument-checks", "causal-safety", "comparison-nudges", "components",
     "composition", "conventions", "crossing-input-regressions", "dagitty",
     "documentation-coverage",
     "diagnostics", "examples", "export-path-scale-regressions",

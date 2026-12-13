@@ -79,7 +79,9 @@
 #' exposure mediates part of another's effect, for example, adjusting for it
 #' removes that part. Check each exposure on its own for its total effect.
 #'
-#' @param graph Any input accepted by [metro_dag()], or a MetroDAG ggplot.
+#' @param graph Any input accepted by [metro_dag()], or a MetroDAG ggplot. A
+#'   patchwork composition of several plots is refused: check each plot in it
+#'   on its own.
 #' @param exposure,outcome,adjusted,unobserved Character vectors of node names.
 #'   NULL inherits roles. Supply `adjusted = character(0)` or `unadjusted = TRUE`
 #'   to explicitly check an empty set. An inherited explicit empty set is kept.
@@ -99,8 +101,15 @@
 check_metro_adjustment <- function(graph, exposure = NULL, outcome = NULL,
   adjusted = NULL, unobserved = NULL, unadjusted = FALSE, bidirected = "error") {
   .require_dagitty()
+  # A patchwork composition is its last panel with the others attached, so
+  # checking its layout would silently check only that panel. A composition
+  # of one plot, such as p + patchwork::plot_annotation(), is that plot.
+  if (inherits(graph, "patchwork") && length(graph$patches$plots))
+    stop("`graph` is a patchwork composition of several plots. Check each MetroDAG plot in it on its own.",
+      call. = FALSE)
   if (inherits(graph, "ggplot") && !is.null(attr(graph, "metrodag_layout")))
     graph <- attr(graph, "metrodag_layout")
+  if (inherits(graph, "metrodag_layout")) .assert_metro_layout_format(graph)
   # Reuse validation/annotation rules without computing or drawing a layout.
   layout <- if (inherits(graph, "metrodag_layout")) graph else
     list(graph = .as_metro_input(graph, bidirected, layout = TRUE, plot = TRUE))

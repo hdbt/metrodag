@@ -122,6 +122,8 @@
 #'   role, and `character(0)` clears it. Roles must be disjoint, including
 #'   inherited roles. Adjusted variables use filled squares; observed variables
 #'   not adjusted for use hollow circles. Unobserved variables are dashed.
+#'   The "Adjusted for:" subtitle restates `adjusted` as given; it does not
+#'   check that the set is valid, which [check_metro_adjustment()] does.
 #'   Inherited factor role attributes use their labels; missing roles are observed.
 #'   When a role is inherited, every value of the graph's `role` vertex
 #'   attribute should be `"observed"`, one of these role names in lower case,
@@ -178,7 +180,9 @@
 #'   same arrow, unless the key names an arrow exactly as written, as for node
 #'   names that begin or end with a space. A data frame names nodes exactly.
 #'   Unknown edges are rejected. Styles describe assumptions about individual
-#'   arrows and do not change layout, roles or causal checks.
+#'   arrows and do not change layout, roles or causal checks. A layout reused
+#'   from a plot does not keep them: give `edge_style` again when drawing from
+#'   it. In [compare_metro_dags()], `edge_style` styles every panel.
 #' @param edge_legend Optional legend entries for arrow conventions set with
 #'   `edge_style`: a character vector of labels named by linetype, for example
 #'   `c(dotted = "Assumed, uncertain")`.
@@ -253,7 +257,7 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   unadjusted = FALSE, estimand = NULL, legend = TRUE, label_nudge = NULL,
   node_groups = NULL, node_group_colours = NULL, edge_style = NULL,
   selected = NULL, edge_legend = NULL, rank_labels = NULL, on_error = "stop", ...) {
-  if (!inherits(layout, "metrodag_layout")) stop("`layout` must be a metrodag_layout.", call. = FALSE)
+  .assert_metro_layout(layout)
   .metro_check_arguments(sys.call(), names(formals(sys.function())), "plot_metro_dag()", parent.frame(),
     titles = FALSE)
   .assert_flag(legend, "legend")

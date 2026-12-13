@@ -66,6 +66,16 @@ R CMD INSTALL .
 cd tests && R_LIBS=~/R/ggplot2-3.4.4 Rscript testthat.R
 ```
 
+On Windows, in Git Bash, the multi-line `Rscript -e` above can install
+nothing without printing an error. Install each package with a one-line
+command instead, then check that the old versions are the ones loaded:
+
+```sh
+Rscript -e 'remotes::install_version("ggplot2", "3.4.4", lib = path.expand("~/R/ggplot2-3.4.4"), upgrade = "never", dependencies = FALSE)'
+Rscript -e 'remotes::install_version("patchwork", "1.2.0", lib = path.expand("~/R/ggplot2-3.4.4"), upgrade = "never", dependencies = FALSE)'
+R_LIBS=~/R/ggplot2-3.4.4 Rscript -e 'packageVersion("ggplot2"); packageVersion("patchwork")'
+```
+
 The old-release GitHub job runs the full suite with the same versions.
 
 ## Continuous integration

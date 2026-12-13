@@ -1,7 +1,9 @@
 #' Assign layers to a DAG
 #' @noRd
 .assign_layers <- function(graph, method = "longest", rank = NULL) {
-  method <- .assert_scalar_choice(method, c("longest", "sinks", "shortest"), "layering")
+  # "shortest" is a deprecated alias, accepted but no longer listed.
+  if (!identical(method, "shortest"))
+    method <- .assert_scalar_choice(method, c("longest", "sinks"), "layering")
   names <- igraph::V(graph)$name
   if (!is.null(rank)) {
     hidden <- .metro_hidden_nodes(graph)
