@@ -85,6 +85,18 @@ test_that("README code runs", {
   .run_chunks(.source_file("README.md"))
 })
 
+# The gallery article and data-raw/annotated_gallery.R report the committed
+# gallery metrics, and test-layout-quality-regressions.R bounds every gallery
+# layout by the fixture. .Rbuildignore drops inst/benchmarks, so this check
+# runs only from the source checkout.
+test_that("the gallery bounds are the committed gallery metrics", {
+  .source_file("inst", "benchmarks", "annotated_gallery_metrics.csv")
+  committed <- utils::read.csv(test_path("..", "..", "inst", "benchmarks",
+    "annotated_gallery_metrics.csv"))
+  baselines <- utils::read.csv(test_path("fixtures", "gallery-baselines.csv"))
+  expect_identical(baselines, committed[names(baselines)])
+})
+
 test_that("pkgdown home page code runs", {
   skip_on_cran()
   .run_chunks(.source_file("pkgdown", "index.md"))

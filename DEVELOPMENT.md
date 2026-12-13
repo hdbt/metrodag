@@ -63,7 +63,7 @@ test selection, and the no-Suggests job runs it with only Depends and Imports
 (and testthat) installed, so the noSuggests check needs no manual run. The
 R 4.1 job checks the declared floor with packages from a CRAN snapshot of
 15 February 2024, because ggplot2 4 (through S7) and current Matrix and MASS
-no longer install on R 4.1; it does not block yet. The weekly run,
+no longer install on R 4.1; a failure there fails the run. The weekly run,
 which can also be started by hand, checks against development ggplot2 and
 patchwork and writes covr coverage, `urlchecker::url_check()` and
 `spelling::spell_check_package()` results to its summary; read the latest one
@@ -90,6 +90,37 @@ Before submitting, verify the maintainer address and all public links, and
 update `cran-comments.md` with the results for the exact tarball. Use the
 [CRAN submission form](https://cran.r-project.org/submit.html) and confirm
 the submission email as the package maintainer.
+
+### Release checklist
+
+`main` is the development branch, with a version ending in `.9000`. Prepare a
+release on its own branch, as `release-0.3.1` was, and build the tarball from
+that branch, not from `main`.
+
+1. On the release branch, set the same version in `DESCRIPTION`, `NEWS.md`,
+   `CITATION.cff` and the README citation.
+2. Make sure the site has every article that the release links to (see
+   above).
+3. Start **R-CMD-check** by hand (`gh workflow run R-CMD-check.yaml --ref
+   <branch>`) on the exact commit you will submit. Note the run in
+   `cran-comments.md`, together with the weekly URL and spelling summary.
+4. Run `devtools::check_win_devel()` and wait for its email.
+5. Build the tarball, run `R CMD check --as-cran` on it, and fill in every
+   bracketed placeholder in `cran-comments.md` with these results.
+6. Submit with `devtools::submit_cran()`, or upload the tarball through the
+   form, and confirm the email.
+7. Commit the `CRAN-SUBMISSION` file that `submit_cran()` writes. Tag the SHA
+   it records with an annotated tag (`git tag -a vX.Y.Z <sha>`), and push the
+   tag.
+8. On acceptance:
+   - set `date-released` in `CITATION.cff` to the acceptance date;
+   - add the CRAN DOI (`10.32614/CRAN.package.metrodag`) to `CITATION.cff`
+     and `inst/CITATION`;
+   - switch the install instructions in the README, `pkgdown/index.md` and
+     the getting-started guide to `install.packages("metrodag")`;
+   - publish a GitHub release from the tag;
+   - merge the release branch into `main`, keeping `main`'s development
+     version.
 
 ## 2026-10-27 — stationary route steps and degenerate-edge diagnostics
 

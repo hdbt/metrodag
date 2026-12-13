@@ -16,9 +16,11 @@ permissions:
   contents: read
 concurrency:
   # The event name keeps a scheduled or manual run on main from cancelling a
-  # push run on main, or being cancelled by one.
+  # push run on main, or being cancelled by one. Only pull request runs are
+  # cancelled by a newer push: every push to main keeps its full check, so a
+  # release merge followed quickly by another merge is still checked.
   group: R-CMD-check-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   check:
     runs-on: ${{ matrix.config.os }}
@@ -158,12 +160,12 @@ jobs:
     # 15 February 2024, when ggplot2 3.4.4 was current and R 4.1 supported:
     # setup-r uses the RSPM variable and its cran input as the repositories.
     # Like the no-Suggests job, it installs only Depends, Imports and testthat
-    # and skips the vignettes. Non-blocking until it has been green for a
-    # while; then remove continue-on-error.
+    # and skips the vignettes. It blocks, since cran-comments.md cites it for
+    # the declared floor; if the snapshot ever stops working, raise Depends
+    # rather than letting the job fail unnoticed.
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     name: ubuntu-22.04 / R 4.1 / CRAN snapshot 2024-02-15
-    continue-on-error: true
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes

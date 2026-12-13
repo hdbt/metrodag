@@ -17,7 +17,12 @@ test_that("wrapped and nested compositions are checked panel by panel", {
   file <- tempfile(fileext = ".png")
   on.exit(unlink(file), add = TRUE)
   nested <- patchwork::wrap_elements(full = a | dense) + b
-  expect_error(save_metro_dag(file, nested, width = 180, height = 60, dpi = 80), "drawing problems")
+  # With some fonts (CI on Windows, macOS and ggplot2 3.4.4) a panel also
+  # warns that a label crosses a route before the export stops; only the
+  # error matters here.
+  suppressWarnings(
+    expect_error(save_metro_dag(file, nested, width = 180, height = 60, dpi = 80), "drawing problems")
+  )
   expect_false(file.exists(file))
   report <- diagnose_metro_dag(nested, width = 180, height = 60)
   expect_false(report$ok)

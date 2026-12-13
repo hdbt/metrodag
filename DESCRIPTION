@@ -21,9 +21,9 @@ Roxygen: list(markdown = TRUE)
 Depends:
     R (>= 4.1.0)
 Imports:
-    igraph,
+    igraph (>= 2.0.1),
     ggplot2 (>= 3.4.0),
-    gtable,
+    gtable (>= 0.3.4),
     grid,
     grDevices,
     stats,

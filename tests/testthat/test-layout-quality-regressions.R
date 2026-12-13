@@ -521,14 +521,8 @@ for (k in seq_len(nrow(gallery_baselines))) local({
   })
 })
 
-# The built package leaves out inst/benchmarks, so this check runs only from
-# a source checkout.
-test_that("the gallery bounds are the committed gallery metrics", {
-  committed <- test_path("..", "..", "inst", "benchmarks", "annotated_gallery_metrics.csv")
-  skip_if_not(file.exists(committed), "the committed gallery metrics are not in the built package")
-  committed <- utils::read.csv(committed)
-  expect_identical(gallery_baselines, committed[names(gallery_baselines)])
-})
+# test-documentation-coverage.R checks that these bounds are the committed
+# gallery metrics; it runs from the source checkout in CI.
 
 test_that("named examples keep attached routes and their committed metrics", {
   expected <- list(chain = c(0, 0), fork = c(0, 0), collider = c(0, 0),
