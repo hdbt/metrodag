@@ -671,13 +671,11 @@ test_that("printing a composition checks only labels, except in a plot placed wi
   printed <- drawn(print(plain + legend))
   expect_false("text_bounds" %in% printed$type)
   expect_true(entry %in% .text_off_page(file))
-  # Such a plot raises the errors for arrows and stations that its cell
-  # cannot fit while patchwork draws, which swallows them; with R 4.6.0 to
-  # 4.6.2, closing the device then warns "Killing locked device". Beside
-  # `plain`, whose drawing keeps its aspect ratio, the row would be only as
-  # tall as `plain` (its drawing and margins), about 32 mm however tall the
-  # page, too little for this plot's legend and drawing. Beside an empty
-  # cell, on a page 80 mm tall, only its legend runs off the page.
+  # Beside `plain`, whose drawing keeps its aspect ratio, the row would be
+  # only as tall as `plain` (its drawing and margins), about 32 mm however
+  # tall the page, too little for this plot's legend and drawing: it would
+  # be drawn incomplete, and warn of that too. Beside an empty cell, on a
+  # page 80 mm tall, only its legend runs off the page.
   placed <- patchwork::plot_spacer() + patchwork::wrap_elements(full = as_metro_grob(legend))
   report <- diagnose_metro_dag(placed, width = 120, height = 80, device = "svg")
   expect_identical(unique(report$issues$type[report$issues$severity == "error"]), "text_bounds")

@@ -90,6 +90,62 @@ test_that("exported compositions keep every panel and stay strict", {
   expect_true(file.exists(file))
 })
 
+test_that("a printed composition says when a figure placed with as_metro_grob() is incomplete", {
+  skip_if_not_installed("patchwork")
+  skip_if_not_installed("svglite")
+  dense <- metro_dag(.composition_dense(), labels = FALSE, legend = FALSE)
+  scatter <- ggplot2::ggplot(data.frame(x = 1:3, y = 1:3), ggplot2::aes(x, y)) +
+    ggplot2::geom_point() + ggplot2::labs(title = "Scatter")
+  placed <- function() patchwork::wrap_elements(full = as_metro_grob(dense))
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  # Draw on a page of 80 x 40 mm, where the cell of the dense example is too
+  # small for its arrows, and return the warnings. patchwork's print() drops
+  # an error raised while it draws, and R 4.6.0 to 4.6.2 leave the device
+  # locked after one, so the figure warns instead and closing never warns.
+  warned <- function(draw) {
+    svglite::svglite(file, width = 80 / 25.4, height = 40 / 25.4)
+    device <- grDevices::dev.cur()
+    on.exit(if (device %in% grDevices::dev.list()) grDevices::dev.off(device))
+    warnings <- list()
+    withCallingHandlers(draw(), warning = function(w) {
+      warnings[[length(warnings) + 1L]] <<- w
+      invokeRestart("muffleWarning")
+    })
+    expect_no_warning(grDevices::dev.off(device))
+    warnings
+  }
+  texts <- function() sub("^<text .*>(.*)</text>$", "\\1", .svg_primitives(file, "text"))
+  # CRAN checks one order; in the other, patchwork draws the figure last.
+  compositions <- list(placed() + scatter, scatter + placed())
+  if (.test_on_cran()) compositions <- compositions[1L]
+  for (composed in compositions) {
+    warnings <- warned(function() print(composed))
+    expect_length(warnings, 1L)
+    expect_s3_class(warnings[[1L]], "metrodag_render_warning")
+    expect_match(conditionMessage(warnings[[1L]]), paste0("^A figure placed with as_metro_grob\\(\\) is ",
+      "incomplete: [0-9]+ drawing problems at this size; the figure was drawn without the affected elements\\."))
+    expect_true(all(warnings[[1L]]$issues$severity == "error"))
+    # The figure is marked, as one drawn with on_error = "warn" is, and the
+    # plot that patchwork draws after it is drawn too.
+    expect_true(any(startsWith(texts(), "Incomplete:")))
+    expect_false(any(grepl("on_error", texts(), fixed = TRUE)))
+    expect_true("Scatter" %in% texts())
+    expect_lt(.svg_arrowheads(file), igraph::ecount(.composition_dense()$graph))
+  }
+  # The full suite also checks ggsave(), which draws such a composition with
+  # patchwork's print() too, and that exports and diagnostics stay strict.
+  if (.test_on_cran()) return(invisible())
+  composed <- compositions[[1L]]
+  saved <- warned(function() ggplot2::ggsave(file, composed, width = 80, height = 40, units = "mm"))
+  expect_match(conditionMessage(saved[[1L]]), "^A figure placed with as_metro_grob\\(\\) is incomplete: ")
+  unlink(file)
+  expect_error(save_metro_dag(file, composed, width = 80, height = 40), "drawing problems",
+    class = "metrodag_render_error")
+  expect_false(file.exists(file))
+  expect_false(diagnose_metro_dag(composed, width = 80, height = 40)$ok)
+})
+
 test_that("on_error = 'warn' draws what fits while exports stay strict", {
   dense <- .composition_dense()
   p <- metro_dag(dense, labels = FALSE, legend = FALSE)

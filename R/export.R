@@ -1305,14 +1305,21 @@ grid.draw.metrodag_composition <- function(x, recording = TRUE) .metro_draw_comp
 }
 
 # The grob from as_metro_grob() is drawn the same way, unless it is part of a
-# figure whose problems are already being collected, such as a composition.
+# figure whose problems are already being collected, such as a composition
+# that save_metro_dag() draws.
+# Grid draws the children of a grob without recording them: a composition
+# that patchwork prints, gridExtra::grid.arrange(), a gtable and a gTree
+# draw the grob with `recording = FALSE`. An error raised then would stop
+# the other grob half drawn, and patchwork's print() drops such errors
+# without a word, so the grob only warns there, and marks what it leaves
+# out (see .metro_draw_collected()).
 #' @export
 grid.draw.metrodag_plot_grob <- function(x, recording = TRUE) {
   if (.metro_drawn_by_grid(x$plot)) return(NextMethod())
   .metro_draw_collected(x$plot, function(p) {
     x$plot <- p
     .metro_draw_whole(x, .metro_collecting_state(p), recording)
-  }, rethrow = TRUE)
+  }, rethrow = TRUE, nested = !isTRUE(recording))
 }
 
 #' @export
@@ -1561,12 +1568,17 @@ makeContent.metrodag_measure_grob <- function(x) {
 #' such plots.
 #' Drawn on its own, the grob raises its problems once drawing returns, as a
 #' printed plot does. Drawn inside another grob (a patchwork composition,
-#' `gridExtra::grid.arrange()` or a `gTree`), it raises them while that grob
-#' draws: patchwork intercepts such errors, so a composition that is too
-#' small for one of its panels can print without a message, and, with R 4.6,
-#' closing the device afterwards warns "Killing locked device". Check it with
-#' [diagnose_metro_dag()] or export it with [save_metro_dag()] (with an
-#' explicit `height`), which report every panel's problems.
+#' `gridExtra::grid.arrange()` or a `gTree`), it only warns, whatever its
+#' `on_error`: an error raised there would stop the other grob half drawn,
+#' and patchwork's `print()` method drops such errors without a message. A
+#' figure too small for its cell is drawn as `on_error = "warn"` draws it,
+#' with what fits and marked in one corner (for example "Incomplete: 2
+#' arrows not drawn"), and the warning says that it is incomplete. A figure
+#' that cannot be drawn at all, because a layer added to it fails, say,
+#' leaves its cell empty, and the warning gives the error.
+#' [save_metro_dag()] still refuses such a composition, and
+#' [diagnose_metro_dag()] reports every panel's problems (both with an
+#' explicit `height`).
 #'
 #' The grob has no alt text: `ggplot2::get_alt_text()` fails on it, and
 #' returns `""` for a patchwork composition whose last plot it is. Give the

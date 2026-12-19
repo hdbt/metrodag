@@ -350,13 +350,15 @@ makeContent.metrodag_comparison_grob <- function(x) {
 grid.draw.metrodag_comparison <- function(x, recording = TRUE)
   grid::grid.draw(as_metro_grob(x), recording = recording)
 
+# As part of another grob it only warns, as a single plot does (see
+# grid.draw.metrodag_plot_grob()).
 #' @export
 grid.draw.metrodag_comparison_grob <- function(x, recording = TRUE) {
   if (.metro_drawn_by_grid(x$comparison)) return(NextMethod())
   .metro_draw_collected(x$comparison, function(p) {
     x$comparison <- p
     .metro_draw_whole(x, .metro_collecting_state(p), recording)
-  }, rethrow = TRUE)
+  }, rethrow = TRUE, nested = !isTRUE(recording))
 }
 
 # A comparison is a list, not a ggplot: ggplot2's `+` would return NULL for

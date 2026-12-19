@@ -159,6 +159,23 @@
   `ggplot2::ggsave()` of one whose last plot is a MetroDAG plot. A label
   that reaches past the margin but stays on the page is still a
   `label_bounds` warning.
+- A plot or comparison placed with `as_metro_grob()` only warns when it is
+  drawn inside another grob, such as a patchwork composition,
+  `gridExtra::grid.arrange()` or a `gTree`. One too small for its cell is
+  drawn as `on_error = "warn"` draws it, with what fits and a mark such as
+  "Incomplete: 2 arrows not drawn" in one corner, and the warning says that
+  it is incomplete; one that cannot be drawn at all leaves its cell empty,
+  and the warning gives the error. It used to raise an error while the
+  other grob drew. patchwork's `print()` method drops such errors, so a
+  printed composition lost the arrows of that plot, and every plot that
+  patchwork draws after it, without a word about them, as did one saved
+  with `ggplot2::ggsave()` unless its last plot was a MetroDAG plot. A
+  knitted composition lost its whole figure, and, with R 4.6, closing the
+  device afterwards warned "Killing locked device". With
+  `gridExtra::grid.arrange()` and in a `gTree` the error did reach the
+  user, and is now a warning. Drawn on its own, the grob still stops, and
+  `save_metro_dag()` and `diagnose_metro_dag()` treat such a composition as
+  before: the export is refused, and every panel's problems are reported.
 - Text outside Latin-1, such as subscript digits or Chinese, Hebrew or
   Arabic script, gives a `text_glyph` warning when the device may draw it
   wrongly. The warning names the characters and says what the device does
@@ -279,9 +296,6 @@
   while keeping its padding.
 - The vignettes and NEWS no longer link to files that are not in the
   package.
-- `?as_metro_grob` now says that closing the device after a composition
-  too small for one of its panels warns "Killing locked device" only with
-  R 4.6.
 - The help for `adjusted` says that the "Adjusted for:" subtitle restates
   the set and does not check it; the help for `edge_style` says that a
   reused layout does not keep arrow styles. `?layout_metro_dag` lists the

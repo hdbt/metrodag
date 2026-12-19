@@ -1941,9 +1941,12 @@ makeContent.metrodag_grob <- function(x)
   # printed or exported: an arrow left out would otherwise read as "no direct
   # effect", and no warning stays with a saved file, a knitr figure or a
   # preview saved from the plot pane. A strict drawing with such problems
-  # raises an error instead, and its export writes nothing.
-  stamp <- if (identical(cfg$on_error, "warn")) .metro_incomplete_text(
-    length(edge_ids) - drawn_edges, sum(outside_nodes), length(unique(c(pairs))))
+  # raises an error instead, and its export writes nothing, unless it is
+  # `nested`: drawn as part of another grob, it only warns (see
+  # .metro_draw_collected()), and is marked too.
+  tolerant <- identical(cfg$on_error, "warn")
+  stamp <- if (tolerant || isTRUE(cfg$nested)) .metro_incomplete_text(
+    length(edge_ids) - drawn_edges, sum(outside_nodes), length(unique(c(pairs))), tolerant)
   if (!is.null(stamp)) {
     covers <- function(box) c(length(.metro_label_station_hits(n, box, radius, stroke / 2)),
       sum(.box_overlap(box, boxes) > 0),
@@ -1979,14 +1982,16 @@ makeContent.metrodag_grob <- function(x)
 # The text that stamps a drawing made with on_error = "warn" which a strict
 # drawing would refuse: the arrows it left out and the stations it drew
 # beyond the visible figure or overlapping, as the two lines of a stamp too
-# wide for one (see .metro_stamp_grob()). NULL when nothing failed.
-.metro_incomplete_text <- function(arrows, cut_off, overlapping) {
+# wide for one (see .metro_stamp_grob()). NULL when nothing failed. A strict
+# drawing that only warns, as part of another grob, is not `tolerant`: its
+# stamp has the first line alone.
+.metro_incomplete_text <- function(arrows, cut_off, overlapping, tolerant = TRUE) {
   count <- function(k, one, many) if (k > 0L) paste(k, if (k == 1L) one else many)
   found <- c(count(arrows, "arrow not drawn", "arrows not drawn"),
     count(cut_off, "station cut off", "stations cut off"),
     count(overlapping, "station overlaps", "stations overlap"))
   if (is.null(found)) return(NULL)
-  c(paste("Incomplete:", paste(found, collapse = ", ")), "(on_error = \"warn\")")
+  c(paste("Incomplete:", paste(found, collapse = ", ")), if (tolerant) "(on_error = \"warn\")")
 }
 
 # Draw the stamp `text` from .metro_incomplete_text() in a box filled with the

@@ -219,6 +219,9 @@ arrow or keep stations apart: \code{"stop"} (the default) raises an error;
 drawing is marked in one corner, for example "Incomplete: 2 arrows not
 drawn", so that it cannot pass for the complete figure.
 \code{\link[=save_metro_dag]{save_metro_dag()}} stops unless it is given \code{on_error = "warn"} too.
+A plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}} inside another figure, such as a
+patchwork composition, is drawn and marked that way whatever
+\code{on_error}, and warns (see there).
 Text that runs off the page, such as a legend wider than a small
 preview, is drawn as it is: printing only warns about it, whatever
 \code{on_error}, and \code{\link[=save_metro_dag]{save_metro_dag()}} stops for it unless given

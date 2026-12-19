@@ -30,12 +30,17 @@ the keys' internal names in the legend (see the \code{legend} argument of
 such plots.
 Drawn on its own, the grob raises its problems once drawing returns, as a
 printed plot does. Drawn inside another grob (a patchwork composition,
-\code{gridExtra::grid.arrange()} or a \code{gTree}), it raises them while that grob
-draws: patchwork intercepts such errors, so a composition that is too
-small for one of its panels can print without a message, and, with R 4.6,
-closing the device afterwards warns "Killing locked device". Check it with
-\code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} or export it with \code{\link[=save_metro_dag]{save_metro_dag()}} (with an
-explicit \code{height}), which report every panel's problems.
+\code{gridExtra::grid.arrange()} or a \code{gTree}), it only warns, whatever its
+\code{on_error}: an error raised there would stop the other grob half drawn,
+and patchwork's \code{print()} method drops such errors without a message. A
+figure too small for its cell is drawn as \code{on_error = "warn"} draws it,
+with what fits and marked in one corner (for example "Incomplete: 2
+arrows not drawn"), and the warning says that it is incomplete. A figure
+that cannot be drawn at all, because a layer added to it fails, say,
+leaves its cell empty, and the warning gives the error.
+\code{\link[=save_metro_dag]{save_metro_dag()}} still refuses such a composition, and
+\code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} reports every panel's problems (both with an
+explicit \code{height}).
 
 The grob has no alt text: \code{ggplot2::get_alt_text()} fails on it, and
 returns \code{""} for a patchwork composition whose last plot it is. Give the
