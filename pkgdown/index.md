@@ -9,7 +9,7 @@ nodes by hand.</p>
 <a class="btn md-btn-primary" href="articles/metrodag.html">Get started</a>
 <a class="btn md-btn-ghost" href="#gallery">See the gallery</a>
 </div>
-<pre class="md-hero-install"><code>remotes::install_github("hdbt/metrodag")</code></pre>
+<pre class="md-hero-install"><code>install.packages("metrodag")</code></pre>
 </div>
 <div class="md-hero-figure md-views">
 <div class="md-views-head">
@@ -68,8 +68,8 @@ save_metro_dag("dag.pdf", p, width = 180)
 
 The [getting-started guide](articles/metrodag.html) develops this example into a
 labelled smoking and lung cancer diagram, explains the inputs, and checks the
-export. Install the development version with
-`remotes::install_github("hdbt/metrodag")`.
+export. Install metrodag from CRAN with `install.packages("metrodag")`, or the
+development version with `remotes::install_github("hdbt/metrodag")`.
 
 ## Gallery {#gallery}
 
