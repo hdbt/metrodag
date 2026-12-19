@@ -77,14 +77,11 @@ The README and the guides link to articles on the documentation site, such as
 the gallery, and the site has an article only from the release that adds it.
 While `DESCRIPTION` has a development version, the weekly URL check reports a
 link to an article added since the release as not yet published, without
-failing. The README also links the package's CRAN page, which answers 404
-until CRAN first publishes the package; the check reports that 404 as not yet
-on CRAN, without failing, whatever the version. Before submitting, push the
-release commit to `main`, which publishes the site, then start the weekly run
-by hand and check that its URL summary lists no problems apart from that CRAN
-page. `R CMD check --as-cran` also checks the links in the built vignettes, so
-a link to an article that the site lacks gives a NOTE in CRAN's incoming
-checks.
+failing. Before submitting, push the release commit to `main`, which
+publishes the site, then start the weekly run by hand and check that its URL
+summary lists no problems. `R CMD check --as-cran` also checks the links in
+the built vignettes, so a link to an article that the site lacks gives a NOTE
+in CRAN's incoming checks.
 
 Before submitting, verify the maintainer address and all public links, and
 update `cran-comments.md` with the results for the exact tarball. Use the
@@ -113,14 +110,16 @@ that branch, not from `main`.
    it records with an annotated tag (`git tag -a vX.Y.Z <sha>`), and push the
    tag.
 8. On acceptance:
-   - set `date-released` in `CITATION.cff` to the acceptance date;
-   - add the CRAN DOI (`10.32614/CRAN.package.metrodag`) to `CITATION.cff`
-     and `inst/CITATION`;
-   - switch the install instructions in the README, `pkgdown/index.md` and
-     the getting-started guide to `install.packages("metrodag")`;
+   - set `version` and `date-released` in `CITATION.cff`, and the version in
+     the README citation, to the accepted version and its acceptance date;
    - publish a GitHub release from the tag;
    - merge the release branch into `main`, keeping `main`'s development
      version.
+
+CRAN published 0.3.0, the first release, on 2026-12-19. One step from that
+release is still open: add the CRAN DOI (`10.32614/CRAN.package.metrodag`) to
+`CITATION.cff` and `inst/CITATION` once it resolves at doi.org, which it did
+not on the day of publication.
 
 ## 2026-10-27 — stationary route steps and degenerate-edge diagnostics
 

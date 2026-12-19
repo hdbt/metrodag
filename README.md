@@ -53,17 +53,17 @@ be shown side by side.
 
 ## Installation
 
-You can install the development version from GitHub:
+Install the released version from CRAN:
+
+```r
+install.packages("metrodag")
+```
+
+or the development version from GitHub:
 
 ```r
 # install.packages("remotes")
 remotes::install_github("hdbt/metrodag")
-```
-
-or, once it is released, the stable version from CRAN:
-
-```r
-install.packages("metrodag")
 ```
 
 ## Quick Start
@@ -335,7 +335,7 @@ file for details.
 If you use this package in your research, please cite:
 
 ```text
-Bulut H (2026). metrodag: Monotone Schematic Layouts for Directed Acyclic Graphs. R package version 0.3.1, https://github.com/hdbt/metrodag.
+Bulut H (2026). metrodag: Monotone Schematic Layouts for Directed Acyclic Graphs. R package version 0.3.0, https://github.com/hdbt/metrodag.
 ```
 
 A BibTeX entry for LaTeX users is:
@@ -345,7 +345,7 @@ A BibTeX entry for LaTeX users is:
   title  = {metrodag: Monotone Schematic Layouts for Directed Acyclic Graphs},
   author = {Hamid Bulut},
   year   = {2026},
-  note   = {R package version 0.3.1},
+  note   = {R package version 0.3.0},
   url    = {https://github.com/hdbt/metrodag}
 }
 ```

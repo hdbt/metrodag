@@ -441,7 +441,7 @@ These fixes change some figures that earlier versions drew.
 
 # metrodag 0.3.0
 
-First version submitted to CRAN.
+First version released on CRAN.
 
 ## Features
 

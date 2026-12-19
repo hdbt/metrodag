@@ -1,8 +1,6 @@
-## Resubmission
+## Update
 
-metrodag is not yet on CRAN. Version 0.3.0 was submitted on 2026-11-25.
-This version, 0.3.1, supersedes it; please review 0.3.1 in its place.
-[If CRAN has replied about 0.3.0, say here how 0.3.1 responds.]
+This is an update of metrodag 0.3.0, which CRAN published on 2026-12-19.
 
 Version 0.3.1 fixes bugs found since 0.3.0 and adds no new functions. Some
 figures change as a result; NEWS.md lists them under "Changes to figures".
@@ -13,7 +11,6 @@ The only new dependency is rlang in Suggests, which one test calls behind
 
 [win-builder R-devel, on the submitted tarball: n errors | n warnings | n notes]
 
-* This is a new submission.
 * [Keep if R-devel reports it] Possibly misspelled words in
   DESCRIPTION: "DAGs" abbreviates directed acyclic graphs; Sugiyama, Tagawa,
   Toda and Textor are authors of the cited papers; "et al." belongs to a
@@ -23,9 +20,9 @@ The only new dependency is rlang in Suggests, which one test calls behind
 
 * Local: Windows 11, R 4.5.1 (x86_64-w64-mingw32), ggplot2 4.0.3.
   `R CMD check --as-cran` on the built tarball, with the remote CRAN incoming
-  checks and the PDF manual: 0 errors | 0 warnings | 1 note (the new
-  submission). ggdag and tidygraph are not installed there, so the check ran
-  with `_R_CHECK_FORCE_SUGGESTS_=false` and their tests skip. The full
+  checks and the PDF manual: [n errors | n warnings | n notes]. ggdag and
+  tidygraph are not installed there, so the check ran with
+  `_R_CHECK_FORCE_SUGGESTS_=false` and their tests skip. The full
   regression suite with `NOT_CRAN=true` passed with no failures.
 * GitHub Actions, on the release commit: [results]
   * `R CMD check --as-cran` with the full regression suite (`NOT_CRAN=true`):
