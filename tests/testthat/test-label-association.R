@@ -221,6 +221,18 @@ test_that("a comparison panel keeps a label off its neighbours when its own stat
   # go elsewhere, over no station but its own. The reflow puts it on three
   # lines below X and M, where it still reads as theirs, and in the Crude
   # panel as I's too; this test allows that.
+  # No slot in these panels reads as D's without covering D itself, whatever
+  # the other labels do. I and H stand 7.7 mm below and above D, and X as far
+  # to its right, with their arrows in between. That leaves the strip between
+  # the left edge of the label area and D, which is 12.9 mm wide. "Smoking"
+  # on a line of its own, with the 0.4 mm of padding around a label, takes
+  # 13.2 mm in Helvetica, 13.3 mm in Arial and 14.8 mm in DejaVu Sans. The
+  # nearest other slot off the stations and arrows lies 6.4 mm from D and
+  # 0.2 mm from I. That is the result of trying every position on a 0.1 mm
+  # grid, with each way to break the label at its spaces, in both panels and
+  # the three fonts. In a figure 130 mm wide the label lies beside D in
+  # Helvetica and Arial, and at 140 mm in DejaVu Sans too. In one column the
+  # panels have room at 120 mm (see the next test).
   # Where it goes depends on the widths of its text, so the figure is drawn
   # on the base pdf() device, as without Cairo, which takes the font metrics
   # of Helvetica on every platform. Even there the margin is small: at
@@ -247,6 +259,27 @@ test_that("a comparison panel keeps a label off its neighbours when its own stat
   expect_identical(intersect(association$other_node, c("H", "S")), character())
   station <- issues[issues$type == "label_station" & issues$node == "D", ]
   expect_identical(setdiff(station$other_node, "D"), character())
+})
+
+test_that("gallery 01's comparison at 120 mm has room for every label in one column", {
+  skip_on_cran()
+  # Side by side, the panels are 48 mm wide and the label of D has no slot
+  # of its own (see above). In one column each panel is 110 mm wide, and
+  # every label lies beside its own station, off the other stations and off
+  # the arrows. Drawn on base pdf() as above. The margin is wide: the figure
+  # is as clean at 110 and 130 mm, and at 120 mm in Arial and DejaVu Sans,
+  # drawn through ragg.
+  testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
+  example <- .metro_gallery_examples[[1L]]
+  roles <- example[intersect(names(example), c("exposure", "outcome", "adjusted", "unobserved"))]
+  p <- compare_metro_dags(example$edges, list(Adjusted = roles,
+    Crude = list(exposure = example$exposure, outcome = example$outcome)), labels = example$labels,
+    ncol = 1)
+  report <- diagnose_metro_dag(p, width = 120, device = "pdf")
+  expect_identical(nrow(report$panels), 2L)
+  # Without Cairo, the export warns once that pdf() does not embed fonts.
+  issues <- report$issues[report$issues$type != "render_warning", ]
+  expect_identical(issues$message, character())
 })
 
 test_that("label placement keeps labels beside their own stations at single-column width", {
