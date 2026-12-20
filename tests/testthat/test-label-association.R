@@ -317,3 +317,25 @@ test_that("size errors name the dimension that helps and estimate the width", {
   if (!tall$ok) expect_named(tall$min_size, "height")
   expect_null(diagnose_metro_dag(p, width = 240)$min_size)
 })
+
+test_that("the reflow narrows one label when narrowing all of them together does not help", {
+  skip_on_cran()
+  # At label_size 2.7, the cheapest slot for "Smoking at baseline" on two
+  # lines in the Adjusted panel of gallery 01's comparison at 120 mm covers
+  # D, and the labels of X and M cross arrows or read as other stations'.
+  # Narrowing the three labels together makes things worse, so the reflow
+  # used to leave all three as they were. D's label on three lines alone
+  # lies beside D. Drawn on base pdf(), for the reason given in the
+  # comparison test above.
+  testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
+  example <- .metro_gallery_examples[[1L]]
+  roles <- example[intersect(names(example), c("exposure", "outcome", "adjusted", "unobserved"))]
+  p <- compare_metro_dags(example$edges, list(Adjusted = roles,
+    Crude = list(exposure = example$exposure, outcome = example$outcome)), labels = example$labels,
+    label_size = 2.7)
+  report <- diagnose_metro_dag(p, width = 120, device = "pdf")
+  expect_identical(nrow(report$panels), 2L)
+  issues <- report$issues
+  expect_identical(issues$message[issues$severity == "error"], character())
+  expect_identical(issues$message[grepl("^label_", issues$type) & issues$node %in% "D"], character())
+})

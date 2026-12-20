@@ -93,9 +93,11 @@
 #'   the available physical width on the drawing device. Automatic breaks are
 #'   recalculated from the original text for each device; explicit newlines
 #'   are retained.
-#'   Labels that still collide can try two narrower physical reflows. A reflow
-#'   is accepted only when conflicts decrease without increasing station,
-#'   route, label or boundary obstructions. A bounded joint placement of label
+#'   Labels that still collide try narrower physical reflows, first all
+#'   together and then, a bounded number of times, one label at a time. A
+#'   reflow is kept only when it lowers the weighted count of labels over
+#'   stations, across routes, over other labels, off the figure or nearer
+#'   another station than their own. A bounded joint placement of label
 #'   pairs also helps keep each label close to its own station.
 #'   Automatic breaks keep a solitary number with its preceding word when
 #'   the pair fits; intentional newlines still take priority.

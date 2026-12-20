@@ -38,6 +38,17 @@
   and orange. Adjusted and selected stations keep the outlines of their
   legend keys, as exposure and outcome stations do. Figures drawn with
   `style = "metro"` change colour; layouts do not.
+- Labels that still collide after placement are tried in narrower blocks
+  one at a time when narrowing them all together does not help, or leaves
+  conflicts. A label that reads better on more lines was held back by
+  others that read worse when narrowed with it: in the two-column
+  comparison of gallery 01 at 120 mm with `label_size = 2.7`, "Smoking at
+  baseline" stayed over its own station, and now lies beside it on three
+  lines. At most eight more placements are tried per drawing. Over the six
+  gallery examples at 85, 120 and 180 mm, alone and in comparisons, drawing
+  takes about 5% longer in all, nearly all of it in gallery 06, where each
+  drawing tries about four more placements, keeps none, and takes up to
+  0.8 s longer. None of the committed figures changes.
 
 ## New features
 

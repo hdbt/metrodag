@@ -601,12 +601,15 @@
 # wrapped at spaces only, NA where they are the same): one long line can fit
 # between the rows of a compact layout where two lines reach another
 # station. All of them are tried at once, then, while a label still reads as
-# another station's, one at a time. Then narrower blocks are tried. A trial
+# another station's, one at a time. Then narrower blocks are tried, first
+# for all labels with conflicts at once, then, while conflicts remain, for
+# one label at a time (at most `max_single` placements): a label that gains
+# from a narrower block is otherwise held back by others that lose. A trial
 # is kept only when it lowers the weighted conflicts. Large sets keep their
 # ordinary diagnostics: the reflow is skipped when more than six labels
 # cover stations, cross routes, overlap or leave the figure.
 .reflow_colliding_labels <- function(nodes, edges, sizes, texts, gp, radius,
-  bounds, line_width, arrowheads, placement, plain = NULL, outline = 0) {
+  bounds, line_width, arrowheads, placement, plain = NULL, outline = 0, max_single = 8L) {
   measure <- function(g) c(grid::convertWidth(grid::grobWidth(g), "mm", valueOnly = TRUE),
     grid::convertHeight(grid::grobHeight(g), "mm", valueOnly = TRUE))
   conflicts_of <- function(nodes, placement) .label_placement_conflicts(nodes, edges,
@@ -614,14 +617,23 @@
   conflicts <- conflicts_of(nodes, placement)
   current <- sum(colSums(conflicts) * .label_conflict_weights)
   bad <- which(rowSums(conflicts) > 0L)
+  # The sets of labels placed so far, and how many placements were made. A
+  # placement depends on the labels alone, and the conflicts only fall, so a
+  # set placed once cannot be kept later and is not placed again.
+  tried <- list(nodes$label)
+  placements <- 0L
   attempt <- function(labels) {
-    trial_nodes <- nodes; trial_sizes <- sizes; trial_texts <- texts
-    for (i in which(!is.na(labels))) {
-      trial_nodes$label[i] <- labels[i]
+    changed <- which(!is.na(labels))
+    trial_nodes <- nodes
+    trial_nodes$label[changed] <- labels[changed]
+    if (any(vapply(tried, identical, logical(1), trial_nodes$label))) return(FALSE)
+    tried[[length(tried) + 1L]] <<- trial_nodes$label
+    placements <<- placements + 1L
+    trial_sizes <- sizes; trial_texts <- texts
+    for (i in changed) {
       trial_texts[[i]] <- grid::textGrob(labels[i], gp = gp)
       trial_sizes[i, ] <- measure(trial_texts[[i]])
     }
-    if (identical(trial_nodes$label, nodes$label)) return(FALSE)
     trial <- .place_labels(trial_nodes, edges, trial_sizes, radius, bounds, line_width,
       arrowheads, outline)
     quality <- conflicts_of(trial_nodes, trial)
@@ -649,12 +661,26 @@
   }
   original <- nodes$label
   original_sizes <- sizes
+  # Narrower blocks rewrap at spaces only; a word is never cut to fit.
+  narrower <- function(i, fraction) .metro_wrap_text(original[i], original_sizes[i, 1L] * fraction,
+    gp, split_words = FALSE)
   for (fraction in c(0.75, 0.5)) {
     if (!current) break
-    # Narrower blocks rewrap at spaces only; a word is never cut to fit.
-    for (i in bad) labels[i] <- .metro_wrap_text(original[i], original_sizes[i, 1L] * fraction,
-      gp, split_words = FALSE)
+    for (i in bad) labels[i] <- narrower(i, fraction)
     attempt(labels)
+  }
+  # One label at a time, the gentler width first for every label. Labels
+  # with the heaviest conflicts go first, in node order among equals.
+  limit <- placements + max_single
+  for (fraction in c(0.75, 0.5)) {
+    weight <- drop(conflicts %*% .label_conflict_weights)
+    for (i in order(-weight, seq_along(weight), method = "radix")) {
+      if (!current || placements >= limit) break
+      if (!any(conflicts[i, ] > 0L)) next
+      labels <- rep(NA_character_, nrow(nodes))
+      labels[i] <- narrower(i, fraction)
+      attempt(labels)
+    }
   }
   list(nodes = nodes, sizes = sizes, texts = texts, placement = placement)
 }
