@@ -467,8 +467,8 @@
       (crossings > 0) * 350 + 50 * crossings + clearance + distance
     choices[[i]] <- list(boxes = boxes, centers = cbind(cx, cy), base = base, rims = rims$rim)
     # More than 3 mm from its own station and nearer another, a label reads
-    # as that station's at a glance, as "Smoking at baseline" beside H and S
-    # did in a 120 mm comparison of gallery 01 (`stray`). A clean slot reads
+    # as that station's at a glance, as "Smoking at baseline" beside H did
+    # in a 120 mm comparison of gallery 01 (`stray`). A clean slot reads
     # as its own and touches no other station or arrow; it may cover the
     # label's own station and arrows, as "Smoking at baseline" covers its
     # square. .label_detour() moves a label from a stray slot to a clean one.

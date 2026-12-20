@@ -217,7 +217,7 @@ test_that("a comparison panel keeps a label off its neighbours when its own stat
   skip_on_cran()
   # In the 48 mm panels of gallery 01's comparison at 120 mm, the cheapest
   # slot for "Smoking at baseline" on two lines in the Adjusted panel lies
-  # 9 mm from D, beside H and S, where it reads as theirs. The label must
+  # 9 mm from D, beside H, where it reads as H's. The label must
   # go elsewhere, over no station but its own. In both panels the reflow
   # puts it on three lines below X and M, where it still reads as theirs and
   # as I's; this test allows that.
