@@ -14,7 +14,9 @@ authors:
     email: me@hamidbulut.com
 version: 0.3.0
 date-released: 2026-12-19
+doi: 10.32614/CRAN.package.metrodag
 license: MIT
+repository-artifact: "https://CRAN.R-project.org/package=metrodag"
 repository-code: "https://github.com/hdbt/metrodag"
 url: "https://hdbt.github.io/metrodag/"
 keywords:

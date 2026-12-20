@@ -487,6 +487,9 @@ These fixes change some figures that earlier versions drew.
   adjustment sets, and analysis views" now draw the highlighted figure, and
   the guide notes that the biasing view does not show over-adjustment.
   Several help pages describe their return values in more detail.
+- `citation("metrodag")` and the README cite the CRAN release by its DOI,
+  doi:10.32614/CRAN.package.metrodag, and link to its CRAN page instead of
+  the GitHub repository. `CITATION.cff` gives the DOI and the CRAN page too.
 
 # metrodag 0.3.0
 
