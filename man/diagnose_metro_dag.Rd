@@ -95,7 +95,10 @@ severity. Errors stop \code{\link[=save_metro_dag]{save_metro_dag()}} and set \c
 do neither. Sizes refer to the export width and height. The \code{suggestion}
 column names the dimension that limits the figure when it is known, except
 for \code{text_bounds}, where it names the width for text off the left or right
-edge and the height for text off the top or bottom.
+edge and the height for text off the top or bottom. In a comparison whose
+panels would be at least 10\% wider in fewer columns, at the same export
+width, the message and \code{suggestion} of the \code{label_} types also give that
+number of columns as \code{ncol}.
 \itemize{
 \item \code{station_overlap} (error): two stations, \code{node} and \code{other_node},
 overlap. Increase the export size or reduce \code{node_size}.

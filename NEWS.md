@@ -228,6 +228,13 @@
   `attr(plot, "metrodag_layout")`.
 - The deprecated `layering = "shortest"` still works, with its warning, but
   is no longer listed among the choices when another value is refused.
+- In a comparison whose panels would be at least 10% wider in fewer columns
+  at the same export width, label warnings also say how many, as in "use
+  fewer columns (`ncol = 1`)", in their message and in the `suggestion`
+  that `diagnose_metro_dag()` reports. Two panels side by side at 120 mm
+  can be 48 mm wide each, and 110 mm wide when stacked. The advice is not
+  given where fewer columns would leave the panels no wider, as under a
+  given export height or the 220 mm limit of automatic heights.
 
 ## Documentation
 

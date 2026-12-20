@@ -161,6 +161,41 @@
   stats::setNames(vapply(keys, function(k) max(c(a[k], b[k]), na.rm = TRUE), numeric(1)), keys)
 }
 
+# The number of columns, fewer than a comparison has, that gives its panels
+# the most room, for the advice on crowded labels: NULL for a single plot,
+# for a comparison in one column or drawn in a cell of a composition, and
+# where no smaller number makes the panel at least 10% wider. `panel` is the
+# panel's size in mm. A panel keeps its aspect ratio and is as large as its
+# cell allows. In k columns a cell is the figure's width, less the gaps
+# between columns, over k, and the figure's height, less the legend and the
+# gaps between rows, over the rows. An automatic export height fits the
+# rows, between 45 and 220 mm (.metro_automatic_height()); any other height
+# stays as it is. The titles and margins around a panel are taken to keep
+# the room they take now.
+.metro_fewer_columns <- function(cfg, panel) {
+  grid <- cfg$comparison
+  if (is.null(grid$panels) || grid$columns < 2L || is.null(cfg$figure_size) ||
+      is.null(cfg$available) || !all(panel > 0)) return(NULL)
+  aspect <- panel[2L] / panel[1L]
+  fixed <- cfg$figure_size - cfg$available
+  width <- grid$columns * cfg$figure_size[1L] + grid$gap * (grid$columns - 1L)
+  height <- grid$rows * cfg$figure_size[2L] + grid$gap * (grid$rows - 1L) + grid$legend
+  automatic <- isTRUE(cfg$export$automatic_height)
+  room <- function(k) {
+    rows <- ceiling(grid$panels / k)
+    across <- (width - grid$gap * (k - 1L)) / k - fixed[1L]
+    page <- if (automatic) .metro_automatic_height(rows * (across * aspect + fixed[2L]) +
+      grid$gap * (rows - 1L) + grid$legend) else height
+    min(across, ((page - grid$legend - grid$gap * (rows - 1L)) / rows - fixed[2L]) / aspect)
+  }
+  rooms <- vapply(seq_len(grid$columns - 1L), room, numeric(1))
+  if (max(rooms) < 1.1 * room(grid$columns)) return(NULL)
+  which.max(rooms)
+}
+
+# The advice to draw a comparison in `columns` columns.
+.metro_columns_advice <- function(columns) sprintf("use fewer columns (`ncol = %d`)", columns)
+
 .metro_point_polyline_distance <- function(point, xy) {
   if (nrow(xy) < 2L) return(sqrt(sum((xy[1L, ] - point)^2)))
   a <- xy[-nrow(xy), , drop = FALSE]; d <- xy[-1L, , drop = FALSE] - a
@@ -1438,6 +1473,9 @@ makeContent.metrodag_grob <- function(x)
   e <- e[order(e$edge_id, e$segment, method = "radix"), , drop = FALSE]
   width <- grid::convertWidth(grid::unit(1, "npc"), "mm", valueOnly = TRUE)
   height <- grid::convertHeight(grid::unit(1, "npc"), "mm", valueOnly = TRUE)
+  # Crowded labels in a comparison may have room in fewer columns; the label
+  # warnings and their suggestions say so (.metro_render_report()).
+  cfg$fewer_columns <- .metro_fewer_columns(cfg, c(width, height))
   if (!is.null(cfg$diagnostic_state)) {
     state <- cfg$diagnostic_state
     state$dimensions <- stats::setNames(grDevices::dev.size("in") * 25.4, c("width", "height"))
@@ -1849,11 +1887,13 @@ makeContent.metrodag_grob <- function(x)
     if (length(hit)) collision <- rbind(collision, cbind(i, hit))
   }
   # Label warnings name the first label and what it meets, and count the
-  # labels affected; the issue rows list every pair.
+  # labels affected; the issue rows list every pair. In a comparison they may
+  # advise fewer columns.
+  fewer <- if (is.null(cfg$fewer_columns)) NULL else .metro_columns_advice(cfg$fewer_columns)
   label_warning <- function(problem, detail, affected) sprintf(
-    "MetroDAG labels %s at this device size. %s%s. %s or shorten labels.", problem, detail,
+    "MetroDAG labels %s at this device size. %s%s. %s%s or shorten labels.", problem, detail,
     if (length(unique(affected)) > 1L) sprintf("; %d labels are affected", length(unique(affected))) else "",
-    size_advice())
+    size_advice(), if (is.null(fewer)) "" else paste0(", ", fewer, ","))
   if (nrow(collision)) report("label_overlap", "warning", label_warning("overlap",
     sprintf("The label of %s overlaps the label of %s", label_nodes[collision[1L, 1L]],
       label_nodes[collision[1L, 2L]]), label_nodes[c(collision)]),
@@ -1904,13 +1944,13 @@ makeContent.metrodag_grob <- function(x)
   ambiguous <- .metro_label_ambiguity(n, placement$boxes, radius, edges = label_edges,
     line_width = cfg$line_width)
   if (nrow(ambiguous)) report("label_association", "warning", sprintf(
-    "The label of %s %s; readers may attach it to the wrong variable. %s, shorten labels, or use label_nudge.",
+    "The label of %s %s; readers may attach it to the wrong variable. %s, %sshorten labels, or use label_nudge.",
     ambiguous$node[1L], switch(ambiguous$relation[1L],
       nearer = sprintf("is nearer station %s than its own station", ambiguous$other_node[1L]),
       closer = sprintf("is nearer station %s than that station's own label", ambiguous$other_node[1L]),
       sprintf("is cut off from its station by arrow %s",
         .metro_arrow_text(ambiguous$from[1L], ambiguous$to[1L]))),
-    size_advice()),
+    size_advice(), if (is.null(fewer)) "" else paste0(fewer, ", ")),
     node = ambiguous$node, other_node = ambiguous$other_node,
     from = ambiguous$from, to = ambiguous$to)
   pairs <- .station_overlap_pairs(n, radius, stroke / 2)
