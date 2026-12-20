@@ -373,7 +373,16 @@
     # Measure association by distance from the station to the label's
     # nearest side, so a long nearby label need not lose to a distant one.
     gap <- sqrt(pmax(0, abs(offsets[, 1L]) - w / 2)^2 + pmax(0, abs(offsets[, 2L]) - h / 2)^2)
-    rims <- .metro_rim_distances(boxes, nodes, radius)
+    # Gaps to the stations' rims as .metro_label_ambiguity() measures them,
+    # without the outline stroke that `radius` includes. They judge whether a
+    # slot reads as another station's, here and against the other labels
+    # (.label_association_cost()), as the report judges it. Measured with
+    # the outline, a gap is shorter by half the outline's width (0.18 mm by
+    # default) at a round station and by up to 1.4 times that at the corner
+    # of a square one, so a slot beside such a corner could pass here and
+    # still be reported, as "Household income" beside its square in gallery
+    # 02 at 85 mm was.
+    rims <- .metro_rim_distances(boxes, nodes, radius - outline)
     association <- numeric(m); ambiguous <- logical(m)
     if (n > 1L) {
       center_distance <- matrix(sqrt((cx - rep(nodes$x, each = m))^2 +
@@ -410,9 +419,7 @@
     # cost more, up to the cost of a route nearly touched, so that clearance
     # alone moves a label by a ring or two at most.
     distance <- pmin(150, 15 * pmax(0, gap - radius[i] - 3)^2)
-    # Gaps to the station's rim as .metro_label_ambiguity() measures them,
-    # without the outline stroke that `radius` includes.
-    rim <- .metro_rim_distances(boxes, nodes[i, , drop = FALSE], radius[i] - outline)$rim[, 1L]
+    rim <- rims$rim[, i]
     # A cut-off label within .metro_cut_off_rim of the rim still reads as its
     # station's and is not reported. Its distance costs at most 60, so one
     # farther out, which is reported, costs at least 90 more with the same

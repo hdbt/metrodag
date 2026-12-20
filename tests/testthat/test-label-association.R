@@ -339,3 +339,29 @@ test_that("the reflow narrows one label when narrowing all of them together does
   expect_identical(issues$message[issues$severity == "error"], character())
   expect_identical(issues$message[grepl("^label_", issues$type) & issues$node %in% "D"], character())
 })
+
+test_that("label placement judges a slot's nearness to other stations as the report does", {
+  skip_on_cran()
+  # The placement measured gaps to the outer edge of a station's outline, and
+  # the report to the middle of the outline, which is farther by up to 1.4
+  # times half its width at the corner of a square station. In gallery 02,
+  # "Household income" took a slot beside its square that passed the
+  # placement and that the report read as nearer the station of N or X: at
+  # 85 mm the gaps were 1.13 mm to I and 0.65 mm to N for the placement, and
+  # 1.39 mm and 0.83 mm for the report. That happened at 80, 85, 95 and
+  # 100 mm on its own and at 160 to 180 mm in the comparison; now no label
+  # reads as another station's at any of those widths. Drawn on base pdf(),
+  # for the reason given in the comparison test above.
+  testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
+  example <- .metro_gallery_examples[[2L]]
+  roles <- example[intersect(names(example), c("exposure", "outcome", "adjusted", "unobserved"))]
+  single <- do.call(metro_dag, c(list(example$edges, labels = example$labels), roles))
+  comparison <- compare_metro_dags(example$edges, list(Adjusted = roles,
+    Crude = list(exposure = example$exposure, outcome = example$outcome)), labels = example$labels)
+  for (case in list(list(single, 85), list(single, 100), list(comparison, 170), list(comparison, 180))) {
+    issues <- diagnose_metro_dag(case[[1L]], width = case[[2L]], device = "pdf")$issues
+    expect_identical(issues$message[issues$severity == "error"], character())
+    expect_identical(issues$message[issues$type == "label_association"], character(),
+      label = paste("label_association issues at", case[[2L]], "mm"))
+  }
+})

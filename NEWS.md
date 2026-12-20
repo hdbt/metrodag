@@ -49,6 +49,16 @@
   takes about 5% longer in all, nearly all of it in gallery 06, where each
   drawing tries about four more placements, keeps none, and takes up to
   0.8 s longer. None of the committed figures changes.
+- Label placement now judges whether a slot reads as another station's as
+  the diagnostics do, from the middle of each station's outline rather than
+  its outer edge. A slot beside the corner of a square (adjusted) station
+  could pass placement and still be reported: in gallery 02 at most widths
+  from 80 to 100 mm, and in its two-column comparison at 160 to 180 mm,
+  "Household income" was reported as nearer another station. It now lies
+  at its own station, as it already did at 90 mm and in the comparison's
+  other panel, at most widths over the edge of the station, which is
+  reported as a label over its own station. None of the committed figures
+  changes.
 
 ## New features
 
