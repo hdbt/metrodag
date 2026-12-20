@@ -9,6 +9,7 @@ bibentry(
   author = person("Hamid", "Bulut"),
   year = year,
   note = paste("R package version", meta$Version),
-  url = "https://github.com/hdbt/metrodag",
+  doi = "10.32614/CRAN.package.metrodag",
+  url = "https://CRAN.R-project.org/package=metrodag",
   header = "To cite metrodag in publications use:"
 )

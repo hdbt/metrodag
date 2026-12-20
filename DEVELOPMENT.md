@@ -116,10 +116,10 @@ that branch, not from `main`.
    - merge the release branch into `main`, keeping `main`'s development
      version.
 
-CRAN published 0.3.0, the first release, on 2026-12-19. One step from that
-release is still open: add the CRAN DOI (`10.32614/CRAN.package.metrodag`) to
-`CITATION.cff` and `inst/CITATION` once it resolves at doi.org, which it did
-not on the day of publication.
+CRAN published 0.3.0, the first release, on 2026-12-19. Its CRAN DOI,
+`10.32614/CRAN.package.metrodag`, resolved at doi.org from 2026-12-20, a day
+after publication. `inst/CITATION`, `CITATION.cff` and the README citation
+give it, with the CRAN page as the citation's URL.
 
 ## 2026-10-27 — stationary route steps and degenerate-edge diagnostics
 

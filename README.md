@@ -335,7 +335,7 @@ file for details.
 If you use this package in your research, please cite:
 
 ```text
-Bulut H (2026). metrodag: Monotone Schematic Layouts for Directed Acyclic Graphs. R package version 0.3.0, https://github.com/hdbt/metrodag.
+Bulut H (2026). metrodag: Monotone Schematic Layouts for Directed Acyclic Graphs. doi:10.32614/CRAN.package.metrodag, R package version 0.3.0, https://CRAN.R-project.org/package=metrodag.
 ```
 
 A BibTeX entry for LaTeX users is:
@@ -346,7 +346,8 @@ A BibTeX entry for LaTeX users is:
   author = {Hamid Bulut},
   year   = {2026},
   note   = {R package version 0.3.0},
-  url    = {https://github.com/hdbt/metrodag}
+  doi    = {10.32614/CRAN.package.metrodag},
+  url    = {https://CRAN.R-project.org/package=metrodag}
 }
 ```
 
