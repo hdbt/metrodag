@@ -90,6 +90,27 @@ test_that("exported compositions keep every panel and stay strict", {
   expect_true(file.exists(file))
 })
 
+# Draw on an svglite page of `width` x `height` mm written to `file`, and
+# return the warnings. patchwork's print() drops an error raised while it
+# draws, and R 4.6.0 to 4.6.2 leave the device locked after one, so a
+# MetroDAG panel too small for its cell warns instead, and closing the
+# device never warns.
+.composition_warned <- function(file, draw, width = 80, height = 40) {
+  svglite::svglite(file, width = width / 25.4, height = height / 25.4)
+  device <- grDevices::dev.cur()
+  on.exit(if (device %in% grDevices::dev.list()) grDevices::dev.off(device))
+  warnings <- list()
+  withCallingHandlers(draw(), warning = function(w) {
+    warnings[[length(warnings) + 1L]] <<- w
+    invokeRestart("muffleWarning")
+  })
+  expect_no_warning(grDevices::dev.off(device))
+  warnings
+}
+
+# The text elements of an SVG file written by svglite.
+.composition_texts <- function(file) sub("^<text .*>(.*)</text>$", "\\1", .svg_primitives(file, "text"))
+
 test_that("a printed composition says when a figure placed with as_metro_grob() is incomplete", {
   skip_if_not_installed("patchwork")
   skip_if_not_installed("svglite")
@@ -99,23 +120,10 @@ test_that("a printed composition says when a figure placed with as_metro_grob() 
   placed <- function() patchwork::wrap_elements(full = as_metro_grob(dense))
   file <- tempfile(fileext = ".svg")
   on.exit(unlink(file), add = TRUE)
-  # Draw on a page of 80 x 40 mm, where the cell of the dense example is too
-  # small for its arrows, and return the warnings. patchwork's print() drops
-  # an error raised while it draws, and R 4.6.0 to 4.6.2 leave the device
-  # locked after one, so the figure warns instead and closing never warns.
-  warned <- function(draw) {
-    svglite::svglite(file, width = 80 / 25.4, height = 40 / 25.4)
-    device <- grDevices::dev.cur()
-    on.exit(if (device %in% grDevices::dev.list()) grDevices::dev.off(device))
-    warnings <- list()
-    withCallingHandlers(draw(), warning = function(w) {
-      warnings[[length(warnings) + 1L]] <<- w
-      invokeRestart("muffleWarning")
-    })
-    expect_no_warning(grDevices::dev.off(device))
-    warnings
-  }
-  texts <- function() sub("^<text .*>(.*)</text>$", "\\1", .svg_primitives(file, "text"))
+  # On a page of 80 x 40 mm, the cell of the dense example is too small for
+  # its arrows.
+  warned <- function(draw) .composition_warned(file, draw)
+  texts <- function() .composition_texts(file)
   # CRAN checks one order; in the other, patchwork draws the figure last.
   compositions <- list(placed() + scatter, scatter + placed())
   if (.test_on_cran()) compositions <- compositions[1L]
@@ -144,6 +152,62 @@ test_that("a printed composition says when a figure placed with as_metro_grob() 
     class = "metrodag_render_error")
   expect_false(file.exists(file))
   expect_false(diagnose_metro_dag(composed, width = 80, height = 40)$ok)
+})
+
+test_that("a MetroDAG plot added to a printed composition, or drawn from ggplotGrob(), says when it is incomplete", {
+  skip_if_not_installed("patchwork")
+  skip_if_not_installed("svglite")
+  dense <- metro_dag(.composition_dense(), labels = FALSE, legend = FALSE)
+  scatter <- ggplot2::ggplot(data.frame(x = 1:3, y = 1:3), ggplot2::aes(x, y)) +
+    ggplot2::geom_point() + ggplot2::labs(title = "Scatter")
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  texts <- function() .composition_texts(file)
+  incomplete <- paste0("^A MetroDAG plot drawn in a composition or from ggplotGrob\\(\\) is incomplete: ",
+    "[0-9]+ drawing problems at this size; the figure was drawn without the affected elements\\. First: ")
+  # patchwork's print() draws the plot, not metrodag, so its problems are
+  # not collected; the plot warns once it is drawn, and is marked. CRAN
+  # checks one order; in the other, patchwork draws the plot last.
+  compositions <- list(dense + scatter, scatter + dense)
+  if (.test_on_cran()) compositions <- compositions[1L]
+  for (composed in compositions) {
+    warnings <- .composition_warned(file, function() print(composed))
+    expect_length(warnings, 1L)
+    expect_s3_class(warnings[[1L]], "metrodag_render_warning")
+    expect_match(conditionMessage(warnings[[1L]]), incomplete)
+    expect_true(all(warnings[[1L]]$issues$severity == "error"))
+    expect_true(any(startsWith(texts(), "Incomplete:")))
+    expect_false(any(grepl("on_error", texts(), fixed = TRUE)))
+    expect_true("Scatter" %in% texts())
+    expect_lt(.svg_arrowheads(file), igraph::ecount(.composition_dense()$graph))
+  }
+  # A table from ggplotGrob(), as gridExtra::grid.arrange() and
+  # cowplot::plot_grid() draw it, behaves the same way.
+  drawn <- .composition_warned(file, function() grid::grid.draw(ggplot2::ggplotGrob(dense)), 40, 40)
+  expect_length(drawn, 1L)
+  expect_match(conditionMessage(drawn[[1L]]), incomplete)
+  missing <- igraph::ecount(.composition_dense()$graph) - .svg_arrowheads(file)
+  expect_gt(missing, 1L)
+  expect_identical(texts(), sprintf("Incomplete: %d arrows not drawn", missing))
+  # A plot with on_error = "warn" warns and is marked as it is anywhere else.
+  tolerant <- metro_dag(.composition_dense(), labels = FALSE, legend = FALSE, on_error = "warn")
+  lenient <- .composition_warned(file, function() grid::grid.draw(ggplot2::ggplotGrob(tolerant)), 40, 40)
+  expect_length(lenient, 1L)
+  expect_match(conditionMessage(lenient[[1L]]), paste0("^[0-9]+ drawing problems at this size; the figure ",
+    "was drawn without the affected elements \\(on_error = \"warn\"\\)\\. First: "))
+  expect_identical(paste(texts(), collapse = " "),
+    sprintf("Incomplete: %d arrows not drawn (on_error = \"warn\")", missing))
+  # Printed alone, the plot still stops, and the composition's export and
+  # diagnostics stay strict.
+  expect_error(.composition_warned(file, function() print(dense), 40, 40), "drawing problems",
+    class = "metrodag_render_error")
+  expect_identical(texts(), character())
+  if (.test_on_cran()) return(invisible())
+  unlink(file)
+  expect_error(save_metro_dag(file, dense + scatter, width = 80, height = 40), "drawing problems",
+    class = "metrodag_render_error")
+  expect_false(file.exists(file))
+  expect_false(diagnose_metro_dag(dense + scatter, width = 80, height = 40)$ok)
 })
 
 test_that("on_error = 'warn' draws what fits while exports stay strict", {

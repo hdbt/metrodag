@@ -226,7 +226,7 @@ test_that("knitr saves no blank image for a figure that an error stopped entirel
   expect_length(warnings, 0L)
 })
 
-test_that("a knitted composition keeps its figure and says that a placed figure is incomplete", {
+test_that("a knitted composition keeps its figure and says that a MetroDAG panel is incomplete", {
   skip_if_not_installed("knitr")
   skip_if_not_installed("patchwork")
   directory <- tempfile()
@@ -243,14 +243,18 @@ test_that("a knitted composition keeps its figure and says that a placed figure 
   # patchwork prints the composition. An error raised while it draws would
   # be dropped, and nothing would be recorded for knitr to save. knitr draws
   # the figure again to save it, and the composition warns again there.
-  output <- suppressWarnings(knitr::knit(text = c("```{r small, fig.width = 3, fig.height = 1.5}",
-    "patchwork::wrap_elements(full = as_metro_grob(dense)) + patchwork::plot_spacer()", "```"),
+  output <- suppressWarnings(knitr::knit(text = c(
+    "```{r placed, fig.width = 3, fig.height = 1.5}",
+    "patchwork::wrap_elements(full = as_metro_grob(dense)) + patchwork::plot_spacer()", "```",
+    "```{r direct, fig.width = 3, fig.height = 1.5}", "dense + patchwork::plot_spacer()", "```"),
     envir = environment(), quiet = TRUE))
   output <- gsub("\n## ", " ", paste(output, collapse = "\n"), fixed = TRUE)
   expect_match(output, "Warning: A figure placed with as_metro_grob() is incomplete: ", fixed = TRUE)
+  expect_match(output, "Warning: A MetroDAG plot drawn in a composition or from ggplotGrob() is incomplete: ",
+    fixed = TRUE)
   expect_match(output, "the figure was drawn without the affected elements", fixed = TRUE)
   expect_false(grepl("Error", output, fixed = TRUE))
-  expect_length(list.files(directory), 1L)
+  expect_length(list.files(directory), 2L)
 })
 
 test_that("a grob from as_metro_grob() raises its problems after drawing", {

@@ -51,13 +51,14 @@
   }
   condition <- structure(list(message = message, call = NULL, issues = issues),
     class = c(paste0("metrodag_render_", severity), severity, "condition"))
-  if (severity == "error" && !identical(config$on_error, "warn")) stop(condition)
-  # In warn mode, collect drawing errors and report them once per render.
+  # A drawing that goes ahead (see .metro_grob_content()) collects its
+  # errors and reports them once per render.
   if (severity == "error" && !is.null(config$warn_collector)) {
     collector <- config$warn_collector
     collector$issues[[length(collector$issues) + 1L]] <- issues
     return(invisible(NULL))
   }
+  if (severity == "error" && !identical(config$on_error, "warn")) stop(condition)
   warning(condition)
 }
 
@@ -372,8 +373,10 @@
   invisible(result)
 }
 
-# How a warning names a figure that grid draws as part of another grob.
+# How a warning names a figure that grid draws as part of another grob, and
+# a plot that something other than metrodag draws (see .metro_grob_content()).
 .metro_nested_figure <- "A figure placed with as_metro_grob()"
+.metro_foreign_figure <- "A MetroDAG plot drawn in a composition or from ggplotGrob()"
 
 # Whether a figure whose automatic height was limited to 220 mm would fit if
 # it were taller: its panels estimated a taller figure, or every error is one

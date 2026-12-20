@@ -1429,6 +1429,11 @@ makeContent.metrodag_grob <- function(x)
 
 .metro_grob_content <- function(x) {
   n <- x$nodes; e <- x$edges; cfg <- x$config
+  # A plot that metrodag draws has a state that collects its problems (see
+  # .metro_draw_collected()). One without a state is drawn by something
+  # else: patchwork, gridExtra or cowplot drawing a composition, or grid
+  # drawing a table from ggplotGrob().
+  foreign <- is.null(cfg$diagnostic_state)
   cfg$diagnostic_state <- .metro_live_state(cfg$diagnostic_state)
   # Ports use matrix row names. Private integer IDs keep empty labels and
   # distinct numbers with identical printed representations separate.
@@ -1444,7 +1449,13 @@ makeContent.metrodag_grob <- function(x)
     state$panels[[length(state$panels) + 1L]] <- data.frame(
       panel = cfg$diagnostic_panel, width = width, height = height)
   }
-  if (identical(cfg$on_error, "warn") && is.null(cfg$diagnostic_state)) {
+  # A drawing that goes ahead without a state collects its errors here, and
+  # raises them as one warning once it is built: with on_error = "warn", and
+  # in a `foreign` drawing whatever on_error. An error raised there would
+  # stop the grob around this one half drawn, and patchwork's print() drops
+  # such errors without a word. A plot that metrodag drew, replayed at
+  # another size, has a closed state and still stops.
+  if ((identical(cfg$on_error, "warn") || foreign) && is.null(cfg$diagnostic_state)) {
     cfg$warn_collector <- new.env(parent = emptyenv())
     cfg$warn_collector$issues <- list()
   }
@@ -1942,10 +1953,10 @@ makeContent.metrodag_grob <- function(x)
   # effect", and no warning stays with a saved file, a knitr figure or a
   # preview saved from the plot pane. A strict drawing with such problems
   # raises an error instead, and its export writes nothing, unless it is
-  # `nested`: drawn as part of another grob, it only warns (see
-  # .metro_draw_collected()), and is marked too.
+  # `nested` (drawn as part of another grob, see .metro_draw_collected()) or
+  # `foreign`: it then only warns, and is marked too.
   tolerant <- identical(cfg$on_error, "warn")
-  stamp <- if (tolerant || isTRUE(cfg$nested)) .metro_incomplete_text(
+  stamp <- if (tolerant || isTRUE(cfg$nested) || foreign) .metro_incomplete_text(
     length(edge_ids) - drawn_edges, sum(outside_nodes), length(unique(c(pairs))), tolerant)
   if (!is.null(stamp)) {
     covers <- function(box) c(length(.metro_label_station_hits(n, box, radius, stroke / 2)),
@@ -1957,10 +1968,11 @@ makeContent.metrodag_grob <- function(x)
   }
   if (!is.null(cfg$warn_collector) && length(cfg$warn_collector$issues)) {
     issues <- do.call(rbind, cfg$warn_collector$issues)
-    warning(structure(list(message = sprintf(
-      "%d drawing problem%s at this size; the figure was drawn without the affected elements (on_error = \"warn\"). First: %s",
-      nrow(issues), if (nrow(issues) == 1L) "" else "s", issues$message[1L]),
-      call = NULL, issues = issues),
+    message <- sprintf("%d drawing problem%s at this size; the figure was drawn without the affected elements%s. First: %s",
+      nrow(issues), if (nrow(issues) == 1L) "" else "s",
+      if (tolerant) " (on_error = \"warn\")" else "", issues$message[1L])
+    if (!tolerant) message <- paste0(.metro_foreign_figure, " is incomplete: ", message)
+    warning(structure(list(message = message, call = NULL, issues = issues),
       class = c("metrodag_render_warning", "warning", "condition")))
   }
   routes <- if (length(drawn_routes)) do.call(rbind, drawn_routes) else

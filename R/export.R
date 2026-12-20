@@ -1573,7 +1573,10 @@ makeContent.metrodag_measure_grob <- function(x) {
 #' and patchwork's `print()` method drops such errors without a message. A
 #' figure too small for its cell is drawn as `on_error = "warn"` draws it,
 #' with what fits and marked in one corner (for example "Incomplete: 2
-#' arrows not drawn"), and the warning says that it is incomplete. A figure
+#' arrows not drawn"), and the warning says that it is incomplete. A
+#' MetroDAG plot added to a composition directly, when the composition is
+#' printed, and one drawn from `ggplot2::ggplotGrob()` are drawn and
+#' reported the same way. A figure
 #' that cannot be drawn at all, because a layer added to it fails, say,
 #' leaves its cell empty, and the warning gives the error.
 #' [save_metro_dag()] still refuses such a composition, and
