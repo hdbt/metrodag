@@ -218,9 +218,9 @@ test_that("a comparison panel keeps a label off its neighbours when its own stat
   # In the 48 mm panels of gallery 01's comparison at 120 mm, the cheapest
   # slot for "Smoking at baseline" on two lines in the Adjusted panel lies
   # 9 mm from D, beside H and S, where it reads as theirs. The label must
-  # go elsewhere, over no station but its own. The reflow puts it on three
-  # lines below X and M, where it still reads as theirs, and in the Crude
-  # panel as I's too; this test allows that.
+  # go elsewhere, over no station but its own. In both panels the reflow
+  # puts it on three lines below X and M, where it still reads as theirs and
+  # as I's; this test allows that.
   # No slot in these panels reads as D's without covering D itself, whatever
   # the other labels do. I and H stand 7.7 mm below and above D, and X as far
   # to its right, with their arrows in between. That leaves the strip between
@@ -243,7 +243,7 @@ test_that("a comparison panel keeps a label off its neighbours when its own stat
   # that metrodag declares and their dependencies. On Linux, png() asks for
   # Helvetica, which fontconfig usually matches with a font of the same
   # widths, while ragg takes fontconfig's default sans, such as DejaVu Sans,
-  # whose wider text puts the label over station I in the Crude panel.
+  # whose wider text puts the label over station I in both panels.
   testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
   example <- .metro_gallery_examples[[1L]]
   roles <- example[intersect(names(example), c("exposure", "outcome", "adjusted", "unobserved"))]
