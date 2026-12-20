@@ -51,13 +51,14 @@
   }
   condition <- structure(list(message = message, call = NULL, issues = issues),
     class = c(paste0("metrodag_render_", severity), severity, "condition"))
-  if (severity == "error" && !identical(config$on_error, "warn")) stop(condition)
-  # In warn mode, collect drawing errors and report them once per render.
+  # A drawing that goes ahead (see .metro_grob_content()) collects its
+  # errors and reports them once per render.
   if (severity == "error" && !is.null(config$warn_collector)) {
     collector <- config$warn_collector
     collector$issues[[length(collector$issues) + 1L]] <- issues
     return(invisible(NULL))
   }
+  if (severity == "error" && !identical(config$on_error, "warn")) stop(condition)
   warning(condition)
 }
 
@@ -294,7 +295,13 @@
 # save_metro_dag() gives the `units` of its arguments, in which a figure's
 # whole size need is stated, and a `hint` (from .metro_units_hint()) for the
 # end of an error that a larger figure can clear (.metro_size_issue_types).
-.metro_draw_collected <- function(plot, draw, limited = NULL, rethrow = FALSE, units = "mm", hint = "") {
+# A figure that is `nested`, drawn by grid as part of another grob (see
+# grid.draw.metrodag_plot_grob()), never stops: an error raised here would
+# leave the other grob half drawn, and patchwork would drop the error
+# without a word. Its panels mark what they leave out, as on_error = "warn"
+# does, and the error is raised as a warning that says so.
+.metro_draw_collected <- function(plot, draw, limited = NULL, rethrow = FALSE, units = "mm", hint = "",
+  nested = FALSE) {
   state <- new.env(parent = emptyenv())
   state$issues <- list(); state$strict <- character(); state$count <- 0L
   # Replays of the display list must not report to this state any more.
@@ -306,10 +313,17 @@
     if (!identical(params$config$on_error, "warn")) state$strict <- c(state$strict, panel)
     params$config$diagnostic_state <- state
     params$config$diagnostic_panel <- panel
+    if (nested) params$config$nested <- TRUE
     params
   })
   result <- draw(plot)
   if (is.function(limited)) limited <- limited()
+  if (length(state$fatal) && nested) {
+    warning(structure(list(message = paste(.metro_nested_figure, "was not drawn:", state$fatal[1L]),
+      call = NULL, issues = do.call(rbind, state$issues)),
+      class = c("metrodag_render_warning", "warning", "condition")))
+    return(invisible(result))
+  }
   if (length(state$fatal)) {
     if (rethrow && !is.null(state$fatal_condition)) stop(state$fatal_condition)
     # Panels too narrow to draw are a size problem too.
@@ -335,12 +349,14 @@
   errors <- issues[issues$severity == "error", , drop = FALSE]
   if (!nrow(errors)) return(invisible(result))
   strict <- any(errors$panel %in% state$strict) || (anyNA(errors$panel) && length(state$strict) > 0L)
+  stops <- strict && !nested
   # Text off the page is drawn as it is; only arrows and stations are left out.
   text <- errors$type == "text_bounds"
-  message <- summary(errors, "drawing problem", if (strict) "" else if (all(text))
-    "; the figure was drawn with that text off the page (on_error = \"warn\")" else if (any(text))
-    "; the figure was drawn without the affected elements, and with the text off the page (on_error = \"warn\")" else
-    "; the figure was drawn without the affected elements (on_error = \"warn\")")
+  message <- summary(errors, "drawing problem", if (stops) "" else paste0(if (all(text))
+    "; the figure was drawn with that text off the page" else if (any(text))
+    "; the figure was drawn without the affected elements, and with the text off the page" else
+    "; the figure was drawn without the affected elements", if (!strict) " (on_error = \"warn\")"))
+  if (strict && nested) message <- paste0(.metro_nested_figure, " is incomplete: ", message)
   # The note on a limited automatic height gives the whole figure's need.
   # The panels estimate the size that their arrows and stations need, which
   # need not bring back text that runs off the page.
@@ -351,11 +367,16 @@
   if (note) message <- paste(message, .metro_height_note(limited, state$min_size))
   if (any(errors$type %in% .metro_size_issue_types)) message <- paste0(message, hint)
   condition <- structure(list(message = message, call = NULL, issues = errors),
-    class = c(if (strict) c("metrodag_render_error", "error") else
+    class = c(if (stops) c("metrodag_render_error", "error") else
       c("metrodag_render_warning", "warning"), "condition"))
-  if (strict) stop(condition) else warning(condition)
+  if (stops) stop(condition) else warning(condition)
   invisible(result)
 }
+
+# How a warning names a figure that grid draws as part of another grob, and
+# a plot that something other than metrodag draws (see .metro_grob_content()).
+.metro_nested_figure <- "A figure placed with as_metro_grob()"
+.metro_foreign_figure <- "A MetroDAG plot drawn in a composition or from ggplotGrob()"
 
 # Whether a figure whose automatic height was limited to 220 mm would fit if
 # it were taller: its panels estimated a taller figure, or every error is one

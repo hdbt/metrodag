@@ -206,6 +206,10 @@
 #'   drawing is marked in one corner, for example "Incomplete: 2 arrows not
 #'   drawn", so that it cannot pass for the complete figure.
 #'   [save_metro_dag()] stops unless it is given `on_error = "warn"` too.
+#'   In a patchwork composition that is printed, drawn from
+#'   `ggplot2::ggplotGrob()`, or placed with [as_metro_grob()] inside another
+#'   grob, a plot is drawn and marked that way whatever `on_error`, and
+#'   warns (see [as_metro_grob()]).
 #'   Text that runs off the page, such as a legend wider than a small
 #'   preview, is drawn as it is: printing only warns about it, whatever
 #'   `on_error`, and [save_metro_dag()] stops for it unless given

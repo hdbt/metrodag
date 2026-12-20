@@ -425,6 +425,9 @@ if (combined_report$ok) save_metro_dag("combined.pdf", combined,
 `save_metro_dag()` and `diagnose_metro_dag()` check every MetroDAG panel of a
 composition as strictly as a single figure; give them the composition's
 height, since automatic height applies only to single figures and comparisons.
+Printing or knitting a composition is not as strict: a MetroDAG plot too small
+for its cell is drawn without the arrows and stations that do not fit, marked
+"Incomplete" in one corner, with a warning.
 
 Text is measured where the device draws it, so the text of every plot in a
 composition, and the composition's own titles, are measured against the

@@ -159,6 +159,30 @@
   `ggplot2::ggsave()` of one whose last plot is a MetroDAG plot. A label
   that reaches past the margin but stays on the page is still a
   `label_bounds` warning.
+- A MetroDAG plot too small for its cell in a figure that metrodag does not
+  draw itself only warns. That is a plot added directly to a patchwork
+  composition that is printed, knitted, or saved with `ggplot2::ggsave()`
+  when its last plot is another plot; a plot drawn from
+  `ggplot2::ggplotGrob()`, as `gridExtra::grid.arrange()` and
+  `cowplot::plot_grid()` draw it; and a plot or comparison placed with
+  `as_metro_grob()` inside another grob, such as a patchwork composition,
+  `gridExtra::grid.arrange()` or a `gTree`. Such a plot is drawn as
+  `on_error = "warn"` draws it, with what fits and a mark such as
+  "Incomplete: 2 arrows not drawn" in one corner, and the warning says that
+  it is incomplete. A figure placed with `as_metro_grob()` that cannot be
+  drawn at all leaves its cell empty, and the warning gives the error.
+  These plots used to raise an error while the figure around them was
+  drawn. patchwork's `print()` method drops such errors, so a printed
+  composition lost the arrows of that plot, and every plot that patchwork
+  draws after it, without a word about them: one that started with such a
+  plot printed as a blank page. A knitted composition lost its whole
+  figure, and, with R 4.6, closing the device afterwards warned "Killing
+  locked device". With `gridExtra::grid.arrange()` and in a `gTree` the
+  error did reach the user, and is now a warning. A plot printed or drawn
+  on its own still stops, and so do `grid::grid.draw()` and
+  `ggplot2::ggsave()` of a composition whose last plot is a MetroDAG plot;
+  `save_metro_dag()` and `diagnose_metro_dag()` treat a composition as
+  before: the export is refused, and every panel's problems are reported.
 - Text outside Latin-1, such as subscript digits or Chinese, Hebrew or
   Arabic script, gives a `text_glyph` warning when the device may draw it
   wrongly. The warning names the characters and says what the device does
@@ -279,9 +303,6 @@
   while keeping its padding.
 - The vignettes and NEWS no longer link to files that are not in the
   package.
-- `?as_metro_grob` now says that closing the device after a composition
-  too small for one of its panels warns "Killing locked device" only with
-  R 4.6.
 - The help for `adjusted` says that the "Adjusted for:" subtitle restates
   the set and does not check it; the help for `edge_style` says that a
   reused layout does not keep arrow styles. `?layout_metro_dag` lists the

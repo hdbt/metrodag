@@ -226,6 +226,37 @@ test_that("knitr saves no blank image for a figure that an error stopped entirel
   expect_length(warnings, 0L)
 })
 
+test_that("a knitted composition keeps its figure and says that a MetroDAG panel is incomplete", {
+  skip_if_not_installed("knitr")
+  skip_if_not_installed("patchwork")
+  directory <- tempfile()
+  dir.create(directory)
+  options <- knitr::opts_chunk$get()
+  previous <- ggplot2::last_plot()
+  on.exit({
+    knitr::opts_chunk$set(options)
+    ggplot2::set_last_plot(previous)
+    unlink(directory, recursive = TRUE)
+  }, add = TRUE)
+  knitr::opts_chunk$set(dev = "png", fig.path = paste0(directory, "/plot-"))
+  dense <- metro_dag(.test_dense(), labels = FALSE, legend = FALSE)
+  # patchwork prints the composition. An error raised while it draws would
+  # be dropped, and nothing would be recorded for knitr to save. knitr draws
+  # the figure again to save it, and the composition warns again there.
+  output <- suppressWarnings(knitr::knit(text = c(
+    "```{r placed, fig.width = 3, fig.height = 1.5}",
+    "patchwork::wrap_elements(full = as_metro_grob(dense)) + patchwork::plot_spacer()", "```",
+    "```{r direct, fig.width = 3, fig.height = 1.5}", "dense + patchwork::plot_spacer()", "```"),
+    envir = environment(), quiet = TRUE))
+  output <- gsub("\n## ", " ", paste(output, collapse = "\n"), fixed = TRUE)
+  expect_match(output, "Warning: A figure placed with as_metro_grob() is incomplete: ", fixed = TRUE)
+  expect_match(output, "Warning: A MetroDAG plot drawn in a composition or from ggplotGrob() is incomplete: ",
+    fixed = TRUE)
+  expect_match(output, "the figure was drawn without the affected elements", fixed = TRUE)
+  expect_false(grepl("Error", output, fixed = TRUE))
+  expect_length(list.files(directory), 2L)
+})
+
 test_that("a grob from as_metro_grob() raises its problems after drawing", {
   dense <- metro_dag(.test_dense(), labels = FALSE, legend = FALSE)
   opened <- .test_open_pdf(0.6, 0.6)
@@ -240,6 +271,111 @@ test_that("a grob from as_metro_grob() raises its problems after drawing", {
   # Where it fits, it draws without a message.
   opened <- .test_open_pdf(7, 5)
   expect_no_warning(grid::grid.draw(as_metro_grob(metro_dag(metrodag_examples("chain")))))
+  .test_close_quietly(opened)
+})
+
+test_that("a grob from as_metro_grob() drawn inside another grob warns and marks what it leaves out", {
+  skip_if_not_installed("svglite")
+  dense <- metro_dag(.test_dense(), labels = FALSE, legend = FALSE)
+  tolerant <- metro_dag(.test_dense(), labels = FALSE, legend = FALSE, on_error = "warn")
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  # Draw `grob` on a page 40 mm square and return the conditions it raises.
+  # No error is raised while another grob draws, which R 4.6.0 to 4.6.2
+  # answer with a locked device, so closing the device never warns.
+  drawn <- function(grob, ...) {
+    svglite::svglite(file, width = 40 / 25.4, height = 40 / 25.4)
+    device <- grDevices::dev.cur()
+    on.exit(if (device %in% grDevices::dev.list()) grDevices::dev.off(device))
+    conditions <- list()
+    keep <- function(condition) conditions[[length(conditions) + 1L]] <<- condition
+    withCallingHandlers(tryCatch(grid::grid.draw(grob, ...), error = keep),
+      warning = function(w) { keep(w); invokeRestart("muffleWarning") })
+    expect_no_warning(grDevices::dev.off(device))
+    conditions
+  }
+  # The text in the file: these figures have no labels, titles or legend.
+  texts <- function() gsub("&quot;|&#34;", "\"",
+    sub("^<text .*>(.*)</text>$", "\\1", .svg_primitives(file, "text")))
+  incomplete <- paste0("^A figure placed with as_metro_grob\\(\\) is incomplete: [0-9]+ drawing problems ",
+    "at this size; the figure was drawn without the affected elements\\. First: ")
+  # On its own the grob stops once it is drawn, and marks nothing.
+  alone <- drawn(as_metro_grob(dense))
+  expect_length(alone, 1L)
+  expect_s3_class(alone[[1L]], "metrodag_render_error")
+  expect_identical(texts(), character())
+  strict <- .svg_primitives(file)
+  missing <- igraph::ecount(.test_dense()$graph) - .svg_arrowheads(file)
+  expect_gt(missing, 1L)
+  # As the child of a gTree it warns of the same problems, and the grob that
+  # the tree draws after it is drawn too.
+  tree <- function(plot) grid::gTree(children = grid::gList(as_metro_grob(plot), grid::textGrob("after")))
+  inside <- drawn(tree(dense))
+  expect_length(inside, 1L)
+  expect_s3_class(inside[[1L]], "metrodag_render_warning")
+  expect_match(conditionMessage(inside[[1L]]), incomplete)
+  expect_identical(inside[[1L]]$issues, alone[[1L]]$issues)
+  # The figure says what is missing, as one drawn with on_error = "warn"
+  # does, and the mark is drawn over the same figure.
+  expect_identical(texts(), c(sprintf("Incomplete: %d arrows not drawn", missing), "after"))
+  marked <- .svg_primitives(file)
+  expect_identical(marked[marked %in% strict], strict)
+  expect_true(all(grepl("^<(rect|text) ", marked[!marked %in% strict])))
+  # A tolerant plot warns and is marked as it is anywhere else.
+  lenient <- drawn(tree(tolerant))
+  expect_length(lenient, 1L)
+  expect_match(conditionMessage(lenient[[1L]]), paste0("^[0-9]+ drawing problems at this size; the figure was ",
+    "drawn without the affected elements \\(on_error = \"warn\"\\)\\. First: "))
+  expect_identical(paste(texts(), collapse = " "),
+    sprintf("Incomplete: %d arrows not drawn (on_error = \"warn\") after", missing))
+  # Grid draws the cells of a table and the children of a tree without
+  # recording them, which is what tells the grob that it is part of another.
+  table <- gtable::gtable_add_grob(gtable::gtable(grid::unit(1, "null"), grid::unit(1, "null")),
+    as_metro_grob(dense), 1L, 1L)
+  for (conditions in list(drawn(table), drawn(as_metro_grob(dense), recording = FALSE))) {
+    expect_length(conditions, 1L)
+    expect_match(conditionMessage(conditions[[1L]]), incomplete)
+    expect_identical(texts(), sprintf("Incomplete: %d arrows not drawn", missing))
+  }
+  # Where the figure fits, there is neither a message nor a mark.
+  svglite::svglite(file, width = 7, height = 5)
+  device <- grDevices::dev.cur()
+  expect_no_warning(grid::grid.draw(tree(dense)))
+  grDevices::dev.off(device)
+  expect_identical(texts(), "after")
+})
+
+test_that("a comparison placed with as_metro_grob() warns inside another grob", {
+  co <- compare_metro_dags(.test_dense(), list(list(), list()), labels = FALSE)
+  tree <- grid::gTree(children = grid::gList(as_metro_grob(co)))
+  opened <- .test_open_pdf(1.2, 0.8)
+  warning <- tryCatch(grid::grid.draw(tree), warning = function(w) w)
+  expect_s3_class(warning, "metrodag_render_warning")
+  expect_match(conditionMessage(warning), paste0("^A figure placed with as_metro_grob\\(\\) is incomplete: ",
+    "[0-9]+ drawing problems in panels 1, 2; the figure was drawn without the affected elements\\. First: "))
+  expect_true(all(warning$issues$severity == "error"))
+  .test_close_quietly(opened)
+})
+
+test_that("a figure placed with as_metro_grob() that cannot be drawn warns inside another grob", {
+  bad <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE) +
+    ggplot2::geom_point(ggplot2::aes(x = missing_column, y = 1), data = data.frame(z = 1))
+  narrow <- compare_metro_dags(.test_dense(), list(list(), list()), labels = FALSE)
+  tree <- function(figure) grid::gTree(children = grid::gList(as_metro_grob(figure)))
+  # On its own, each stops with the error that kept it from being drawn.
+  opened <- .test_open_pdf(7, 5)
+  expect_error(grid::grid.draw(as_metro_grob(bad)), "missing_column")
+  warning <- tryCatch(grid::grid.draw(tree(bad)), warning = function(w) w)
+  expect_s3_class(warning, "metrodag_render_warning")
+  expect_match(conditionMessage(warning), "^A figure placed with as_metro_grob\\(\\) was not drawn: .*missing_column")
+  expect_identical(warning$issues$type, "render_error")
+  .test_close_quietly(opened)
+  opened <- .test_open_pdf(0.8, 2)
+  expect_error(grid::grid.draw(as_metro_grob(narrow)), "too narrow")
+  warning <- tryCatch(grid::grid.draw(tree(narrow)), warning = function(w) w)
+  expect_s3_class(warning, "metrodag_render_warning")
+  expect_identical(conditionMessage(warning), paste("A figure placed with as_metro_grob() was not drawn:",
+    "Comparison panels are too narrow; increase width or reduce `ncol`."))
   .test_close_quietly(opened)
 })
 
