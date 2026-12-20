@@ -161,6 +161,41 @@
   stats::setNames(vapply(keys, function(k) max(c(a[k], b[k]), na.rm = TRUE), numeric(1)), keys)
 }
 
+# The number of columns, fewer than a comparison has, that gives its panels
+# the most room, for the advice on crowded labels: NULL for a single plot,
+# for a comparison in one column or drawn in a cell of a composition, and
+# where no smaller number makes the panel at least 10% wider. `panel` is the
+# panel's size in mm. A panel keeps its aspect ratio and is as large as its
+# cell allows. In k columns a cell is the figure's width, less the gaps
+# between columns, over k, and the figure's height, less the legend and the
+# gaps between rows, over the rows. An automatic export height fits the
+# rows, between 45 and 220 mm (.metro_automatic_height()); any other height
+# stays as it is. The titles and margins around a panel are taken to keep
+# the room they take now.
+.metro_fewer_columns <- function(cfg, panel) {
+  grid <- cfg$comparison
+  if (is.null(grid$panels) || grid$columns < 2L || is.null(cfg$figure_size) ||
+      is.null(cfg$available) || !all(panel > 0)) return(NULL)
+  aspect <- panel[2L] / panel[1L]
+  fixed <- cfg$figure_size - cfg$available
+  width <- grid$columns * cfg$figure_size[1L] + grid$gap * (grid$columns - 1L)
+  height <- grid$rows * cfg$figure_size[2L] + grid$gap * (grid$rows - 1L) + grid$legend
+  automatic <- isTRUE(cfg$export$automatic_height)
+  room <- function(k) {
+    rows <- ceiling(grid$panels / k)
+    across <- (width - grid$gap * (k - 1L)) / k - fixed[1L]
+    page <- if (automatic) .metro_automatic_height(rows * (across * aspect + fixed[2L]) +
+      grid$gap * (rows - 1L) + grid$legend) else height
+    min(across, ((page - grid$legend - grid$gap * (rows - 1L)) / rows - fixed[2L]) / aspect)
+  }
+  rooms <- vapply(seq_len(grid$columns - 1L), room, numeric(1))
+  if (max(rooms) < 1.1 * room(grid$columns)) return(NULL)
+  which.max(rooms)
+}
+
+# The advice to draw a comparison in `columns` columns.
+.metro_columns_advice <- function(columns) sprintf("use fewer columns (`ncol = %d`)", columns)
+
 .metro_point_polyline_distance <- function(point, xy) {
   if (nrow(xy) < 2L) return(sqrt(sum((xy[1L, ] - point)^2)))
   a <- xy[-nrow(xy), , drop = FALSE]; d <- xy[-1L, , drop = FALSE] - a
@@ -373,7 +408,16 @@
     # Measure association by distance from the station to the label's
     # nearest side, so a long nearby label need not lose to a distant one.
     gap <- sqrt(pmax(0, abs(offsets[, 1L]) - w / 2)^2 + pmax(0, abs(offsets[, 2L]) - h / 2)^2)
-    rims <- .metro_rim_distances(boxes, nodes, radius)
+    # Gaps to the stations' rims as .metro_label_ambiguity() measures them,
+    # without the outline stroke that `radius` includes. They judge whether a
+    # slot reads as another station's, here and against the other labels
+    # (.label_association_cost()), as the report judges it. Measured with
+    # the outline, a gap is shorter by half the outline's width (0.18 mm by
+    # default) at a round station and by up to 1.4 times that at the corner
+    # of a square one, so a slot beside such a corner could pass here and
+    # still be reported, as "Household income" beside its square in gallery
+    # 02 at 85 mm was.
+    rims <- .metro_rim_distances(boxes, nodes, radius - outline)
     association <- numeric(m); ambiguous <- logical(m)
     if (n > 1L) {
       center_distance <- matrix(sqrt((cx - rep(nodes$x, each = m))^2 +
@@ -410,9 +454,7 @@
     # cost more, up to the cost of a route nearly touched, so that clearance
     # alone moves a label by a ring or two at most.
     distance <- pmin(150, 15 * pmax(0, gap - radius[i] - 3)^2)
-    # Gaps to the station's rim as .metro_label_ambiguity() measures them,
-    # without the outline stroke that `radius` includes.
-    rim <- .metro_rim_distances(boxes, nodes[i, , drop = FALSE], radius[i] - outline)$rim[, 1L]
+    rim <- rims$rim[, i]
     # A cut-off label within .metro_cut_off_rim of the rim still reads as its
     # station's and is not reported. Its distance costs at most 60, so one
     # farther out, which is reported, costs at least 90 more with the same
@@ -425,8 +467,8 @@
       (crossings > 0) * 350 + 50 * crossings + clearance + distance
     choices[[i]] <- list(boxes = boxes, centers = cbind(cx, cy), base = base, rims = rims$rim)
     # More than 3 mm from its own station and nearer another, a label reads
-    # as that station's at a glance, as "Smoking at baseline" beside H and S
-    # did in a 120 mm comparison of gallery 01 (`stray`). A clean slot reads
+    # as that station's at a glance, as "Smoking at baseline" beside H did
+    # in a 120 mm comparison of gallery 01 (`stray`). A clean slot reads
     # as its own and touches no other station or arrow; it may cover the
     # label's own station and arrows, as "Smoking at baseline" covers its
     # square. .label_detour() moves a label from a stray slot to a clean one.
@@ -601,12 +643,15 @@
 # wrapped at spaces only, NA where they are the same): one long line can fit
 # between the rows of a compact layout where two lines reach another
 # station. All of them are tried at once, then, while a label still reads as
-# another station's, one at a time. Then narrower blocks are tried. A trial
+# another station's, one at a time. Then narrower blocks are tried, first
+# for all labels with conflicts at once, then, while conflicts remain, for
+# one label at a time (at most `max_single` placements): a label that gains
+# from a narrower block is otherwise held back by others that lose. A trial
 # is kept only when it lowers the weighted conflicts. Large sets keep their
 # ordinary diagnostics: the reflow is skipped when more than six labels
 # cover stations, cross routes, overlap or leave the figure.
 .reflow_colliding_labels <- function(nodes, edges, sizes, texts, gp, radius,
-  bounds, line_width, arrowheads, placement, plain = NULL, outline = 0) {
+  bounds, line_width, arrowheads, placement, plain = NULL, outline = 0, max_single = 8L) {
   measure <- function(g) c(grid::convertWidth(grid::grobWidth(g), "mm", valueOnly = TRUE),
     grid::convertHeight(grid::grobHeight(g), "mm", valueOnly = TRUE))
   conflicts_of <- function(nodes, placement) .label_placement_conflicts(nodes, edges,
@@ -614,14 +659,23 @@
   conflicts <- conflicts_of(nodes, placement)
   current <- sum(colSums(conflicts) * .label_conflict_weights)
   bad <- which(rowSums(conflicts) > 0L)
+  # The sets of labels placed so far, and how many placements were made. A
+  # placement depends on the labels alone, and the conflicts only fall, so a
+  # set placed once cannot be kept later and is not placed again.
+  tried <- list(nodes$label)
+  placements <- 0L
   attempt <- function(labels) {
-    trial_nodes <- nodes; trial_sizes <- sizes; trial_texts <- texts
-    for (i in which(!is.na(labels))) {
-      trial_nodes$label[i] <- labels[i]
+    changed <- which(!is.na(labels))
+    trial_nodes <- nodes
+    trial_nodes$label[changed] <- labels[changed]
+    if (any(vapply(tried, identical, logical(1), trial_nodes$label))) return(FALSE)
+    tried[[length(tried) + 1L]] <<- trial_nodes$label
+    placements <<- placements + 1L
+    trial_sizes <- sizes; trial_texts <- texts
+    for (i in changed) {
       trial_texts[[i]] <- grid::textGrob(labels[i], gp = gp)
       trial_sizes[i, ] <- measure(trial_texts[[i]])
     }
-    if (identical(trial_nodes$label, nodes$label)) return(FALSE)
     trial <- .place_labels(trial_nodes, edges, trial_sizes, radius, bounds, line_width,
       arrowheads, outline)
     quality <- conflicts_of(trial_nodes, trial)
@@ -649,12 +703,26 @@
   }
   original <- nodes$label
   original_sizes <- sizes
+  # Narrower blocks rewrap at spaces only; a word is never cut to fit.
+  narrower <- function(i, fraction) .metro_wrap_text(original[i], original_sizes[i, 1L] * fraction,
+    gp, split_words = FALSE)
   for (fraction in c(0.75, 0.5)) {
     if (!current) break
-    # Narrower blocks rewrap at spaces only; a word is never cut to fit.
-    for (i in bad) labels[i] <- .metro_wrap_text(original[i], original_sizes[i, 1L] * fraction,
-      gp, split_words = FALSE)
+    for (i in bad) labels[i] <- narrower(i, fraction)
     attempt(labels)
+  }
+  # One label at a time, the gentler width first for every label. Labels
+  # with the heaviest conflicts go first, in node order among equals.
+  limit <- placements + max_single
+  for (fraction in c(0.75, 0.5)) {
+    weight <- drop(conflicts %*% .label_conflict_weights)
+    for (i in order(-weight, seq_along(weight), method = "radix")) {
+      if (!current || placements >= limit) break
+      if (!any(conflicts[i, ] > 0L)) next
+      labels <- rep(NA_character_, nrow(nodes))
+      labels[i] <- narrower(i, fraction)
+      attempt(labels)
+    }
   }
   list(nodes = nodes, sizes = sizes, texts = texts, placement = placement)
 }
@@ -1443,6 +1511,9 @@ makeContent.metrodag_grob <- function(x)
   e <- e[order(e$edge_id, e$segment, method = "radix"), , drop = FALSE]
   width <- grid::convertWidth(grid::unit(1, "npc"), "mm", valueOnly = TRUE)
   height <- grid::convertHeight(grid::unit(1, "npc"), "mm", valueOnly = TRUE)
+  # Crowded labels in a comparison may have room in fewer columns; the label
+  # warnings and their suggestions say so (.metro_render_report()).
+  cfg$fewer_columns <- .metro_fewer_columns(cfg, c(width, height))
   if (!is.null(cfg$diagnostic_state)) {
     state <- cfg$diagnostic_state
     state$dimensions <- stats::setNames(grDevices::dev.size("in") * 25.4, c("width", "height"))
@@ -1860,11 +1931,13 @@ makeContent.metrodag_grob <- function(x)
     if (length(hit)) collision <- rbind(collision, cbind(i, hit))
   }
   # Label warnings name the first label and what it meets, and count the
-  # labels affected; the issue rows list every pair.
+  # labels affected; the issue rows list every pair. In a comparison they may
+  # advise fewer columns.
+  fewer <- if (is.null(cfg$fewer_columns)) NULL else .metro_columns_advice(cfg$fewer_columns)
   label_warning <- function(problem, detail, affected) sprintf(
-    "MetroDAG labels %s at this device size. %s%s. %s or shorten labels.", problem, detail,
+    "MetroDAG labels %s at this device size. %s%s. %s%s or shorten labels.", problem, detail,
     if (length(unique(affected)) > 1L) sprintf("; %d labels are affected", length(unique(affected))) else "",
-    size_advice())
+    size_advice(), if (is.null(fewer)) "" else paste0(", ", fewer, ","))
   if (nrow(collision)) report("label_overlap", "warning", label_warning("overlap",
     sprintf("The label of %s overlaps the label of %s", label_nodes[collision[1L, 1L]],
       label_nodes[collision[1L, 2L]]), label_nodes[c(collision)]),
@@ -1915,13 +1988,13 @@ makeContent.metrodag_grob <- function(x)
   ambiguous <- .metro_label_ambiguity(n, placement$boxes, radius, edges = label_edges,
     line_width = cfg$line_width)
   if (nrow(ambiguous)) report("label_association", "warning", sprintf(
-    "The label of %s %s; readers may attach it to the wrong variable. %s, shorten labels, or use label_nudge.",
+    "The label of %s %s; readers may attach it to the wrong variable. %s, %sshorten labels, or use label_nudge.",
     ambiguous$node[1L], switch(ambiguous$relation[1L],
       nearer = sprintf("is nearer station %s than its own station", ambiguous$other_node[1L]),
       closer = sprintf("is nearer station %s than that station's own label", ambiguous$other_node[1L]),
       sprintf("is cut off from its station by arrow %s",
         .metro_arrow_text(ambiguous$from[1L], ambiguous$to[1L]))),
-    size_advice()),
+    size_advice(), if (is.null(fewer)) "" else paste0(fewer, ", ")),
     node = ambiguous$node, other_node = ambiguous$other_node,
     from = ambiguous$from, to = ambiguous$to)
   pairs <- .station_overlap_pairs(n, radius, stroke / 2)

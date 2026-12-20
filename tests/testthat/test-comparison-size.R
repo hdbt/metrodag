@@ -126,6 +126,86 @@ test_that("a panel limited by automatic height is first advised to grow taller",
   expect_equal(.metro_needed_size(config, c(125.9, 75), 1.488), c(width = 210, height = 310))
 })
 
+test_that("crowded labels are advised fewer columns only where the panels grow", {
+  # Two panels side by side at 120 mm, each in a cell of 58 x 52 mm with
+  # 10 x 15 mm of titles and margins around a 48 x 25 mm panel, under an
+  # automatic height. Stacked, each panel is 110 mm wide, and the figure is
+  # 2 x (57.3 + 15) + 4 + 12 = 160.6 mm tall.
+  config <- list(figure_size = c(58, 40), available = c(48, 25),
+    export = list(automatic_height = TRUE, scale = 1),
+    comparison = list(columns = 2L, rows = 1L, gap = 4, legend = 12, panels = 2L))
+  expect_identical(.metro_fewer_columns(config, c(48, 25)), 1L)
+  expect_identical(.metro_columns_advice(1L), "use fewer columns (`ncol = 1`)")
+  # Under the given height of 52 mm, two rows leave each panel 3 mm of height.
+  config$export$automatic_height <- FALSE
+  expect_null(.metro_fewer_columns(config, c(48, 25)))
+  # Panels twice as tall as wide: stacked, the figure would be 486 mm tall,
+  # and the automatic height stops at 220 mm, where each panel is 43.5 mm
+  # wide.
+  tall <- list(figure_size = c(58, 111), available = c(48, 96),
+    export = list(automatic_height = TRUE, scale = 1),
+    comparison = list(columns = 2L, rows = 1L, gap = 4, legend = 12, panels = 2L))
+  expect_null(.metro_fewer_columns(tall, c(48, 96)))
+  # Three panels at 182 mm, whose aspect is 0.8: in one column the figure
+  # would be 478 mm tall and the panels 64.6 mm wide; in two columns it is
+  # 172.4 mm tall and they are 79 mm wide, instead of 48.
+  three <- list(figure_size = c(58, 53.4), available = c(48, 38.4),
+    export = list(automatic_height = TRUE, scale = 1),
+    comparison = list(columns = 3L, rows = 1L, gap = 4, legend = 12, panels = 3L))
+  expect_identical(.metro_fewer_columns(three, c(48, 38.4)), 2L)
+  # A single plot, a comparison in one column, and a panel drawn without its
+  # figure's size (as in a cell of a composition) are advised nothing.
+  expect_null(.metro_fewer_columns(config[c("figure_size", "available", "export")], c(48, 25)))
+  config$comparison$columns <- 1L
+  expect_null(.metro_fewer_columns(config, c(48, 25)))
+  expect_null(.metro_fewer_columns(three[c("comparison", "export")], c(48, 38.4)))
+  # The suggestions of the label types name the columns; others do not.
+  state <- new.env(parent = emptyenv())
+  state$issues <- list()
+  report <- function(type) {
+    .metro_render_report(list(diagnostic_state = state, limiting = "width", fewer_columns = 1L),
+      type, "warning", "message")
+    state$issues[[length(state$issues)]]$suggestion
+  }
+  expect_identical(report("label_association"),
+    "Increase the export width, use fewer columns (`ncol = 1`), shorten labels, or move the label with label_nudge.")
+  expect_identical(report("label_route"),
+    "Increase width/height, use fewer columns (`ncol = 1`), shorten labels, or adjust label_nudge.")
+  expect_false(grepl("ncol", report("arrowhead_overlap"), fixed = TRUE))
+})
+
+test_that("gallery 01's crowded comparison at 120 mm advises one column", {
+  skip_on_cran()
+  # Side by side, three labels read as other stations' (see
+  # test-label-association.R). Drawn on base pdf(), with the same font
+  # metrics everywhere.
+  testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
+  example <- .metro_gallery_examples[[1L]]
+  roles <- example[intersect(names(example), c("exposure", "outcome", "adjusted", "unobserved"))]
+  views <- list(Adjusted = roles, Crude = list(exposure = example$exposure, outcome = example$outcome))
+  p <- compare_metro_dags(example$edges, views, labels = example$labels)
+  labels <- function(report) report$issues[startsWith(report$issues$type, "label_"), ]
+  advised <- labels(diagnose_metro_dag(p, width = 120, device = "pdf"))
+  expect_true(nrow(advised) > 0L)
+  expect_true(all(grepl("use fewer columns (`ncol = 1`), ", advised$message, fixed = TRUE)))
+  expect_true(all(grepl("use fewer columns (`ncol = 1`), ", advised$suggestion, fixed = TRUE)))
+  association <- advised$message[advised$type == "label_association"][1L]
+  expect_true(endsWith(association,
+    "Increase the export width, use fewer columns (`ncol = 1`), shorten labels, or use label_nudge."))
+  route <- advised$message[advised$type == "label_route"][1L]
+  expect_true(endsWith(route, "Increase the export width, use fewer columns (`ncol = 1`), or shorten labels."))
+  # Under the height that the figure has now, two rows would leave each
+  # panel less room, and the warnings give the advice they gave before.
+  fixed <- labels(diagnose_metro_dag(p, width = 120, height = 75, device = "pdf"))
+  expect_true(nrow(fixed) > 0L)
+  expect_false(any(grepl("ncol", c(fixed$message, fixed$suggestion), fixed = TRUE)))
+  # A single plot is never advised columns.
+  single <- do.call(metro_dag, c(list(graph = example$edges, labels = example$labels), roles))
+  alone <- labels(diagnose_metro_dag(single, width = 60, device = "pdf"))
+  expect_true(nrow(alone) > 0L)
+  expect_false(any(grepl("ncol", c(alone$message, alone$suggestion), fixed = TRUE)))
+})
+
 test_that("the automatic-height note is given only when a taller figure can help", {
   issues <- function(...) data.frame(type = c(...), severity = "error", stringsAsFactors = FALSE)
   state <- new.env(parent = emptyenv())

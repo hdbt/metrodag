@@ -38,6 +38,27 @@
   and orange. Adjusted and selected stations keep the outlines of their
   legend keys, as exposure and outcome stations do. Figures drawn with
   `style = "metro"` change colour; layouts do not.
+- Labels that still collide after placement are tried in narrower blocks
+  one at a time when narrowing them all together does not help, or leaves
+  conflicts. A label that reads better on more lines was held back by
+  others that read worse when narrowed with it: in the two-column
+  comparison of gallery 01 at 120 mm with `label_size = 2.7`, "Smoking at
+  baseline" stayed over its own station, and now lies beside it on three
+  lines. At most eight more placements are tried per drawing. Over the six
+  gallery examples at 85, 120 and 180 mm, alone and in comparisons, drawing
+  takes about 5% longer in all, nearly all of it in gallery 06, where each
+  drawing tries about four more placements, keeps none, and takes up to
+  0.8 s longer. None of the committed figures changes.
+- Label placement now judges whether a slot reads as another station's as
+  the diagnostics do, from the middle of each station's outline rather than
+  its outer edge. A slot beside the corner of a square (adjusted) station
+  could pass placement and still be reported: in gallery 02 at most widths
+  from 80 to 100 mm, and in its two-column comparison at 160 to 180 mm,
+  "Household income" was reported as nearer another station. It now lies
+  at its own station, as it already did at 90 mm and in the comparison's
+  other panel, at most widths over the edge of the station, which is
+  reported as a label over its own station. None of the committed figures
+  changes.
 
 ## New features
 
@@ -252,6 +273,13 @@
   `attr(plot, "metrodag_layout")`.
 - The deprecated `layering = "shortest"` still works, with its warning, but
   is no longer listed among the choices when another value is refused.
+- In a comparison whose panels would be at least 10% wider in fewer columns
+  at the same export width, label warnings also say how many, as in "use
+  fewer columns (`ncol = 1`)", in their message and in the `suggestion`
+  that `diagnose_metro_dag()` reports. Two panels side by side at 120 mm
+  can be 48 mm wide each, and 110 mm wide when stacked. The advice is not
+  given where fewer columns would leave the panels no wider, as under a
+  given export height or the 220 mm limit of automatic heights.
 
 ## Documentation
 

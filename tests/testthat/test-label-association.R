@@ -217,10 +217,22 @@ test_that("a comparison panel keeps a label off its neighbours when its own stat
   skip_on_cran()
   # In the 48 mm panels of gallery 01's comparison at 120 mm, the cheapest
   # slot for "Smoking at baseline" on two lines in the Adjusted panel lies
-  # 9 mm from D, beside H and S, where it reads as theirs. The label must
-  # go elsewhere, over no station but its own. The reflow puts it on three
-  # lines below X and M, where it still reads as theirs, and in the Crude
-  # panel as I's too; this test allows that.
+  # 9 mm from D, beside H, where it reads as H's. The label must
+  # go elsewhere, over no station but its own. In both panels the reflow
+  # puts it on three lines below X and M, where it still reads as theirs and
+  # as I's; this test allows that.
+  # No slot in these panels reads as D's without covering D itself, whatever
+  # the other labels do. I and H stand 7.7 mm below and above D, and X as far
+  # to its right, with their arrows in between. That leaves the strip between
+  # the left edge of the label area and D, which is 12.9 mm wide. "Smoking"
+  # on a line of its own, with the 0.4 mm of padding around a label, takes
+  # 13.2 mm in Helvetica, 13.3 mm in Arial and 14.8 mm in DejaVu Sans. The
+  # nearest other slot off the stations and arrows lies 6.4 mm from D and
+  # 0.2 mm from I. That is the result of trying every position on a 0.1 mm
+  # grid, with each way to break the label at its spaces, in both panels and
+  # the three fonts. In a figure 130 mm wide the label lies beside D in
+  # Helvetica and Arial, and at 140 mm in DejaVu Sans too. In one column the
+  # panels have room at 120 mm (see the next test).
   # Where it goes depends on the widths of its text, so the figure is drawn
   # on the base pdf() device, as without Cairo, which takes the font metrics
   # of Helvetica on every platform. Even there the margin is small: at
@@ -231,7 +243,7 @@ test_that("a comparison panel keeps a label off its neighbours when its own stat
   # that metrodag declares and their dependencies. On Linux, png() asks for
   # Helvetica, which fontconfig usually matches with a font of the same
   # widths, while ragg takes fontconfig's default sans, such as DejaVu Sans,
-  # whose wider text puts the label over station I in the Crude panel.
+  # whose wider text puts the label over station I in both panels.
   testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
   example <- .metro_gallery_examples[[1L]]
   roles <- example[intersect(names(example), c("exposure", "outcome", "adjusted", "unobserved"))]
@@ -247,6 +259,27 @@ test_that("a comparison panel keeps a label off its neighbours when its own stat
   expect_identical(intersect(association$other_node, c("H", "S")), character())
   station <- issues[issues$type == "label_station" & issues$node == "D", ]
   expect_identical(setdiff(station$other_node, "D"), character())
+})
+
+test_that("gallery 01's comparison at 120 mm has room for every label in one column", {
+  skip_on_cran()
+  # Side by side, the panels are 48 mm wide and the label of D has no slot
+  # of its own (see above). In one column each panel is 110 mm wide, and
+  # every label lies beside its own station, off the other stations and off
+  # the arrows. Drawn on base pdf() as above. The margin is wide: the figure
+  # is as clean at 110 and 130 mm, and at 120 mm in Arial and DejaVu Sans,
+  # drawn through ragg.
+  testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
+  example <- .metro_gallery_examples[[1L]]
+  roles <- example[intersect(names(example), c("exposure", "outcome", "adjusted", "unobserved"))]
+  p <- compare_metro_dags(example$edges, list(Adjusted = roles,
+    Crude = list(exposure = example$exposure, outcome = example$outcome)), labels = example$labels,
+    ncol = 1)
+  report <- diagnose_metro_dag(p, width = 120, device = "pdf")
+  expect_identical(nrow(report$panels), 2L)
+  # Without Cairo, the export warns once that pdf() does not embed fonts.
+  issues <- report$issues[report$issues$type != "render_warning", ]
+  expect_identical(issues$message, character())
 })
 
 test_that("label placement keeps labels beside their own stations at single-column width", {
@@ -316,4 +349,52 @@ test_that("size errors name the dimension that helps and estimate the width", {
   tall <- diagnose_metro_dag(p, width = 400, height = 40)
   if (!tall$ok) expect_named(tall$min_size, "height")
   expect_null(diagnose_metro_dag(p, width = 240)$min_size)
+})
+
+test_that("the reflow narrows one label when narrowing all of them together does not help", {
+  skip_on_cran()
+  # At label_size 2.7, the cheapest slot for "Smoking at baseline" on two
+  # lines in the Adjusted panel of gallery 01's comparison at 120 mm covers
+  # D, and the labels of X and M cross arrows or read as other stations'.
+  # Narrowing the three labels together makes things worse, so the reflow
+  # used to leave all three as they were. D's label on three lines alone
+  # lies beside D. Drawn on base pdf(), for the reason given in the
+  # comparison test above.
+  testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
+  example <- .metro_gallery_examples[[1L]]
+  roles <- example[intersect(names(example), c("exposure", "outcome", "adjusted", "unobserved"))]
+  p <- compare_metro_dags(example$edges, list(Adjusted = roles,
+    Crude = list(exposure = example$exposure, outcome = example$outcome)), labels = example$labels,
+    label_size = 2.7)
+  report <- diagnose_metro_dag(p, width = 120, device = "pdf")
+  expect_identical(nrow(report$panels), 2L)
+  issues <- report$issues
+  expect_identical(issues$message[issues$severity == "error"], character())
+  expect_identical(issues$message[grepl("^label_", issues$type) & issues$node %in% "D"], character())
+})
+
+test_that("label placement judges a slot's nearness to other stations as the report does", {
+  skip_on_cran()
+  # The placement measured gaps to the outer edge of a station's outline, and
+  # the report to the middle of the outline, which is farther by up to 1.4
+  # times half its width at the corner of a square station. In gallery 02,
+  # "Household income" took a slot beside its square that passed the
+  # placement and that the report read as nearer the station of N or X: at
+  # 85 mm the gaps were 1.13 mm to I and 0.65 mm to N for the placement, and
+  # 1.39 mm and 0.83 mm for the report. That happened at 80, 85, 95 and
+  # 100 mm on its own and at 160 to 180 mm in the comparison; now no label
+  # reads as another station's at any of those widths. Drawn on base pdf(),
+  # for the reason given in the comparison test above.
+  testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
+  example <- .metro_gallery_examples[[2L]]
+  roles <- example[intersect(names(example), c("exposure", "outcome", "adjusted", "unobserved"))]
+  single <- do.call(metro_dag, c(list(example$edges, labels = example$labels), roles))
+  comparison <- compare_metro_dags(example$edges, list(Adjusted = roles,
+    Crude = list(exposure = example$exposure, outcome = example$outcome)), labels = example$labels)
+  for (case in list(list(single, 85), list(single, 100), list(comparison, 170), list(comparison, 180))) {
+    issues <- diagnose_metro_dag(case[[1L]], width = case[[2L]], device = "pdf")$issues
+    expect_identical(issues$message[issues$severity == "error"], character())
+    expect_identical(issues$message[issues$type == "label_association"], character(),
+      label = paste("label_association issues at", case[[2L]], "mm"))
+  }
 })

@@ -279,7 +279,8 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   legend <- measured$legend; legend_height <- measured$legend_height
   widths <- measured$widths; heights <- measured$heights; plots <- measured$plots
   size <- if (!is.null(height)) c(measured$cell_width, (height - legend_height - gap * (rows - 1L)) / rows)
-  arrangement <- list(columns = columns, rows = rows, gap = gap, legend = legend_height)
+  arrangement <- list(columns = columns, rows = rows, gap = gap, legend = legend_height,
+    panels = length(measured$tables))
   # Every panel checks the text of the whole figure: the panels' titles and
   # the shared legend.
   text <- unique(do.call(rbind, c(lapply(measured$tables, .metro_grob_text),

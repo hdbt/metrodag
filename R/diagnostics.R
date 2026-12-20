@@ -25,17 +25,20 @@
   panel <- if (is.null(config$diagnostic_panel)) "1" else config$diagnostic_panel
   dimension <- switch(if (is.null(config$limiting)) "" else config$limiting,
     width = "the export width", height = "the export height", "width/height")
+  # Labels in a comparison may have room in fewer columns (.metro_fewer_columns()).
+  fewer <- if (startsWith(type, "label_") && !is.null(config$fewer_columns))
+    paste0(.metro_columns_advice(config$fewer_columns), ", ") else ""
   if (is.null(suggestion)) suggestion <- if (type == "rank_header_overlap")
     "Shorten rank_labels, break them over lines with \"\\n\", or increase width." else
     if (type == "arrowhead_overlap")
     paste("Enlarge the station with node_size or metro_style(station_scaling = \"degree\");",
       "arrivals from one side may need a much larger station.") else
     if (type == "label_association")
-    sprintf("Increase %s, shorten labels, or move the label with label_nudge.", dimension) else
+    sprintf("Increase %s, %sshorten labels, or move the label with label_nudge.", dimension, fewer) else
     if (type == "text_bounds") paste("Widen the figure for text off the left or right edge,",
       "make it taller for text off the top or bottom, or shorten the text.") else
     if (startsWith(type, "label_"))
-    "Increase width/height, shorten labels, or adjust label_nudge." else
+    sprintf("Increase width/height, %sshorten labels, or adjust label_nudge.", fewer) else
     if (type %in% c("station_bounds", "edge_bounds"))
     sprintf("Expand coordinate/scale limits, increase %s, or reduce node_size.", dimension) else
     if (type == "edge_zero_length")
@@ -509,7 +512,10 @@
 #' do neither. Sizes refer to the export width and height. The `suggestion`
 #' column names the dimension that limits the figure when it is known, except
 #' for `text_bounds`, where it names the width for text off the left or right
-#' edge and the height for text off the top or bottom.
+#' edge and the height for text off the top or bottom. In a comparison whose
+#' panels would be at least 10% wider in fewer columns, at the same export
+#' width, the message and `suggestion` of the `label_` types also give that
+#' number of columns as `ncol`.
 #'
 #' * `station_overlap` (error): two stations, `node` and `other_node`,
 #'   overlap. Increase the export size or reduce `node_size`.
