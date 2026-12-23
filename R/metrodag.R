@@ -99,6 +99,10 @@
 #'   exactly two columns and the first holds the source of each arrow (a
 #'   matrix naming only its first column `to`, or only its second `from`, is
 #'   rejected).
+#'   Every row is an arrow from `from` to `to`, so a table or matrix with
+#'   another column of arrows (`->`, `<-`, `<->` or `--`) that are not all `->`
+#'   is rejected, whatever the column's name: swap `from` and `to` for `<-`,
+#'   and replace `A <-> B` by an unobserved common cause with an arrow to each.
 #'   Self-loops, repeated arrows and cycles are rejected with a message that
 #'   names them. DAGitty input requires
 #'   the optional dagitty package; ggdag tidy input also requires ggdag. Both

@@ -35,7 +35,9 @@ directed edges, display labels and explicit analysis roles are retained;
 source coordinates are replaced by metrodag's layout. Inconsistent ggdag
 data/graph components and unsupported edge kinds are rejected; DAGitty
 selection nodes import as \code{selected}, and bidirected arcs need
-\code{bidirected = "latent"}. Reuse a layout to keep node positions and routes fixed
+\code{bidirected = "latent"}. An edge table with a column of arrows that
+contradicts \code{from} and \code{to} is rejected; see \code{\link[=layout_metro_dag]{layout_metro_dag()}}.
+Reuse a layout to keep node positions and routes fixed
 across analysis views; omit layout-computation arguments in that case.}
 
 \item{direction}{Causal direction; defaults to \code{"right"}.}

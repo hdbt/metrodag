@@ -19,7 +19,9 @@
 #'   source coordinates are replaced by metrodag's layout. Inconsistent ggdag
 #'   data/graph components and unsupported edge kinds are rejected; DAGitty
 #'   selection nodes import as `selected`, and bidirected arcs need
-#'   `bidirected = "latent"`. Reuse a layout to keep node positions and routes fixed
+#'   `bidirected = "latent"`. An edge table with a column of arrows that
+#'   contradicts `from` and `to` is rejected; see [layout_metro_dag()].
+#'   Reuse a layout to keep node positions and routes fixed
 #'   across analysis views; omit layout-computation arguments in that case.
 #' @param direction Causal direction; defaults to `"right"`.
 #' @param labels TRUE, FALSE, or display labels named by node; see

@@ -136,6 +136,40 @@
   invisible(TRUE)
 }
 
+# A table can also say in a column of its own which way each arrow points, as
+# DAGitty writes it. Every row is read as `from` -> `to`, so `Y <- M` would be
+# reversed and `U <-> X` would become an effect of U on X, causal claims that
+# the table does not make. That is an error, as it is for a DAGitty graph with
+# such arcs: a warning would still leave the wrong figure, or the wrong answer
+# of an adjustment check. The column is known by its values, never by its name,
+# and blank cells say nothing. `edges` is a data frame, or a matrix with `from`
+# and `to` columns.
+.metro_check_arrow_column <- function(edges, argument) {
+  column <- function(key) if (is.data.frame(edges)) edges[[key]] else edges[, key]
+  nm <- colnames(edges)
+  for (i in which(!nm %in% c("from", "to"))) {
+    mark <- column(i)
+    if (!(is.character(mark) || is.factor(mark)) || !is.null(dim(mark))) next
+    mark <- enc2utf8(as.character(mark))
+    # trimws() stops on text in a broken encoding, which is no arrow.
+    if (!all(validUTF8(mark))) next
+    mark <- trimws(mark, whitespace = "[\\h\\v]")
+    given <- !is.na(mark) & nzchar(mark)
+    row <- which(given & mark != "->")[1L]
+    if (is.na(row) || !all(mark[given] %in% c("->", "<-", "<->", "--"))) next
+    advice <- c("<-" = "For `<-`, swap `from` and `to`.",
+      "<->" = "For `<->`, replace the row by an unobserved common cause with an arrow to each variable.",
+      "--" = "For `--`, choose a direction, unless it only marks an empty cell.")
+    from <- .metro_node_names(column("from")[row]); to <- .metro_node_names(column("to")[row])
+    stop(sprintf(paste("Column %s of `%s` holds arrows, but MetroDAG reads every row as an arrow from",
+      "`from` to `to`, so row %d, %s, would become %s. %s Then drop the column."),
+      if (is.na(nm[i]) || !nzchar(nm[i])) i else .metro_quote_list(nm[i]), argument, row,
+      .metro_arrow_text(from, to, mark[row]), .metro_arrow_text(from, to),
+      paste(advice[names(advice) %in% mark], collapse = " ")), call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
 # Node identifiers as node names, for graph inputs and for the role and
 # edge_style arguments that name nodes. as.character() writes the number
 # 100000 as "1e+05", so whole numbers below 2^53, which doubles hold exactly,
@@ -235,6 +269,7 @@
         argument, if (length(names(graph))) paste("columns", .metro_quote_list(names(graph)))
         else "no columns"), call. = FALSE)
     .metro_check_endpoints(graph$from, graph$to, argument)
+    .metro_check_arrow_column(graph, argument)
     # Name the nodes here: igraph would write the node 100000 as "1e+05".
     graph <- igraph::graph_from_data_frame(data.frame(from = .metro_node_names(graph$from),
       to = .metro_node_names(graph$to)), directed = TRUE)
@@ -244,6 +279,7 @@
     # Otherwise columns are read by position; a lone `to` first or `from`
     # second would be read against its name.
     named <- c("from", "to") %in% colnames(graph)
+    edges <- graph
     if (all(named)) graph <- graph[, c("from", "to"), drop = FALSE] else
     if (any(named) && ncol(graph) == 2L) {
       misplaced <- c("to", "from")[c(identical(colnames(graph)[1L], "to"), identical(colnames(graph)[2L], "from"))]
@@ -260,6 +296,8 @@
         call. = FALSE)
     }
     .metro_check_endpoints(graph[, 1L], graph[, 2L], argument)
+    # as.matrix() keeps the other columns of a data frame, such as its arrows.
+    if (all(named)) .metro_check_arrow_column(edges, argument)
     graph <- igraph::graph_from_edgelist(matrix(.metro_node_names(graph), ncol = 2L), directed = TRUE)
   } else if (!inherits(graph, "igraph")) {
     .metro_graph_input_error(graph, argument, layout, plot)
