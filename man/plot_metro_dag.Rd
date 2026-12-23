@@ -268,8 +268,9 @@ The plot has an alt text (\code{ggplot2::labs(alt = )}), which
 \code{ggplot2::get_alt_text()} returns. It gives the numbers of variables and
 arrows and the roles of the analysis, by display label, and infers
 nothing; at most five variables are named for each role. Add
-\code{ggplot2::labs(alt = ...)} to replace it. Neither knitr nor
-\code{shiny::renderPlot()} reads it from the plot, so pass it on: in R
+\code{ggplot2::labs(alt = ...)} to replace it. From version 1.53 on, knitr
+uses it for a plot that a chunk shows without \code{print()}. With \code{print()}
+or an earlier knitr, and in \code{shiny::renderPlot()}, pass it on: in R
 Markdown as the chunk option \code{fig.alt}, and in Shiny as
 \code{renderPlot(..., alt = ggplot2::get_alt_text(p))}. For a patchwork
 composition, \code{ggplot2::get_alt_text()} returns the text of its last plot

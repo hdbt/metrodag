@@ -140,8 +140,9 @@ These changes alter some figures that 0.3.0 drew.
   variables and arrows, then names the roles given (exposure, outcome,
   adjustment set, unobserved and selected variables) by display label, at
   most five per role. It infers nothing, and `ggplot2::labs(alt = ...)`
-  replaces it. Neither knitr nor `shiny::renderPlot()` reads it from the
-  plot, so pass it on: as the chunk option `fig.alt`, or as
+  replaces it. From version 1.53 on, knitr uses it for a plot that a chunk
+  shows without `print()`. Otherwise pass it on: as the chunk option
+  `fig.alt`, or in Shiny as
   `renderPlot(..., alt = ggplot2::get_alt_text(p))`. Each panel of
   `compare_metro_dags()` has its own alt text. The comparison itself has
   none, and neither has a plot placed with `as_metro_grob()`: give a
