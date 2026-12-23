@@ -250,8 +250,9 @@
 #'   `ggplot2::get_alt_text()` returns. It gives the numbers of variables and
 #'   arrows and the roles of the analysis, by display label, and infers
 #'   nothing; at most five variables are named for each role. Add
-#'   `ggplot2::labs(alt = ...)` to replace it. Neither knitr nor
-#'   `shiny::renderPlot()` reads it from the plot, so pass it on: in R
+#'   `ggplot2::labs(alt = ...)` to replace it. From version 1.53 on, knitr
+#'   uses it for a plot that a chunk shows without `print()`. With `print()`
+#'   or an earlier knitr, and in `shiny::renderPlot()`, pass it on: in R
 #'   Markdown as the chunk option `fig.alt`, and in Shiny as
 #'   `renderPlot(..., alt = ggplot2::get_alt_text(p))`. For a patchwork
 #'   composition, `ggplot2::get_alt_text()` returns the text of its last plot
