@@ -17,6 +17,26 @@
   unlink(opened$file)
 }
 
+# The warnings that `code` raises, muffled so that drawing goes on.
+# tryCatch() would stop the drawing at the warning: inside another grob, as
+# an error there does, which with R 4.6.0 to 4.6.2 leaves the device locked.
+.test_warnings <- function(code) {
+  warnings <- list()
+  withCallingHandlers(code, warning = function(w) {
+    warnings[[length(warnings) + 1L]] <<- w
+    invokeRestart("muffleWarning")
+  })
+  warnings
+}
+
+# The one warning among `warnings` whose message starts with `start`. Other
+# warnings, such as those of labels or legends, depend on the font.
+.test_warning_starting <- function(warnings, start) {
+  found <- Filter(function(w) startsWith(conditionMessage(w), start), warnings)
+  expect_length(found, 1L)
+  found[[1L]]
+}
+
 test_that("a strict plot that does not fit raises after drawing", {
   p <- metro_dag(.test_dense(), labels = FALSE, legend = FALSE)
   opened <- .test_open_pdf(0.6, 0.6)
@@ -294,16 +314,18 @@ test_that("a grob from as_metro_grob() drawn inside another grob warns and marks
     expect_no_warning(grDevices::dev.off(device))
     conditions
   }
-  # The text in the file: these figures have no labels, titles or legend.
-  texts <- function() gsub("&quot;|&#34;", "\"",
-    sub("^<text .*>(.*)</text>$", "\\1", .svg_primitives(file, "text")))
+  # The text in the file, its lines joined: these figures have no labels,
+  # titles or legend, and the mark breaks over lines at spaces where the
+  # font is too wide for one, as DejaVu Sans is on Linux.
+  texts <- function() paste(gsub("&quot;|&#34;", "\"",
+    sub("^<text .*>(.*)</text>$", "\\1", .svg_primitives(file, "text"))), collapse = " ")
   incomplete <- paste0("^A figure placed with as_metro_grob\\(\\) is incomplete: [0-9]+ drawing problems ",
     "at this size; the figure was drawn without the affected elements\\. First: ")
   # On its own the grob stops once it is drawn, and marks nothing.
   alone <- drawn(as_metro_grob(dense))
   expect_length(alone, 1L)
   expect_s3_class(alone[[1L]], "metrodag_render_error")
-  expect_identical(texts(), character())
+  expect_identical(texts(), "")
   strict <- .svg_primitives(file)
   missing <- igraph::ecount(.test_dense()$graph) - .svg_arrowheads(file)
   expect_gt(missing, 1L)
@@ -317,7 +339,7 @@ test_that("a grob from as_metro_grob() drawn inside another grob warns and marks
   expect_identical(inside[[1L]]$issues, alone[[1L]]$issues)
   # The figure says what is missing, as one drawn with on_error = "warn"
   # does, and the mark is drawn over the same figure.
-  expect_identical(texts(), c(sprintf("Incomplete: %d arrows not drawn", missing), "after"))
+  expect_identical(texts(), sprintf("Incomplete: %d arrows not drawn after", missing))
   marked <- .svg_primitives(file)
   expect_identical(marked[marked %in% strict], strict)
   expect_true(all(grepl("^<(rect|text) ", marked[!marked %in% strict])))
@@ -326,8 +348,7 @@ test_that("a grob from as_metro_grob() drawn inside another grob warns and marks
   expect_length(lenient, 1L)
   expect_match(conditionMessage(lenient[[1L]]), paste0("^[0-9]+ drawing problems at this size; the figure was ",
     "drawn without the affected elements \\(on_error = \"warn\"\\)\\. First: "))
-  expect_identical(paste(texts(), collapse = " "),
-    sprintf("Incomplete: %d arrows not drawn (on_error = \"warn\") after", missing))
+  expect_identical(texts(), sprintf("Incomplete: %d arrows not drawn (on_error = \"warn\") after", missing))
   # Grid draws the cells of a table and the children of a tree without
   # recording them, which is what tells the grob that it is part of another.
   table <- gtable::gtable_add_grob(gtable::gtable(grid::unit(1, "null"), grid::unit(1, "null")),
@@ -349,7 +370,7 @@ test_that("a comparison placed with as_metro_grob() warns inside another grob", 
   co <- compare_metro_dags(.test_dense(), list(list(), list()), labels = FALSE)
   tree <- grid::gTree(children = grid::gList(as_metro_grob(co)))
   opened <- .test_open_pdf(1.2, 0.8)
-  warning <- tryCatch(grid::grid.draw(tree), warning = function(w) w)
+  warning <- .test_warning_starting(.test_warnings(grid::grid.draw(tree)), "A figure placed")
   expect_s3_class(warning, "metrodag_render_warning")
   expect_match(conditionMessage(warning), paste0("^A figure placed with as_metro_grob\\(\\) is incomplete: ",
     "[0-9]+ drawing problems in panels 1, 2; the figure was drawn without the affected elements\\. First: "))
@@ -365,14 +386,16 @@ test_that("a figure placed with as_metro_grob() that cannot be drawn warns insid
   # On its own, each stops with the error that kept it from being drawn.
   opened <- .test_open_pdf(7, 5)
   expect_error(grid::grid.draw(as_metro_grob(bad)), "missing_column")
-  warning <- tryCatch(grid::grid.draw(tree(bad)), warning = function(w) w)
+  warnings <- .test_warnings(grid::grid.draw(tree(bad)))
+  expect_length(warnings, 1L)
+  warning <- warnings[[1L]]
   expect_s3_class(warning, "metrodag_render_warning")
   expect_match(conditionMessage(warning), "^A figure placed with as_metro_grob\\(\\) was not drawn: .*missing_column")
   expect_identical(warning$issues$type, "render_error")
   .test_close_quietly(opened)
   opened <- .test_open_pdf(0.8, 2)
   expect_error(grid::grid.draw(as_metro_grob(narrow)), "too narrow")
-  warning <- tryCatch(grid::grid.draw(tree(narrow)), warning = function(w) w)
+  warning <- .test_warning_starting(.test_warnings(grid::grid.draw(tree(narrow))), "A figure placed")
   expect_s3_class(warning, "metrodag_render_warning")
   expect_identical(conditionMessage(warning), paste("A figure placed with as_metro_grob() was not drawn:",
     "Comparison panels are too narrow; increase width or reduce `ncol`."))

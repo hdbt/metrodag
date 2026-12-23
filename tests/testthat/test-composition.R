@@ -188,7 +188,9 @@ test_that("a MetroDAG plot added to a printed composition, or drawn from ggplotG
   expect_match(conditionMessage(drawn[[1L]]), incomplete)
   missing <- igraph::ecount(.composition_dense()$graph) - .svg_arrowheads(file)
   expect_gt(missing, 1L)
-  expect_identical(texts(), sprintf("Incomplete: %d arrows not drawn", missing))
+  # The mark breaks over lines at spaces where the font is too wide for one,
+  # as DejaVu Sans is on Linux.
+  expect_identical(paste(texts(), collapse = " "), sprintf("Incomplete: %d arrows not drawn", missing))
   # A plot with on_error = "warn" warns and is marked as it is anywhere else.
   tolerant <- metro_dag(.composition_dense(), labels = FALSE, legend = FALSE, on_error = "warn")
   lenient <- .composition_warned(file, function() grid::grid.draw(ggplot2::ggplotGrob(tolerant)), 40, 40)
