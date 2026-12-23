@@ -45,6 +45,103 @@ test_that("edge matrices read `from` and `to` columns by name", {
     "For an adjacency matrix, use metro_graph_from_adjacency().", fixed = TRUE)
 })
 
+test_that("a column of arrows that contradicts `from` and `to` is refused", {
+  edges <- data.frame(from = c("X", "U", "Y"), to = c("Y", "X", "M"), arrow = c("->", "<->", "<-"))
+  nodes <- data.frame(name = c("X", "Y", "U", "M"))
+  # The first affected row is named, with what to do about each kind of arrow.
+  expected <- function(argument) paste0("Column `arrow` of `", argument, "` holds arrows, but MetroDAG reads ",
+    "every row as an arrow from `from` to `to`, so row 2, U <-> X, would become U -> X. ",
+    "For `<-`, swap `from` and `to`. For `<->`, replace the row by an unobserved common cause ",
+    "with an arrow to each variable. Then drop the column.")
+  refused <- function(expr) tryCatch({ expr; "accepted" }, error = conditionMessage)
+  expect_identical(refused(metro_dag(edges)), expected("graph"))
+  expect_identical(refused(layout_metro_dag(edges)), expected("graph"))
+  expect_identical(refused(compare_metro_dags(edges, list(A = list()))), expected("graph"))
+  expect_identical(refused(metro_graph(nodes, edges)), expected("edges"))
+  # as.matrix() keeps the column of arrows, so a matrix is no way round it.
+  expect_identical(refused(metro_dag(as.matrix(edges))), expected("graph"))
+  expect_identical(refused(layout_metro_dag(as.matrix(edges[, 3:1]))), expected("graph"))
+  # What the message says to do gives the graph that the table meant.
+  meant <- data.frame(from = c("X", "L", "L", "M"), to = c("Y", "U", "X", "Y"))
+  expect_setequal(arrows(layout_metro_dag(meant)$graph), c("X|Y", "L|U", "L|X", "M|Y"))
+  # Only the arrows that the column holds are explained.
+  message <- refused(.as_metro_input(data.frame(from = c("X", "Y"), to = c("Y", "M"), arrow = c("->", "<-"))))
+  expect_match(message, "row 2, Y <- M, would become Y -> M. For `<-`, swap `from` and `to`. Then drop the column.",
+    fixed = TRUE)
+  message <- refused(.as_metro_input(data.frame(from = "X", to = "Y", arrow = "--")))
+  expect_match(message, paste("row 1, X -- Y, would become X -> Y. For `--`, choose a direction,",
+    "unless it only marks an empty cell. Then drop the column."), fixed = TRUE)
+  # X -> Y with X <-> Y is no repeated arrow, and X -> Y with Y <- X no cycle.
+  expect_match(refused(.as_metro_input(data.frame(from = "X", to = "Y", e = c("->", "<->")))),
+    "row 2, X <-> Y, would become X -> Y.", fixed = TRUE)
+  expect_match(refused(.as_metro_input(data.frame(from = c("X", "Y"), to = c("Y", "X"), e = c("->", "<-")))),
+    "row 2, Y <- X, would become Y -> X.", fixed = TRUE)
+  # Endpoints are named as nodes are, and a missing one is reported first.
+  expect_match(refused(.as_metro_input(data.frame(from = 1e5, to = 2, e = "<-"))),
+    "row 1, 100000 <- 2, would become 100000 -> 2.", fixed = TRUE)
+  expect_match(refused(metro_dag(data.frame(from = c("X", NA), to = c("Y", "X"), e = c("<-", "<->")))),
+    "Edge endpoints cannot be missing; see row 2 of `graph`.", fixed = TRUE)
+  # A wrong direction changes what an adjustment check says: Z is a common
+  # effect of X and Y here, which read from `from` to `to` is a confounder.
+  skip_if_not_installed("dagitty")
+  collider <- data.frame(from = c("X", "Z", "Z"), to = c("Y", "Y", "X"), arrow = c("->", "<-", "<-"))
+  check <- function(edges) check_metro_adjustment(edges, exposure = "X", outcome = "Y", adjusted = "Z")
+  expect_match(refused(check(collider)), "Column `arrow` of `graph` holds arrows", fixed = TRUE)
+  expect_true(check(collider[1:2])$valid)
+  expect_false(check(data.frame(from = c("X", "Y", "X"), to = c("Y", "Z", "Z")))$valid)
+  # The edges of a DAGitty graph, copied into a table, keep their arrows there.
+  e <- dagitty::edges(dagitty::dagitty("dag { X -> Y; X <-> Y; M -> Y }"))
+  expect_match(refused(metro_dag(data.frame(from = e$v, to = e$w, e = e$e))),
+    "Column `e` of `graph` holds arrows", fixed = TRUE)
+})
+
+test_that("a column of arrows is known by its values, not by its name", {
+  edges <- data.frame(from = c("X", "U", "Y"), to = c("Y", "X", "M"))
+  with_column <- function(name, value) {
+    edges[[name]] <- value
+    edges
+  }
+  contradicts <- function(edges) grepl("holds arrows, but MetroDAG reads",
+    tryCatch({ .as_metro_input(edges); "" }, error = conditionMessage), fixed = TRUE)
+  marks <- c("->", "<->", "<-")
+  for (name in c("arrow", "type", "note", "x 1")) {
+    expect_true(contradicts(with_column(name, marks)))
+    expect_true(contradicts(as.matrix(with_column(name, marks))))
+  }
+  # Factors, white space around an arrow (a no-break space too) and blank cells
+  # do not hide one, nor do other columns beside it.
+  for (value in list(factor(marks), c(" ->", "<-> ", "<-\u00a0"), c(NA, "<->", NA), c("", "<-", " "),
+      c("--", "--", "--"))) expect_true(contradicts(with_column("arrow", value)))
+  expect_true(contradicts(cbind(weight = 1:3, with_column("arrow", marks), note = "a")))
+  # A column without a name is given by its position.
+  unnamed <- cbind(from = edges$from, to = edges$to, marks, deparse.level = 0)
+  expect_error(metro_dag(unnamed), "Column 3 of `graph` holds arrows", fixed = TRUE)
+  # Ordinary columns are ignored, as they are without this check: arrows that
+  # agree with `from` and `to`, words, numbers, blanks, other values among the
+  # arrows, lists and text in a broken encoding.
+  drawn <- function(graph) layout_metro_dag(graph)[c("nodes", "edges", "parameters")]
+  reference <- drawn(edges)
+  broken <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xe9)))
+  ordinary <- list(arrow = "->", arrow = factor(c("->", " -> ", NA)), type = c("directed", "bidirected", "directed"),
+    type = c("->", "<->", "unclear"), weight = c(0.2, -1, NA), note = c("U <-> X?", "", "from a review"),
+    note = NA, note = NA_character_, note = "", keep = c(TRUE, FALSE, NA), date = as.Date("2024-01-31"),
+    list = I(list("<-", "<->", "--")), note = c("->", broken, "<-"))
+  for (i in seq_along(ordinary)) {
+    table <- with_column(names(ordinary)[i], ordinary[[i]])
+    expect_identical(expect_silent(drawn(table)), reference)
+  }
+  expect_identical(expect_silent(drawn(as.matrix(with_column("type", c("a", "->", "<-"))))),
+    drawn(as.matrix(edges)))
+  # metro_graph() still keeps such columns as edge attributes.
+  graph <- metro_graph(data.frame(name = c("X", "Y", "U", "M")),
+    cbind(with_column("arrow", "->"), type = c("directed", "bidirected", "directed"), weight = 1:3))
+  expect_identical(igraph::edge_attr(graph),
+    list(arrow = rep("->", 3L), type = c("directed", "bidirected", "directed"), weight = 1:3))
+  # A table without rows has no arrows to contradict.
+  expect_error(metro_dag(data.frame(from = character(), to = character(), arrow = character())),
+    "`graph` must contain at least one node.", fixed = TRUE)
+})
+
 test_that("self-loops are named before repeated arrows and cycles", {
   loop <- data.frame(from = c("A", "B", "B", "C"), to = c("B", "B", "C", "A"))
   expected <- "`graph` has a self-loop at `B`; a DAG cannot contain one."

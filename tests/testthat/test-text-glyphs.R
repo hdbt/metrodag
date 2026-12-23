@@ -362,6 +362,14 @@ test_that("a knitr chunk is checked for the devices that it names", {
   expect_match(knit("```{r, dev = c('png', 'pdf')}", "p", "```"), ours, fixed = TRUE)
   expect_match(knit("```{r, dev = 'tiff'}", "grDevices::pdf(file)", "print(p)", "invisible(grDevices::dev.off())",
     "```"), ours, fixed = TRUE)
+  # From knitr 1.53, a chunk for PNG and PDF is recorded on its png() device.
+  # Any version of knitr draws this chunk for PDF on a png() device that
+  # records. One that does not writes a PNG of its own, which is not checked.
+  picture <- file.path(directory, "saved.png")
+  on_png <- function(...) knit("```{r, dev = 'pdf'}", "grDevices::png(picture)", ..., "print(p)",
+    "invisible(grDevices::dev.off())", "```")
+  expect_match(on_png("grDevices::dev.control('enable')"), ours, fixed = TRUE)
+  expect_false(grepl(ours, on_png(), fixed = TRUE))
 })
 
 test_that("the devices without font fallback are the base ones and Cairo ones without Pango", {

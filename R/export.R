@@ -35,21 +35,30 @@
   if (length(cairo) && !.metro_cairo_pango()) cairo[1L] else ""
 }
 
-# The name of the current device. knitr draws a chunk on the devices that
-# its option `dev` names, except that it draws a chunk for other devices,
-# such as tiff() and jpeg(), on pdf(NULL) and then draws the recorded figure
-# again on those devices. While knitr draws on such a PDF device, which has
-# no file, the chunk's devices are returned instead. A PDF device with a
-# file, such as one opened by ggsave() in a chunk, is returned as itself.
+# The name of the current device. knitr records a chunk on one device and
+# then draws the recorded figure on each device that the chunk's option
+# `dev` names. It records on pdf(NULL), or on a device such as png() or
+# svglite() if the chunk names that one alone or, from knitr 1.53, first. So
+# while knitr records a chunk, all the chunk's devices are returned instead.
+# A device that the chunk itself opens with a file, such as one opened by
+# ggsave(), does not record and is returned as itself.
 .metro_current_device <- function() {
   current <- grDevices::dev.cur()
   name <- names(current)
-  if (!identical(name, "pdf") || !isTRUE(getOption("knitr.in.progress")) ||
-      !is.null(attr(get(".Devices", envir = baseenv())[[current]], "filepath")) ||
-      !requireNamespace("knitr", quietly = TRUE)) return(name)
+  if (!isTRUE(getOption("knitr.in.progress")) || !requireNamespace("knitr", quietly = TRUE)) return(name)
+  # A PDF device without a file is knitr's even before its first page.
+  null_pdf <- identical(name, "pdf") &&
+    is.null(attr(get(".Devices", envir = baseenv())[[current]], "filepath"))
+  if (!null_pdf && !.metro_device_records()) return(name)
   devices <- knitr::opts_current$get("dev")
   if (is.character(devices) && length(devices)) devices else name
 }
+
+# Whether the current device has begun a page and records what is drawn on
+# it, to be drawn again. A device that writes a file records only if
+# dev.control() tells it to.
+.metro_device_records <- function()
+  grDevices::dev.cur() > 1L && !is.null(grDevices::recordPlot()[[1L]])
 
 # The characters that Windows code page 1252 adds to Latin-1: typographic
 # punctuation such as dashes and curly quotes, the euro sign and a few

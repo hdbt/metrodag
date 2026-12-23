@@ -25,6 +25,10 @@ either order, and other columns are ignored; otherwise the matrix needs
 exactly two columns and the first holds the source of each arrow (a
 matrix naming only its first column \code{to}, or only its second \code{from}, is
 rejected).
+Every row is an arrow from \code{from} to \code{to}, so a table or matrix with
+another column of arrows (\verb{->}, \verb{<-}, \verb{<->} or \verb{--}) that are not all \verb{->}
+is rejected, whatever the column's name: swap \code{from} and \code{to} for \verb{<-},
+and replace \verb{A <-> B} by an unobserved common cause with an arrow to each.
 Self-loops, repeated arrows and cycles are rejected with a message that
 names them. DAGitty input requires
 the optional dagitty package; ggdag tidy input also requires ggdag. Both

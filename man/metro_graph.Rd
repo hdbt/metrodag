@@ -10,7 +10,9 @@ metro_graph(nodes, edges = NULL)
 \item{nodes}{A data frame with a unique, non-missing, non-empty \code{name} column.}
 
 \item{edges}{A data frame with \code{from} and \code{to} columns naming existing nodes.
-Other columns are retained as edge attributes. NULL creates isolated nodes.}
+Other columns are retained as edge attributes, but a column of arrows that
+contradicts \code{from} and \code{to} is rejected; see \code{\link[=layout_metro_dag]{layout_metro_dag()}}. NULL
+creates isolated nodes.}
 }
 \value{
 A validated directed acyclic igraph, accepted by every function of

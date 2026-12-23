@@ -238,6 +238,15 @@ These changes alter some figures that 0.3.0 drew.
   and `"Smoking "` (or a trailing no-break space), stay separate nodes but
   now give a warning that names them, since a stray space silently changes
   `check_metro_adjustment()` results.
+- An edge table or matrix with a column of arrows, such as
+  `arrow = c("->", "<->", "<-")`, is refused unless they are all `->`. Every
+  row is read as an arrow from `from` to `to`, so `Y <- M` was drawn as
+  `Y -> M`, and `U <-> X` as `U -> X`, without a message, and
+  `check_metro_adjustment()` gave its answer for that graph. The error names
+  the first such row and says what to do: swap `from` and `to` for `<-`, and
+  replace `A <-> B` by an unobserved common cause with an arrow to each. The
+  column is known by its values (`->`, `<-`, `<->` or `--`), never by its
+  name. Other columns are ignored, or kept by `metro_graph()`, as before.
 - Without Cairo (for example on macOS without XQuartz), EPS export and
   `diagnose_metro_dag(device = "eps")` now work: they failed for every
   figure, because the `postscript()` fallback was opened without the
