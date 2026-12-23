@@ -98,7 +98,10 @@ for \code{text_bounds}, where it names the width for text off the left or right
 edge and the height for text off the top or bottom. In a comparison whose
 panels would be at least 10\% wider in fewer columns, at the same export
 width, the message and \code{suggestion} of the \code{label_} types also give that
-number of columns as \code{ncol}.
+number of columns as \code{ncol}. Where the width limits a left-to-right or
+right-to-left drawing and the figure can be taller, they also suggest a
+\code{row_spacing} for \code{\link[=plot_metro_dag]{plot_metro_dag()}}, as those of \code{edge_station} do if it
+clears the stations named.
 \itemize{
 \item \code{station_overlap} (error): two stations, \code{node} and \code{other_node},
 overlap. Increase the export size or reduce \code{node_size}.
@@ -112,8 +115,8 @@ larger figure does not help.
 station and arrowhead clearance. Increase the export size or reduce
 \code{node_size}.
 \item \code{edge_station} (error): the arrow \code{from} -> \code{to} passes through an
-unrelated station, \code{node}. Increase the export size or reduce
-\code{node_size}.
+unrelated station, \code{node}. Increase the export size, spread the rows
+with \code{row_spacing}, or reduce \code{node_size}.
 \item \code{edge_endpoint} (error): after fanning, the arrow \code{from} -> \code{to} enters
 its own source or destination station, \code{node}. Increase the export size
 or reduce \code{node_size}.
@@ -168,8 +171,8 @@ occasionally.
 overlap. Increase the export size, shorten labels, or move one with
 \code{label_nudge}.
 \item \code{label_route} (warning): the label of \code{node} crosses the arrow \code{from} ->
-\code{to}. Increase the export size, shorten labels, or move it with
-\code{label_nudge}.
+\code{to}. Increase the export size, spread the rows with \code{row_spacing},
+shorten labels, or move it with \code{label_nudge}.
 \item \code{label_station} (warning): the label of \code{node} overlaps the station
 \code{other_node}, which may be its own. Increase the export size, shorten
 labels, or move it with \code{label_nudge}.

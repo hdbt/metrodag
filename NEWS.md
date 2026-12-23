@@ -111,6 +111,18 @@ These changes alter some figures that 0.3.0 drew.
 
 ## New features
 
+- `metro_dag()`, `plot_metro_dag()` and `compare_metro_dags()` have a new
+  argument `row_spacing`: the distance between the rows of the drawing,
+  relative to the default of 1. A single-column figure often has too little
+  room between its rows for labels. With `row_spacing = 1.5` its rows are
+  1.5 times as far apart, so the figure is taller at the same width and its
+  diagonals are steeper. Of 20 labelled DAGs at 85 mm, `save_metro_dag()`
+  refuses 9 by default, 4 with `row_spacing = 1.5`, and 3 if the labels are
+  also set in 7 pt type (`label_size = 2.5`). In the 11 that export by
+  default, label problems fall from 45 to 31, and to 16 with 7 pt labels. In
+  a drawing that runs down or up, a value below 1 makes a tall figure
+  shorter. The layout and its metrics stay the same, and figures drawn
+  without the argument do not change.
 - `metro_style()` has a new argument `legend_title` that titles the role
   legend; `ggplot2::labs(shape = )` added to a plot does the same. The title
   is drawn above the keys with every supported version of ggplot2, and
@@ -391,6 +403,11 @@ These changes alter some figures that 0.3.0 drew.
   can be 48 mm wide each, and 110 mm wide when stacked. The advice is not
   given where fewer columns would leave the panels no wider, as under a
   given export height or the 220 mm limit of automatic heights.
+- Where the width limits a left-to-right or right-to-left drawing and the
+  figure can be taller, label warnings also say "spread the rows
+  (`row_spacing = 1.5`)", in their message and in the `suggestion` that
+  `diagnose_metro_dag()` reports. The error for an arrow that passes too
+  close to an unrelated station says so if that would clear the station.
 
 ## Performance
 

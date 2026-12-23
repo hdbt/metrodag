@@ -454,7 +454,10 @@ that any remaining crossing is unavoidable.
 The renderer uses millimetres on the active graphics device. It trims routes to
 station rims and fans incident attachments apart where several edges approach
 from the same direction. These short physical attachments need not be exactly
-45 degrees; the stored layout remains octilinear. High-degree stations grow
+45 degrees; the stored layout remains octilinear. `row_spacing` scales the
+distance between rows on the page only: diagonals are then drawn at another
+angle, and stations, arrowheads, labels and clearances, which are measured in
+millimetres, keep their size. High-degree stations grow
 slightly to accommodate the arrows. A straight final approach keeps each
 arrowhead aligned with its shaft and directed toward the destination rim.
 

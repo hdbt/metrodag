@@ -322,6 +322,36 @@ existing destination file is preserved. `ggplot2::ggsave()` also supports these
 plots, but `save_metro_dag()` additionally provides automatic height and the
 publication-oriented export defaults used here.
 
+### Fit a single column
+
+At 85 mm a left-to-right drawing uses the whole width for its ranks, and its
+rows lie only a few millimetres apart, so labels between them meet arrows. Two
+settings give the labels room. `row_spacing = 1.5` draws the rows 1.5 times as
+far apart, which makes the figure taller at the same width, and
+`label_size = 2.5` sets the labels in 7 pt type instead of 9 pt:
+
+```{r single-column, fig.width=3.35, fig.height=3.35, fig.cap="A single-column figure, 85 mm wide, with its rows 1.5 times as far apart as by default.", fig.alt="A six-variable DAG in a narrow figure that is almost as tall as it is wide. Physical activity affects cardiovascular disease through systolic blood pressure; childhood circumstances, educational attainment and smoking history lie before them."}
+column <- metro_dag(metrodag_examples("causal"),
+  labels = c(U = "Childhood circumstances", C = "Educational attainment",
+    S = "Smoking history", X = "Physical activity",
+    M = "Systolic blood pressure", Y = "Cardiovascular disease"),
+  exposure = "X", outcome = "Y", adjusted = c("C", "S"), unobserved = "U",
+  row_spacing = 1.5, label_size = 2.5)
+column
+```
+
+```{r single-column-export}
+save_metro_dag("activity-column.pdf", column, path = figure_dir,
+  width = "single")
+```
+
+Stations stay in their rows and ranks, and only the diagonals become steeper.
+Where the labels of a narrow figure are crowded and the figure can be taller,
+the warning and `diagnose_metro_dag()` suggest a `row_spacing` to try. A dense
+DAG can still have labels on arrows at this width; shorten its labels, or
+export it at 120 mm. In a drawing that runs down or up, the rows are the
+ranks, and a value below 1 shortens a figure that is too tall for its page.
+
 ## When a figure does not fit
 
 `save_metro_dag()` does not write a figure that cannot draw every arrow and
@@ -449,14 +479,14 @@ their own.
 
 | Symptom | Issue type | First response |
 |:--|:--|:--|
-| Arrows or stations lack room | `edge_short`, `edge_station`, `edge_endpoint`, `station_overlap` | Give the complete graph more physical space: export at `report$min_size`, stack comparison panels, or reduce `node_size` |
+| Arrows or stations lack room | `edge_short`, `edge_station`, `edge_endpoint`, `station_overlap` | Give the complete graph more physical space: export at `report$min_size`, stack comparison panels, spread the rows with `row_spacing`, or reduce `node_size` |
 | An arrow or station lies outside the figure | `edge_bounds`, `station_bounds` | Expand coordinate or scale limits, or increase the export size |
 | Comparison panels are too narrow to draw | `comparison_narrow` | Increase the width, or use fewer columns with `ncol` |
 | A legend, rank header, title or label runs off the page | `text_bounds` | Widen the figure for text off the left or right edge, or make it taller for text off the top or bottom (an automatic height grows with the width, up to 220 mm); shorten the text; or, with an automatic height, move a side legend below the drawing |
 | A custom layout has a collapsed route | `edge_zero_length` | Recompute the layout from the graph |
 | Drawing stopped with an error | `render_error` | Read `message`, and check added layers, scales and device options |
 | Labels overlap | `label_overlap` | Increase the width, use concise labels, or allow automatic wrapping |
-| A label touches an arrow or a station | `label_route`, `label_station` | Inspect a small `label_nudge` at the final size, or shorten the label |
+| A label touches an arrow or a station | `label_route`, `label_station` | Spread the rows with `row_spacing`, inspect a small `label_nudge` at the final size, or shorten the label |
 | An arrow cuts a label off from its station, or it sits nearer another | `label_association` | Shorten the label or give the figure more space; a nudge helps only where there is room |
 | A label extends beyond the figure margin | `label_bounds` | Increase the export size, shorten the label, or move it inwards with `label_nudge` |
 | Arrowheads overlap at a busy station | `arrowhead_overlap` | Enlarge the station with `node_size` or `metro_style(station_scaling = "degree")` |

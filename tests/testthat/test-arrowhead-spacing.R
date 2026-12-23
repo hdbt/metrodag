@@ -229,6 +229,60 @@ test_that("a port a few degrees off a straight arrival tilts the run instead of 
   expect_gt(nrow(far), 3L)
 })
 
+test_that("arrivals of spread rows turn one way to ports further off their bearing", {
+  # A lane that turns down one step before its station, with rows `spacing`
+  # times as far apart, drawn to ports 4 to 30 degrees off its bearing.
+  back <- function(spacing, gentle) {
+    rim <- 2.75; step <- 3.13; target <- c(0, 0)
+    xy <- .trim_polyline(rbind(c(-40, spacing * step), c(-step, spacing * step), target), 0, rim)
+    bearing <- c(-step, spacing * step)
+    vapply(seq(4, 30, by = 2), function(offset) {
+      angle <- atan2(bearing[2L], bearing[1L]) + offset * pi / 180
+      drawn <- .metro_fan_end(xy, rim * c(cos(angle), sin(angle)), target, straight = 1.34,
+        bearing = bearing, gentle = gentle)
+      .metro_arrival_shape(.metro_arrow_route(drawn, 1.34, target))[["back"]]
+    }, numeric(1))
+  }
+  # At 45 degrees the curve turns back by less than the 8 degrees that read
+  # as a hook; at 1.5 times the row distance by more, unless it joins the
+  # lane far enough back.
+  expect_lte(max(back(1, FALSE)), 8)
+  expect_gt(max(back(1.5, FALSE)), 8)
+  for (spacing in c(1, 1.5, 2)) expect_lt(max(back(spacing, TRUE)), 0.1)
+})
+
+test_that("arrows of spread rows swing out to a port beyond their lane gradually", {
+  # A lane 1 mm beside the diagonal through its station, 20 mm long, drawn to
+  # a port 26 degrees off its bearing on that side. The head stands further
+  # out than the lane, so the arrow has to turn out before it turns in.
+  bearing <- c(-1, 1.5) / sqrt(3.25); beside <- c(-1.5, -1) / sqrt(3.25)
+  target <- c(0, 0); rim <- 2.75; bend <- 20 * bearing + beside
+  xy <- .trim_polyline(rbind(bend - c(30, 0), bend, 2 * bearing + beside, target), 0, rim)
+  angle <- atan2(bearing[2L], bearing[1L]) + 26 * pi / 180
+  drawn <- function(..., route = xy) .metro_arrow_route(.metro_fan_end(route,
+    rim * c(cos(angle), sin(angle)), target, straight = 1.34, bearing = bearing, ...), 1.34, target)
+  # Over the last 16 mm, which hold the whole approach but not the bend.
+  back <- function(route) .metro_arrival_shape(route, window = 16)[["back"]]
+  expect_gt(back(drawn()), 25)
+  expect_lt(back(drawn(gentle = TRUE)), 10)
+  # The route up to and including its bend is not touched.
+  expect_equal(unname(drawn(gentle = TRUE)[1:2, ]), unname(xy[1:2, ]))
+  # A route too short for an approach ends straight at its port, as before.
+  short <- rbind(6 * bearing + beside, xy[3L, ])
+  expect_identical(drawn(gentle = TRUE, route = short), drawn(route = short))
+})
+
+test_that("arrowheads keep apart where rows are spread", {
+  skip_on_cran()
+  skip_if_not_installed("svglite")
+  for (spacing in c(1.5, 2)) for (width in c(85, 120)) {
+    report <- diagnose_metro_dag(.test_spacing_plot(3L, row_spacing = spacing), width = width,
+      device = "svg")
+    expect_true(report$ok, info = paste(spacing, width))
+    expect_false(any(report$issues$type == "arrowhead_overlap"), info = paste(spacing, width))
+  }
+})
+
 test_that("wide routes and long heads reach spread ports without folding back", {
   skip_on_cran()
   skip_if_not_installed("svglite")

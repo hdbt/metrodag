@@ -18,27 +18,29 @@
   node = character(), other_node = character(), from = character(), to = character(),
   message = character(), suggestion = character(), stringsAsFactors = FALSE)
 
+# The dimension of the figure that limits its panel, as suggestions name it.
+.metro_export_dimension <- function(config)
+  switch(if (is.null(config$limiting)) "" else config$limiting,
+    width = "the export width", height = "the export height", "width/height")
+
 # `suggestion`, when given, replaces the suggestion for `type`.
 .metro_render_report <- function(config, type, severity, message,
   node = NA_character_, other_node = NA_character_, from = NA_character_, to = NA_character_,
   suggestion = NULL) {
   panel <- if (is.null(config$diagnostic_panel)) "1" else config$diagnostic_panel
-  dimension <- switch(if (is.null(config$limiting)) "" else config$limiting,
-    width = "the export width", height = "the export height", "width/height")
-  # Labels in a comparison may have room in fewer columns (.metro_fewer_columns()).
-  fewer <- if (startsWith(type, "label_") && !is.null(config$fewer_columns))
-    paste0(.metro_columns_advice(config$fewer_columns), ", ") else ""
+  dimension <- .metro_export_dimension(config)
+  room <- if (startsWith(type, "label_")) .metro_label_advice(config) else ""
   if (is.null(suggestion)) suggestion <- if (type == "rank_header_overlap")
     "Shorten rank_labels, break them over lines with \"\\n\", or increase width." else
     if (type == "arrowhead_overlap")
     paste("Enlarge the station with node_size or metro_style(station_scaling = \"degree\");",
       "arrivals from one side may need a much larger station.") else
     if (type == "label_association")
-    sprintf("Increase %s, %sshorten labels, or move the label with label_nudge.", dimension, fewer) else
+    sprintf("Increase %s, %sshorten labels, or move the label with label_nudge.", dimension, room) else
     if (type == "text_bounds") paste("Widen the figure for text off the left or right edge,",
       "make it taller for text off the top or bottom, or shorten the text.") else
     if (startsWith(type, "label_"))
-    sprintf("Increase width/height, %sshorten labels, or adjust label_nudge.", fewer) else
+    sprintf("Increase width/height, %sshorten labels, or adjust label_nudge.", room) else
     if (type %in% c("station_bounds", "edge_bounds"))
     sprintf("Expand coordinate/scale limits, increase %s, or reduce node_size.", dimension) else
     if (type == "edge_zero_length")
@@ -515,7 +517,10 @@
 #' edge and the height for text off the top or bottom. In a comparison whose
 #' panels would be at least 10% wider in fewer columns, at the same export
 #' width, the message and `suggestion` of the `label_` types also give that
-#' number of columns as `ncol`.
+#' number of columns as `ncol`. Where the width limits a left-to-right or
+#' right-to-left drawing and the figure can be taller, they also suggest a
+#' `row_spacing` for [plot_metro_dag()], as those of `edge_station` do if it
+#' clears the stations named.
 #'
 #' * `station_overlap` (error): two stations, `node` and `other_node`,
 #'   overlap. Increase the export size or reduce `node_size`.
@@ -529,8 +534,8 @@
 #'   station and arrowhead clearance. Increase the export size or reduce
 #'   `node_size`.
 #' * `edge_station` (error): the arrow `from` -> `to` passes through an
-#'   unrelated station, `node`. Increase the export size or reduce
-#'   `node_size`.
+#'   unrelated station, `node`. Increase the export size, spread the rows
+#'   with `row_spacing`, or reduce `node_size`.
 #' * `edge_endpoint` (error): after fanning, the arrow `from` -> `to` enters
 #'   its own source or destination station, `node`. Increase the export size
 #'   or reduce `node_size`.
@@ -585,8 +590,8 @@
 #'   overlap. Increase the export size, shorten labels, or move one with
 #'   `label_nudge`.
 #' * `label_route` (warning): the label of `node` crosses the arrow `from` ->
-#'   `to`. Increase the export size, shorten labels, or move it with
-#'   `label_nudge`.
+#'   `to`. Increase the export size, spread the rows with `row_spacing`,
+#'   shorten labels, or move it with `label_nudge`.
 #' * `label_station` (warning): the label of `node` overlaps the station
 #'   `other_node`, which may be its own. Increase the export size, shorten
 #'   labels, or move it with `label_nudge`.

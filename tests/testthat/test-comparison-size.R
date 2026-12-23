@@ -189,16 +189,20 @@ test_that("gallery 01's crowded comparison at 120 mm advises one column", {
   expect_true(nrow(advised) > 0L)
   expect_true(all(grepl("use fewer columns (`ncol = 1`), ", advised$message, fixed = TRUE)))
   expect_true(all(grepl("use fewer columns (`ncol = 1`), ", advised$suggestion, fixed = TRUE)))
+  # The page can also be taller, so wider rows are advised as well (see
+  # test-row-spacing.R).
   association <- advised$message[advised$type == "label_association"][1L]
-  expect_true(endsWith(association,
-    "Increase the export width, use fewer columns (`ncol = 1`), shorten labels, or use label_nudge."))
+  expect_true(endsWith(association, paste("Increase the export width, use fewer columns (`ncol = 1`),",
+    "spread the rows (`row_spacing = 1.5`), shorten labels, or use label_nudge.")))
   route <- advised$message[advised$type == "label_route"][1L]
-  expect_true(endsWith(route, "Increase the export width, use fewer columns (`ncol = 1`), or shorten labels."))
+  expect_true(endsWith(route, paste("Increase the export width, use fewer columns (`ncol = 1`),",
+    "spread the rows (`row_spacing = 1.5`), or shorten labels.")))
   # Under the height that the figure has now, two rows would leave each
-  # panel less room, and the warnings give the advice they gave before.
+  # panel less room, as wider rows would, and the warnings give the advice
+  # they gave before.
   fixed <- labels(diagnose_metro_dag(p, width = 120, height = 75, device = "pdf"))
   expect_true(nrow(fixed) > 0L)
-  expect_false(any(grepl("ncol", c(fixed$message, fixed$suggestion), fixed = TRUE)))
+  expect_false(any(grepl("ncol|row_spacing", c(fixed$message, fixed$suggestion))))
   # A single plot is never advised columns.
   single <- do.call(metro_dag, c(list(graph = example$edges, labels = example$labels), roles))
   alone <- labels(diagnose_metro_dag(single, width = 60, device = "pdf"))
