@@ -91,8 +91,13 @@ the submission email as the package maintainer.
 ### Release checklist
 
 `main` is the development branch, with a version ending in `.9000`. Prepare a
-release on its own branch, as `release-0.3.1` was, and build the tarball from
-that branch, not from `main`.
+release on its own branch, `release-X.Y.Z`, and build the tarball from that
+branch, not from `main`.
+
+0.3.1 was prepared but never released: its fixes are on `main` and go out with
+the next CRAN release, so `NEWS.md` has no section for it. The development
+version stays 0.3.1.9000 until then, and the next release takes a higher
+version than 0.3.1.
 
 1. On the release branch, set the same version in `DESCRIPTION`, `NEWS.md`,
    `CITATION.cff` and the README citation.
@@ -661,7 +666,7 @@ The detailed entries below record the layout and rendering changes made before t
   Aligned, it has eight crossings instead of five, 15 bends instead of 12
   and area 207 instead of 180 with ranks alone, and keeps both repeated
   chains straight (`inst/benchmarks/alignment_comparison_metrics.csv`). The
-  algorithm guide quoted these numbers until 0.3.1.
+  algorithm guide in 0.3.0 quoted these numbers.
 
 - Ignore redundant zero-length steps when rendering reused routes and merging
   straight runs for layout metrics. This prevents changed attachment bearings,

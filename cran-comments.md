@@ -2,9 +2,14 @@
 
 This is an update of metrodag 0.3.0, which CRAN published on 2026-12-19.
 
-Version 0.3.1 fixes bugs found since 0.3.0 and adds no new functions. Some
-figures change as a result; NEWS.md lists them under "Changes to figures".
-The only new dependency is rlang in Suggests, which one test calls behind
+Version [x.y.z] fixes bugs found since 0.3.0, refuses to export figures whose
+text runs off the page, and adds a legend title and default alt text. It
+exports no new functions. Some figures change as a result; NEWS.md lists them
+under "Changes to figures".
+
+Imports now require igraph 2.0.1 and gtable 0.3.4 or later. systemfonts and
+rlang are new in Suggests: the package calls systemfonts only behind
+`requireNamespace()`, and one test calls rlang behind
 `skip_if_not_installed()`.
 
 ## R CMD check results
@@ -51,10 +56,10 @@ testthat runs the test files in parallel with its default of two worker
 processes, so the tests use at most two cores.
 
 The code, examples, tests and vignettes use the optional packages dagitty,
-ggdag, tidygraph, svglite and patchwork only behind `requireNamespace()` or
-`skip_if_not_installed()`, and one test uses rlang behind
-`skip_if_not_installed()`. knitr and rmarkdown build the vignettes; the tests
-that knit documents skip without them.
+ggdag, tidygraph, svglite, systemfonts and patchwork only behind
+`requireNamespace()` or `skip_if_not_installed()`, and one test uses rlang
+behind `skip_if_not_installed()`. knitr and rmarkdown build the vignettes; the
+tests that knit documents skip without them.
 
 ## Random numbers
 
