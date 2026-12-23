@@ -161,7 +161,7 @@ test_that("a long group name beside the drawing takes as many lines as its room 
   expect_true(diagnose_metro_dag(grouped, width = 120)$ok)
   # Beside the dense example, with three groups, the first name took two
   # lines at 100 and 110 mm, which left the drawing too little room, and the
-  # figure failed its size checks until 115 mm; 0.3.1 exported it from 100
+  # figure failed its size checks until 115 mm; 0.3.0 exported it at 100
   # mm. The name now takes more lines at these widths, as pdf() measures
   # the text alike on every platform, and the legend fits beside the
   # drawing and on the page. The narrowest width at which the figure
