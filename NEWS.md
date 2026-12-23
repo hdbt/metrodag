@@ -89,6 +89,9 @@
 
 ## Bug fixes
 
+- `count_crossings()` and `layout_metrics()` count a crossing at a point
+  where both arrows bend in a drawing that is wide for its length. They
+  read such a drawing across its causal direction and could miss it.
 - The role legend keeps each key's symbol beside its label when a shape
   guide, or a shape scale without labels of its own, is added to the plot.
   `+ scale_shape_discrete()` sorted the keys, so the exposure's symbol could

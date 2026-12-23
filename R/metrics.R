@@ -243,9 +243,14 @@ count_crossings <- function(x) {
   names(pieces) <- as.character(unique(route_ids))
   all_pieces <- unlist(pieces, recursive = FALSE)
   # Use the causal axis of the drawing, along which every route advances, so
-  # the count does not depend on the drawing's direction.
-  monotone <- vapply(1:2, function(axis) all(vapply(all_pieces, .polyline_monotone,
+  # the count does not depend on the drawing's direction. A route may run
+  # square to the other axis, and two that bend at one point of such a run
+  # would seem to start there together: prefer an axis along which every step
+  # advances to one along which routes only never turn back.
+  along <- function(test) vapply(1:2, function(axis) all(vapply(all_pieces, test,
     logical(1), axis = axis, tolerance = tolerance)), logical(1))
+  monotone <- along(.polyline_advances)
+  if (!any(monotone)) monotone <- along(.polyline_monotone)
   extent <- vapply(1:2, function(axis) sum(vapply(all_pieces, function(z) diff(range(z[, axis])),
     numeric(1))), numeric(1))
   prefer <- if (any(monotone)) which(monotone)[which.max(extent[monotone])] else 1L
@@ -283,6 +288,13 @@ count_crossings <- function(x) {
   if (!all(is.finite(z))) return(FALSE)
   d <- diff(z[, axis])
   all(d >= -tolerance) || all(d <= tolerance)
+}
+
+# TRUE when every step moves the same way along `axis`, however little.
+.polyline_advances <- function(z, axis, tolerance = 0) {
+  if (!all(is.finite(z))) return(FALSE)
+  d <- diff(z[, axis])
+  all(d > tolerance) || all(d < -tolerance)
 }
 
 # An axis along which both polylines are monotone and extend, trying

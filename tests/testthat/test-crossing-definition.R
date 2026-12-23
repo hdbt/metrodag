@@ -23,6 +23,10 @@ test_that("crossings are side swaps, not forks, merges or touches", {
   # A turn perpendicular to the causal axis that passes another arrow.
   expect_equal(count(.route_rows(1, 0, -1, 1, -1, 1, 1, 2, 1), .route_rows(2, 0, 0, 2, 0)), 1L)
   expect_equal(count(.route_rows(1, 0, 0, 1, 1, 2, 0), .route_rows(2, 0, 0.5, 2, 0.5)), 2L)
+  # Swapping sides at a point where both arrows bend is a crossing, also in a
+  # drawing whose arrows use more of its width than of its length.
+  expect_equal(count(.route_rows(1, 0, 0, 3, 0, 6, 3, 9, 3), .route_rows(2, 0, 3, 3, 0, 8, 0)), 1L)
+  expect_equal(count(.route_rows(1, 0, 0, 3, 0, 9, 0), .route_rows(2, 0, 3, 3, 0, 6, 3, 9, 3)), 0L)
   # Routes that double back on both axes keep the count of contact points.
   loop <- .route_rows(1, 0, 0, 2, 2, 0, 2, 2, 0)
   expect_equal(count(loop, .route_rows(2, 1, -1, 1, 3)), 2L)
