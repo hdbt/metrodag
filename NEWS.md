@@ -2,6 +2,16 @@
 
 ## Changes to figures
 
+- Layouts have fewer arrow crossings. A new last step, `uncross`, gives
+  arrows that cross the cheapest route past all the others, without moving a
+  station. Arrows that leave or enter the same station now rarely cross each
+  other: a cause with eight effects had 11 crossings and now has none, and an
+  exposure and outcome with three, four or five common causes had 2, 4 and 9
+  and now have 1, 2 and 4. Some arrows bend more for it. Drawings without
+  crossings do not change. A drawing too large for the step's work budget is
+  left as it is, and printing the layout says so. The step takes a fraction
+  of a second for most DAGs, and several seconds for one of 36 nodes and 60
+  arrows.
 - A role legend too wide for its figure keeps more keys in a row. Above or
   below the drawing, it first breaks its longest labels onto two lines, then,
   with ggplot2 3.5.0 or later, draws its keys closer together, and only then

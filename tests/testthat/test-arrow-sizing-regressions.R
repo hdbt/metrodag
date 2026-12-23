@@ -58,8 +58,10 @@ test_that("arrowheads remain above all route casings in exported figures", {
 })
 
 test_that("attachments cannot enter their own station interiors", {
-  # Station scaling does not move stations: lay the star out once.
-  edges <- layout_metro_dag(cbind(paste0("P", seq_len(15L)), "Y"))
+  # Station scaling does not move stations: lay the star out once. The routes
+  # of the `uncross` stage leave Y room at either size, so do without it.
+  edges <- .test_layout_without(cbind(paste0("P", seq_len(15L)), "Y"), ".uncross_routes",
+    direction = "right")
   # Unbounded degree scaling makes Y large enough that a fanned attachment
   # turns back through its interior; the capped default renders cleanly.
   p <- metro_dag(edges, labels = FALSE, legend = FALSE,

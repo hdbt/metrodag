@@ -52,8 +52,9 @@ test_that("exported routes and crossing casings retain their drawing order", {
         metro_dag(input[[direction]], style = style, labels = FALSE, legend = FALSE))
       originals <- plots
       shapes <- vector("list", 2L)
+      # A size at which no two arrowheads of the dense example touch.
       for (i in seq_along(plots)) {
-        expect_no_warning(save_metro_dag(files[i], plots[[i]], width = 260, height = 220))
+        expect_no_warning(save_metro_dag(files[i], plots[[i]], width = 200, height = 170))
         svg <- readLines(files[i])
         shapes[[i]] <- grep("<polyline|<polygon", svg, value = TRUE)
         expect_equal(sum(grepl("<polygon", svg, fixed = TRUE)), igraph::ecount(graph))

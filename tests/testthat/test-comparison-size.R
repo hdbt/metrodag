@@ -90,7 +90,8 @@ test_that("a single plot limited to 220 mm of automatic height says what it need
 
 test_that("a comparison limited to 220 mm of automatic height suggests more columns", {
   skip_on_cran()
-  dense <- layout_metro_dag(metrodag_examples("dense"))
+  # Four panels of the routes from the `uncross` stage would fit.
+  dense <- .test_layout_without(metrodag_examples("dense"), ".uncross_routes", direction = "right")
   cmp <- compare_metro_dags(dense, rep(list(list()), 4L), ncol = 1L, labels = FALSE)
   file <- tempfile(fileext = ".pdf")
   on.exit(unlink(file), add = TRUE)
