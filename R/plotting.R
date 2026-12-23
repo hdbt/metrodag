@@ -220,6 +220,16 @@
 #'   plot placed with [as_metro_grob()], which checks all its own text.
 #'   Check the composition's other text with [diagnose_metro_dag()] (see
 #'   `text_bounds` there).
+#' @param row_spacing Vertical distance between the rows of the drawing,
+#'   relative to the default of 1, which draws routes at 45 degrees. Labels
+#'   in a narrow figure often lack room between its rows: `row_spacing = 1.5`
+#'   draws the rows 1.5 times as far apart, so a left-to-right figure is
+#'   taller at the same width and its diagonals are steeper. In a drawing
+#'   that runs down or up, the rows are the ranks, and a value below 1 makes
+#'   a tall figure shorter. Stations, arrowheads, labels and margins keep
+#'   their size. The stored layout does not change, so a layout reused from
+#'   a plot does not keep the spacing: give `row_spacing` again when drawing
+#'   from it.
 #' @param ... Text options: `fontface` (`"plain"`, `"bold"`, `"italic"` or
 #'   `"bold.italic"`, or a number from 1 to 4), `lineheight` (a positive
 #'   number, default 1.05) and `colour` (or `color`; default the style's
@@ -262,7 +272,8 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   exposure = NULL, outcome = NULL, adjusted = NULL, unobserved = NULL,
   unadjusted = FALSE, estimand = NULL, legend = TRUE, label_nudge = NULL,
   node_groups = NULL, node_group_colours = NULL, edge_style = NULL,
-  selected = NULL, edge_legend = NULL, rank_labels = NULL, on_error = "stop", ...) {
+  selected = NULL, edge_legend = NULL, rank_labels = NULL, on_error = "stop",
+  row_spacing = 1, ...) {
   .assert_metro_layout(layout)
   .metro_check_arguments(sys.call(), names(formals(sys.function())), "plot_metro_dag()", parent.frame(),
     titles = FALSE)
@@ -282,7 +293,7 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
     .assert_estimand(estimand)
     layout$analysis["estimand"] <- list(estimand)
   }
-  for (key in c("node_size", "line_width", "label_size"))
+  for (key in c("node_size", "line_width", "label_size", "row_spacing"))
     .assert_number(get(key), key, strict = TRUE)
   .assert_flag(arrows, "arrows")
   style <- .as_metro_style(style)
@@ -366,12 +377,21 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   limits <- rbind(nodes[, c("x", "y")], e[, c("x", "y")],
     data.frame(x = e$xend, y = e$yend))
   # Reserve label room at the ends of the causal direction, with less empty
-  # space on its sides. coord_equal() still preserves the route angles.
+  # space on its sides.
   padding <- c(5, 5)
   side <- if (layout$direction %in% c("left", "right")) 2L else 1L
   # Keep the existing breathing room for thin chains and singleton drawings.
   # Their aspect ratio and room for large stations depend on that padding.
   if (diff(range(limits[[c("x", "y")[side]]])) >= 4) padding[side] <- 2
+  # Rows are spread by the aspect ratio of the coordinates, so the layout, its
+  # metrics and its 45-degree grid stay as they are. Only the distances
+  # between rows change: the padding above and below them keeps its size.
+  padding[2L] <- padding[2L] / row_spacing
+  extent <- (c(diff(range(limits$x)), diff(range(limits$y))) + 2 * padding) * c(1, row_spacing)
+  config$row_spacing <- row_spacing
+  # Horizontal drawings may be advised to spread their rows, if they have
+  # several (.metro_wider_rows()).
+  config$rows <- side == 2L && diff(range(limits$y)) > 0
   p <- ggplot2::ggplot(limits, ggplot2::aes(x = x, y = y)) +
     ggplot2::geom_blank() +
     ggplot2::layer(geom = .GeomMetroDag, stat = "identity", position = "identity",
@@ -382,7 +402,7 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
       .metro_header_scale(headers, "x"))) +
     do.call(ggplot2::scale_y_continuous, c(list(expand = ggplot2::expansion(mult = 0, add = padding[2L])),
       .metro_header_scale(headers, "y"))) +
-    ggplot2::coord_equal(clip = "off") +
+    ggplot2::coord_equal(ratio = row_spacing, clip = "off") +
     ggplot2::theme_void(base_size = 9, base_family = family) +
     ggplot2::theme(plot.background = ggplot2::element_rect(fill = background, colour = NA),
       panel.background = ggplot2::element_rect(fill = background, colour = NA),
@@ -407,7 +427,7 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   attr(p, "metrodag_style") <- style
   if (!is.null(edge_table)) attr(p, "metrodag_edge_style") <- edge_table
   if (length(layout$node_groups)) attr(p, "metrodag_node_groups") <- layout$node_groups
-  attr(p, "metrodag_extent") <- c(diff(range(limits$x)), diff(range(limits$y))) + 2 * padding
+  attr(p, "metrodag_extent") <- extent
   class(p) <- c("metrodag_plot", class(p))
   ggplot2::set_last_plot(p)
   p
@@ -779,6 +799,8 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
       edges[[paste0(axis, "end")]] <- scale$transform(edges[[paste0(axis, "end")]])
     }
     config$clip <- coord$clip
+    # Coordinates added to the plot replace the ones that `row_spacing` set.
+    if (!identical(as.numeric(coord$ratio), as.numeric(config$row_spacing))) config$rows <- FALSE
     config$flipped <- inherits(coord, "CoordFlip")
     grid::gTree(nodes = coord$transform(nodes, panel_params),
       edges = coord$transform(edges, panel_params), config = config,

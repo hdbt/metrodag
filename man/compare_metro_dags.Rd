@@ -41,9 +41,9 @@ rather than inside individual \code{views}.}
 \item{...}{Layout arguments for graph input (\code{rank}, \code{layering},
 \code{ordering}, \code{sweeps}, \code{align}, \code{bidirected}; see \code{\link[=layout_metro_dag]{layout_metro_dag()}}) and
 shared appearance arguments for \code{\link[=plot_metro_dag]{plot_metro_dag()}}, including \code{style},
-\code{family}, \code{label_size}, \code{label_nudge} and \code{rank_labels}. Analysis
-arguments belong to the views. The panels never draw their own legends;
-use \code{legend} for the shared one.}
+\code{family}, \code{label_size}, \code{label_nudge}, \code{rank_labels} and \code{row_spacing}.
+Analysis arguments belong to the views. The panels never draw their own
+legends; use \code{legend} for the shared one.}
 
 \item{legend}{Draw one shared legend below the panels, for the roles,
 node groups and any \code{edge_legend} entries, as \code{\link[=plot_metro_dag]{plot_metro_dag()}} does for

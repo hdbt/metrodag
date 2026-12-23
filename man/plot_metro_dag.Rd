@@ -31,6 +31,7 @@ plot_metro_dag(
   edge_legend = NULL,
   rank_labels = NULL,
   on_error = "stop",
+  row_spacing = 1,
   ...
 )
 }
@@ -233,6 +234,17 @@ composition checks only the labels of its MetroDAG plots, except a
 plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}}, which checks all its own text.
 Check the composition's other text with \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} (see
 \code{text_bounds} there).}
+
+\item{row_spacing}{Vertical distance between the rows of the drawing,
+relative to the default of 1, which draws routes at 45 degrees. Labels
+in a narrow figure often lack room between its rows: \code{row_spacing = 1.5}
+draws the rows 1.5 times as far apart, so a left-to-right figure is
+taller at the same width and its diagonals are steeper. In a drawing
+that runs down or up, the rows are the ranks, and a value below 1 makes
+a tall figure shorter. Stations, arrowheads, labels and margins keep
+their size. The stored layout does not change, so a layout reused from
+a plot does not keep the spacing: give \code{row_spacing} again when drawing
+from it.}
 
 \item{...}{Text options: \code{fontface} (\code{"plain"}, \code{"bold"}, \code{"italic"} or
 \code{"bold.italic"}, or a number from 1 to 4), \code{lineheight} (a positive

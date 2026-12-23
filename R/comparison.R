@@ -23,9 +23,9 @@
 #' @param ... Layout arguments for graph input (`rank`, `layering`,
 #'   `ordering`, `sweeps`, `align`, `bidirected`; see [layout_metro_dag()]) and
 #'   shared appearance arguments for [plot_metro_dag()], including `style`,
-#'   `family`, `label_size`, `label_nudge` and `rank_labels`. Analysis
-#'   arguments belong to the views. The panels never draw their own legends;
-#'   use `legend` for the shared one.
+#'   `family`, `label_size`, `label_nudge`, `rank_labels` and `row_spacing`.
+#'   Analysis arguments belong to the views. The panels never draw their own
+#'   legends; use `legend` for the shared one.
 #' @param legend Draw one shared legend below the panels, for the roles,
 #'   node groups and any `edge_legend` entries, as [plot_metro_dag()] does for
 #'   a single plot. FALSE leaves out the legend row, and automatic export

@@ -235,6 +235,7 @@ check_metro_adjustment(total)
 | Name the ranks, such as survey waves | `rank_labels = c("Baseline", "Wave 1", "Wave 2")` |
 | Distinguish display categories | `node_groups = list("Socioeconomic factors" = "C")` |
 | Single- or double-column figure | `save_metro_dag("dag.pdf", p, width = "single")` or `"double"` |
+| Room for labels in a narrow figure | `row_spacing = 1.5`, and `label_size = 2.5` for 7 pt text |
 | Vector output for a journal | `.pdf`, `.svg`, or `.eps` filename |
 | Add a title or caption | `p + ggplot2::labs(title = "...", caption = "...")` |
 | Combine with other plots | `patchwork::wrap_elements(full = as_metro_grob(p))` |
