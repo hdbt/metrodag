@@ -2,6 +2,8 @@
 # From the package root: R CMD INSTALL . && Rscript inst/benchmarks/speed_benchmark.R [label]
 # Writes or updates inst/benchmarks/speed_metrics.csv (one row per graph and label).
 suppressMessages(library(metrodag))
+# Compute the layout in every repeat instead of returning the stored one.
+options(metrodag.layout_cache = FALSE)
 label <- commandArgs(trailingOnly = TRUE)
 label <- if (length(label)) label[[1L]] else "current"
 repeats <- 3L

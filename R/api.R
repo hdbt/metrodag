@@ -12,6 +12,11 @@
 #' its text options `fontface`, `lineheight` and `colour`. Unknown names are
 #' rejected. Titles are set with `estimand` or `ggplot2::labs()`.
 #'
+#' The first figure of a graph waits for its layout. That layout is kept for
+#' the R session, so drawing the graph again with the same layout arguments and
+#' other labels, roles or styles is quick; see "Layouts kept for the session"
+#' in [layout_metro_dag()].
+#'
 #' @param graph A directed igraph (including `tidygraph::tbl_graph`), DAGitty DAG,
 #'   `ggdag::tidy_dagitty`, edge matrix, `from`/`to` data frame, or `metrodag_layout`.
 #'   ggdag tidy objects require the optional ggdag package. Imported identities,
@@ -71,7 +76,8 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
   } else {
     # layout_metro_dag() checks the graph again, and warns about its names once.
     graph <- .as_metro_input(graph, bidirected, warn_spaces = FALSE)
-    layout <- layout_metro_dag(graph, direction, rank, layering, ordering, sweeps, align = align)
+    layout <- layout_metro_dag(graph, direction, rank, layering, ordering, sweeps, align = align,
+      bidirected = bidirected)
   }
   args <- c(list(layout = layout, labels = labels, exposure = exposure, outcome = outcome,
     adjusted = adjusted, unobserved = unobserved, selected = selected, unadjusted = unadjusted,

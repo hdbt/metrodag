@@ -3,7 +3,9 @@
 #' Computes one layout and displays analysis views in aligned panels with equal
 #' physical panel sizes and a single role legend. Every panel retains the same
 #' nodes, edges, coordinate limits and scale. Panel titles and subtitles are
-#' wrapped on the drawing device, and their heights are synchronised.
+#' wrapped on the drawing device, and their heights are synchronised. A graph
+#' already laid out in this R session with the same layout arguments keeps
+#' that layout, as in [metro_dag()].
 #'
 #' @param graph Any input accepted by [metro_dag()], or a `metrodag_layout`
 #'   computed in advance.

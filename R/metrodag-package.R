@@ -22,7 +22,8 @@
 #' 2. Draw it with [metro_dag()], giving roles (`exposure`, `outcome`,
 #'    `adjusted`, `unobserved`, `selected`) and display `labels`. For more
 #'    control, compute the geometry with [layout_metro_dag()] (`rank`,
-#'    `align`, `direction`) and draw it with [plot_metro_dag()].
+#'    `align`, `direction`) and draw it with [plot_metro_dag()]. Layouts are
+#'    kept for the R session, so trying other labels or styles is quick.
 #' 3. Show other analyses of the same graph on the same geometry: pass
 #'    `attr(p, "metrodag_layout")` back to [metro_dag()], or use
 #'    [compare_metro_dags()] for aligned panels.

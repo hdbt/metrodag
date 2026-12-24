@@ -117,6 +117,14 @@ adjusted <- metro_dag(fixed, labels = display_labels,
 A plot keeps its layout in `attr(p, "metrodag_layout")`, and
 `compare_metro_dags()` lays out the graph once for all its views.
 
+metrodag also keeps recent layouts in memory until R closes. When you call
+`metro_dag()` again with the same graph and the same layout arguments, to try
+other labels or another style, only the drawing takes time. Give the labels
+and roles that you try out as arguments: in a node table or a DAGitty model
+they are part of the graph, and changing them there computes the layout again.
+`options(metrodag.layout_cache = FALSE)` switches this off, for example to
+time a layout.
+
 ### Can I keep a layout between R sessions?
 
 Yes. A layout is an ordinary R object: save it with `saveRDS()` and read it

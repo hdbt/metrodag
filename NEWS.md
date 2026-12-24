@@ -123,6 +123,17 @@ These changes alter some figures that 0.3.0 drew.
   a drawing that runs down or up, a value below 1 makes a tall figure
   shorter. The layout and its metrics stay the same, and figures drawn
   without the argument do not change.
+- Drawing a graph again with other labels, roles or styles is quick. The 20
+  layouts used last are kept in memory for the rest of the R session, and
+  `metro_dag()`, `compare_metro_dags()` and `layout_metro_dag()` use them when
+  the graph and the layout arguments are the same. For the third gallery DAG,
+  `metro_dag()` took 25 s the first time and 0.1 s the second; printing and
+  saving a figure take as long as before. A stored layout is identical to a
+  newly computed one and gives the same warnings, and nothing is written to
+  disk. Labels and roles in a node table or a DAGitty model are part of the
+  graph, so changing them there computes the layout again; give those that
+  you try out as arguments. `options(metrodag.layout_cache = FALSE)` switches
+  this off and drops the stored layouts.
 - `metro_style()` has a new argument `legend_title` that titles the role
   legend; `ggplot2::labs(shape = )` added to a plot does the same. The title
   is drawn above the keys with every supported version of ggplot2, and
