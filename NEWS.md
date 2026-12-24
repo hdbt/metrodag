@@ -534,6 +534,8 @@ These changes alter some figures that 0.3.0 drew.
   Metro-Map Style", which says what the package draws; it was "Monotone
   Schematic Layouts for Directed Acyclic Graphs". `citation("metrodag")`,
   `CITATION.cff` and the README give the new title.
+- A link to the documentation site previews a card with a DAG drawn by the
+  package, where it showed only the logo.
 
 ## Dependencies
 

@@ -2,6 +2,21 @@ url: https://hdbt.github.io/metrodag/
 destination: _site
 template:
   bootstrap: 5
+  # Link preview card, drawn by data-raw/social_card.R. pkgdown writes
+  # twitter:card only with an account name, so the tags that ask for the
+  # large image are added by hand.
+  opengraph:
+    image:
+      src: card.png
+      alt: >-
+        metrodag: publication-ready causal DAGs in R. A causal diagram of
+        alcohol use and coronary events drawn by the package, with the
+        exposure, the outcome and three adjusted variables marked.
+  includes:
+    in_header: |
+      <meta name="twitter:card" content="summary_large_image">
+      <meta property="og:image:width" content="1280">
+      <meta property="og:image:height" content="640">
   bslib:
     # Colours taken from the hex logo (data-raw/logo.R).
     primary: "#1F6FB2"
