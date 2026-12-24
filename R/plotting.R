@@ -220,13 +220,49 @@
 #'   plot placed with [as_metro_grob()], which checks all its own text.
 #'   Check the composition's other text with [diagnose_metro_dag()] (see
 #'   `text_bounds` there).
+#' @param row_spacing Vertical distance between the rows of the drawing,
+#'   relative to the default of 1, which draws routes at 45 degrees. Labels
+#'   in a narrow figure often lack room between its rows: `row_spacing = 1.5`
+#'   draws the rows 1.5 times as far apart, so a left-to-right figure is
+#'   taller at the same width and its diagonals are steeper. In a drawing
+#'   that runs down or up, the rows are the ranks, and a value below 1 makes
+#'   a tall figure shorter. Stations, arrowheads, labels and margins keep
+#'   their size. The stored layout does not change, so a layout reused from
+#'   a plot does not keep the spacing: give `row_spacing` again when drawing
+#'   from it.
+#' @param codes Draw a short code at each station and give the labels in a key
+#'   below the drawing. This is for dense DAGs in narrow figures, where full
+#'   labels meet arrows. TRUE uses the node names if all have at most four
+#'   characters, and otherwise numbers in the order of the drawing. With
+#'   `node_groups`, whose marks are numbers, it uses small letters in place
+#'   of numbers. `"names"`, `"numbers"` or `"letters"` asks for one of the
+#'   three. For codes of your own, give a vector named by node, such as
+#'   `c(X = "PA", Y = "CVD")`; a node left out keeps its label. No two
+#'   stations may have the same code, and a code may not be the label that
+#'   another station keeps.
+#'
+#'   The key lists the codes in bold, in alphabetical or numerical order, with
+#'   their labels. A node whose label is its code has no entry. The text of
+#'   the key is that of the legend, so `ggplot2::theme(legend.text = )`
+#'   changes both. The key wraps to the width of the figure, counts towards
+#'   its automatic height and is drawn also with `legend = FALSE`. The
+#'   "Adjusted for:" subtitle gives each label with its code, and the alt text
+#'   gives the labels alone.
+#'
+#'   A plot that patchwork or `ggplot2::ggplotGrob()` draws has no key, so its
+#'   stations keep their labels, with a warning. Place such a plot with
+#'   `patchwork::wrap_elements(full = as_metro_grob(p))`. A layout reused from
+#'   a plot does not keep the codes: give `codes` again when drawing from it.
+#'   FALSE, the default, or NULL draws the labels.
 #' @param ... Text options: `fontface` (`"plain"`, `"bold"`, `"italic"` or
 #'   `"bold.italic"`, or a number from 1 to 4), `lineheight` (a positive
 #'   number, default 1.05) and `colour` (or `color`; default the style's
 #'   `text_colour`). They are checked when the plot is made; `NULL` keeps the
 #'   default.
 #' @return A ggplot object, with geometry in `metrodag_layout` and selected
-#'   analysis annotations in `metrodag_analysis`. Standard ggplot titles and
+#'   analysis annotations in `metrodag_analysis`. With `codes`,
+#'   `metrodag_codes` holds the key as a data frame with the columns `node`,
+#'   `code` and `label`. Standard ggplot titles and
 #'   themes can be added. Annotations wrap to the drawing device width, and
 #'   label placement respects the plot margins. A device too small to keep
 #'   routes clear of unrelated stations produces an informative error.
@@ -240,8 +276,9 @@
 #'   `ggplot2::get_alt_text()` returns. It gives the numbers of variables and
 #'   arrows and the roles of the analysis, by display label, and infers
 #'   nothing; at most five variables are named for each role. Add
-#'   `ggplot2::labs(alt = ...)` to replace it. Neither knitr nor
-#'   `shiny::renderPlot()` reads it from the plot, so pass it on: in R
+#'   `ggplot2::labs(alt = ...)` to replace it. From version 1.53 on, knitr
+#'   uses it for a plot that a chunk shows without `print()`. With `print()`
+#'   or an earlier knitr, and in `shiny::renderPlot()`, pass it on: in R
 #'   Markdown as the chunk option `fig.alt`, and in Shiny as
 #'   `renderPlot(..., alt = ggplot2::get_alt_text(p))`. For a patchwork
 #'   composition, `ggplot2::get_alt_text()` returns the text of its last plot
@@ -254,7 +291,12 @@
 #' @examples
 #' layout <- layout_metro_dag(metrodag_examples("causal"))
 #' plot_metro_dag(layout, exposure = "X", outcome = "Y", unobserved = "U")
-#' plot_metro_dag(layout, style = "monochrome", labels = c(X = "Exposure"))
+#'
+#' # Short codes at the stations, with their labels in a key
+#' plot_metro_dag(layout, style = "monochrome", codes = TRUE, labels = c(
+#'   U = "Childhood circumstances", C = "Educational attainment",
+#'   S = "Smoking history", X = "Physical activity",
+#'   M = "Systolic blood pressure", Y = "Cardiovascular disease"))
 #' @export
 plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   line_width = 0.45, label_size = 3.2, palette = NULL,
@@ -262,7 +304,8 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   exposure = NULL, outcome = NULL, adjusted = NULL, unobserved = NULL,
   unadjusted = FALSE, estimand = NULL, legend = TRUE, label_nudge = NULL,
   node_groups = NULL, node_group_colours = NULL, edge_style = NULL,
-  selected = NULL, edge_legend = NULL, rank_labels = NULL, on_error = "stop", ...) {
+  selected = NULL, edge_legend = NULL, rank_labels = NULL, on_error = "stop",
+  row_spacing = 1, codes = FALSE, ...) {
   .assert_metro_layout(layout)
   .metro_check_arguments(sys.call(), names(formals(sys.function())), "plot_metro_dag()", parent.frame(),
     titles = FALSE)
@@ -282,7 +325,7 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
     .assert_estimand(estimand)
     layout$analysis["estimand"] <- list(estimand)
   }
-  for (key in c("node_size", "line_width", "label_size"))
+  for (key in c("node_size", "line_width", "label_size", "row_spacing"))
     .assert_number(get(key), key, strict = TRUE)
   .assert_flag(arrows, "arrows")
   style <- .as_metro_style(style)
@@ -319,6 +362,8 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   nodes$label <- shown[node_ids]
   # Nodes created for bidirected arcs carry no variable name of their own.
   nodes$label[nodes$node %in% .metro_hidden_nodes(layout$graph)] <- ""
+  coded <- .metro_codes(codes, layout, labels, shown)
+  if (!is.null(coded)) nodes$code <- coded$code[match(nodes$node, coded$node)]
   nudges <- .metro_label_nudges(label_nudge, nodes$node, layout$graph)
   role <- igraph::vertex_attr(layout$graph, "role")
   if (is.null(role)) role <- rep("observed", nrow(nodes))
@@ -366,12 +411,21 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   limits <- rbind(nodes[, c("x", "y")], e[, c("x", "y")],
     data.frame(x = e$xend, y = e$yend))
   # Reserve label room at the ends of the causal direction, with less empty
-  # space on its sides. coord_equal() still preserves the route angles.
+  # space on its sides.
   padding <- c(5, 5)
   side <- if (layout$direction %in% c("left", "right")) 2L else 1L
   # Keep the existing breathing room for thin chains and singleton drawings.
   # Their aspect ratio and room for large stations depend on that padding.
   if (diff(range(limits[[c("x", "y")[side]]])) >= 4) padding[side] <- 2
+  # Rows are spread by the aspect ratio of the coordinates, so the layout, its
+  # metrics and its 45-degree grid stay as they are. Only the distances
+  # between rows change: the padding above and below them keeps its size.
+  padding[2L] <- padding[2L] / row_spacing
+  extent <- (c(diff(range(limits$x)), diff(range(limits$y))) + 2 * padding) * c(1, row_spacing)
+  config$row_spacing <- row_spacing
+  # Horizontal drawings may be advised to spread their rows, if they have
+  # several (.metro_wider_rows()).
+  config$rows <- side == 2L && diff(range(limits$y)) > 0
   p <- ggplot2::ggplot(limits, ggplot2::aes(x = x, y = y)) +
     ggplot2::geom_blank() +
     ggplot2::layer(geom = .GeomMetroDag, stat = "identity", position = "identity",
@@ -382,7 +436,7 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
       .metro_header_scale(headers, "x"))) +
     do.call(ggplot2::scale_y_continuous, c(list(expand = ggplot2::expansion(mult = 0, add = padding[2L])),
       .metro_header_scale(headers, "y"))) +
-    ggplot2::coord_equal(clip = "off") +
+    ggplot2::coord_equal(ratio = row_spacing, clip = "off") +
     ggplot2::theme_void(base_size = 9, base_family = family) +
     ggplot2::theme(plot.background = ggplot2::element_rect(fill = background, colour = NA),
       panel.background = ggplot2::element_rect(fill = background, colour = NA),
@@ -391,10 +445,12 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
       plot.subtitle = ggplot2::element_text(colour = "#58636D", size = 9, margin = ggplot2::margin(b = 8)))
   if (!is.null(headers)) p <- p + .metro_rank_header_theme(headers$side, family,
     label_size * 72.27 / 25.4, text_options$colour, text_options$lineheight)
-  subtitle <- .metro_analysis_subtitle(layout)
+  subtitle <- .metro_analysis_subtitle(layout, coded)
   title <- estimand
   # The alt text is never drawn; a later ggplot2::labs(alt = ) replaces it.
   p <- p + ggplot2::labs(title = title, subtitle = subtitle, alt = .metro_alt_text(layout))
+  # The key of the codes has the text of the legend's entries.
+  if (!is.null(coded)) p <- p + ggplot2::theme(legend.text = ggplot2::element_text(size = 8))
   if (legend) p <- .metro_role_legend(p, layout, background, style)
   if (legend) p <- .metro_edge_legend(p, edge_legend, style, line_width)
   lines <- function(x) if (is.null(x)) 0L else length(strsplit(x, "\n", fixed = TRUE)[[1L]])
@@ -407,7 +463,8 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   attr(p, "metrodag_style") <- style
   if (!is.null(edge_table)) attr(p, "metrodag_edge_style") <- edge_table
   if (length(layout$node_groups)) attr(p, "metrodag_node_groups") <- layout$node_groups
-  attr(p, "metrodag_extent") <- c(diff(range(limits$x)), diff(range(limits$y))) + 2 * padding
+  if (!is.null(coded)) attr(p, "metrodag_codes") <- coded
+  attr(p, "metrodag_extent") <- extent
   class(p) <- c("metrodag_plot", class(p))
   ggplot2::set_last_plot(p)
   p
@@ -709,6 +766,14 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   strsplit(marked, "\001", fixed = TRUE)[[1L]]
 }
 
+# The parts of an identifier between which a line may break: after its
+# separators, such as "_" or ".", and, with `camel`, at its word starts.
+.metro_identifier_parts <- function(piece, camel = FALSE) {
+  parts <- regmatches(piece, gregexpr("[_./-]*[^_./-]+[_./-]*", piece))[[1L]]
+  if (camel) parts <- unlist(lapply(parts, .metro_camel_parts), use.names = FALSE)
+  if (identical(paste(parts, collapse = ""), piece)) parts else piece
+}
+
 .metro_split_identifier <- function(piece, width, camel = FALSE) {
   if (!nzchar(piece) || nchar(piece) <= width || grepl(" ", piece, fixed = TRUE)) return(piece)
   cut <- function(token) {
@@ -716,9 +781,8 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
     starts <- seq.int(1L, nchar(token), by = width)
     substring(token, starts, pmin(starts + width - 1L, nchar(token)))
   }
-  parts <- regmatches(piece, gregexpr("[_./-]*[^_./-]+[_./-]*", piece))[[1L]]
-  if (camel) parts <- unlist(lapply(parts, .metro_camel_parts), use.names = FALSE)
-  if (length(parts) > 1L && identical(paste(parts, collapse = ""), piece)) {
+  parts <- .metro_identifier_parts(piece, camel)
+  if (length(parts) > 1L) {
     lines <- character(); current <- ""
     for (part in parts) {
       if (nchar(part) > 2L * width) {
@@ -779,6 +843,8 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
       edges[[paste0(axis, "end")]] <- scale$transform(edges[[paste0(axis, "end")]])
     }
     config$clip <- coord$clip
+    # Coordinates added to the plot replace the ones that `row_spacing` set.
+    if (!identical(as.numeric(coord$ratio), as.numeric(config$row_spacing))) config$rows <- FALSE
     config$flipped <- inherits(coord, "CoordFlip")
     grid::gTree(nodes = coord$transform(nodes, panel_params),
       edges = coord$transform(edges, panel_params), config = config,

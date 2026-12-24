@@ -25,6 +25,10 @@ either order, and other columns are ignored; otherwise the matrix needs
 exactly two columns and the first holds the source of each arrow (a
 matrix naming only its first column \code{to}, or only its second \code{from}, is
 rejected).
+Every row is an arrow from \code{from} to \code{to}, so a table or matrix with
+another column of arrows (\verb{->}, \verb{<-}, \verb{<->} or \verb{--}) that are not all \verb{->}
+is rejected, whatever the column's name: swap \code{from} and \code{to} for \verb{<-},
+and replace \verb{A <-> B} by an unobserved common cause with an arrow to each.
 Self-loops, repeated arrows and cycles are rejected with a message that
 names them. DAGitty input requires
 the optional dagitty package; ggdag tidy input also requires ggdag. Both
@@ -205,6 +209,26 @@ and \code{intermediate_relaxation}. \code{ordering = "none"} and \code{sweeps = 
 \code{restart_variants}, \code{layering_variants}, \code{source_relaxation} and
 \code{intermediate_relaxation}. \code{parameters$stages} reports the stages skipped
 in these ways as \code{"not applicable"}.
+}
+
+\section{Layouts kept for the session}{
+
+Computing the layout takes most of the time of a figure, so the 20 layouts
+used last stay in memory until R closes. When this function, \code{\link[=metro_dag]{metro_dag()}}
+or \code{\link[=compare_metro_dags]{compare_metro_dags()}} lays out the same graph again with the same
+arguments, it uses the stored layout. Other labels, roles, styles or
+\code{row_spacing} values are therefore quick to try. A stored layout is
+identical to a newly computed one, and its warnings are given again.
+Nothing is written to disk.
+
+A graph is the same if its nodes, its arrows and all attributes are the
+same, in the same order. Labels and roles that come with the graph, in a
+node table or a DAGitty model, are attributes: changing them there computes
+the layout again. Give those that you try out as arguments of \code{\link[=metro_dag]{metro_dag()}}.
+
+\code{options(metrodag.layout_cache = FALSE)} switches this off: every layout is
+computed, and the next one also drops those stored before. \code{TRUE}, the
+default, switches it on again.
 }
 
 \examples{

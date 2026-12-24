@@ -196,6 +196,37 @@
 # The advice to draw a comparison in `columns` columns.
 .metro_columns_advice <- function(columns) sprintf("use fewer columns (`ncol = %d`)", columns)
 
+# The `row_spacing` to advise where a drawing is crowded: 1.5, then 2, or as
+# much as the figure's height allows. NULL where that is less than 0.2 more
+# than now, and where wider rows would not add room: only in a horizontal
+# drawing with several rows (`cfg$rows`, from plot_metro_dag()) that its
+# width limits do they make the panel taller and leave the ranks as far apart
+# as they are. An automatic export height grows with the panel up to 220 mm;
+# any other height stays as it is. `panel` is the panel's size in mm.
+.metro_wider_rows <- function(cfg, panel) {
+  if (!isTRUE(cfg$rows) || is.null(cfg$figure_size) || is.null(cfg$available) ||
+      !identical(cfg$limiting, "width") || !all(panel > 0)) return(NULL)
+  cell <- cfg$figure_size[2L]
+  grid <- cfg$comparison
+  if (isTRUE(cfg$export$automatic_height)) cell <- if (is.null(grid)) 220 else
+    (220 - grid$legend - grid$gap * (grid$rows - 1L)) / grid$rows
+  room <- (cell - (cfg$figure_size[2L] - cfg$available[2L])) / panel[2L]
+  spacing <- min(if (cfg$row_spacing < 1.5) 1.5 else 2,
+    floor(10 * cfg$row_spacing * room + 1e-6) / 10)
+  if (spacing < cfg$row_spacing + 0.2) NULL else spacing
+}
+
+# The advice to draw the rows `spacing` times as far apart as by default, as R
+# reads it, whatever decimal mark options(OutDec) sets.
+.metro_rows_advice <- function(spacing) sprintf("spread the rows (`row_spacing = %s`)",
+  format(spacing, decimal.mark = "."))
+
+# What gives crowded labels room besides a larger figure or shorter text, as
+# the middle of a list of advice: "" when nothing does.
+.metro_label_advice <- function(cfg) paste0(c(
+  if (!is.null(cfg$fewer_columns)) paste0(.metro_columns_advice(cfg$fewer_columns), ", "),
+  if (!is.null(cfg$wider_rows)) paste0(.metro_rows_advice(cfg$wider_rows), ", ")), collapse = "")
+
 .metro_point_polyline_distance <- function(point, xy) {
   if (nrow(xy) < 2L) return(sqrt(sum((xy[1L, ] - point)^2)))
   a <- xy[-nrow(xy), , drop = FALSE]; d <- xy[-1L, , drop = FALSE] - a
@@ -1044,8 +1075,13 @@
 # can be long, so arrivals may join up to `max_join` mm back: 20 mm, or more
 # in a large figure (see .metro_grob_content). The fixed blend below remains
 # the fallback when no such join exists.
+#
+# The steeper diagonals of spread rows bend more on their way to a port. With
+# `gentle`, their joins turn one way only (.metro_convex_join()), and their
+# blends take up to 12 mm of the final straight run, so that a displaced
+# arrow swings out to its port gradually.
 .metro_fan_end <- function(xy, tip, target, straight = 1,
-  bearing = xy[nrow(xy) - 1L, ] - xy[nrow(xy), ], max_join = 20) {
+  bearing = xy[nrow(xy) - 1L, ] - xy[nrow(xy), ], max_join = 20, gentle = FALSE) {
   old_tip <- xy[nrow(xy), ]
   if (sqrt(sum((tip - old_tip)^2)) < 1e-8) return(xy)
   fallback <- xy; fallback[nrow(fallback), ] <- tip
@@ -1069,13 +1105,14 @@
       return(rbind(xy[seq_len(start), , drop = FALSE], tip))
     reversed <- xy[nrow(xy):1L, , drop = FALSE]
     joined <- .metro_fan_join(reversed, head_base, target, reversed[2L, ] - reversed[1L, ],
-      max_join = max_join, convex = TRUE)
+      max_join = max_join, convex = TRUE, gentle = gentle)
     if (!is.null(joined)) return(rbind(joined[nrow(joined):1L, , drop = FALSE], tip))
   }
   length <- sum(sqrt(rowSums((xy[-1L, , drop = FALSE] -
     xy[-nrow(xy), , drop = FALSE])^2)))
   blend <- max(4, straight * 3)
   if (length <= blend + straight + 1) return(fallback)
+  if (gentle) blend <- max(blend, min(12, 0.9 * sqrt(sum(run^2)), length - straight - 1))
   stem <- .trim_polyline(xy, 0, blend)
   if (nrow(stem) < 2L) return(fallback)
   radial <- target - tip
@@ -1156,8 +1193,10 @@
 #
 # With `convex = TRUE` the join also requires the chord from `port` to the
 # join to lie between the port's radial direction and the route's direction
-# there, so the cubic turns one way only and cannot form an S.
-.metro_fan_join <- function(xy, port, source, bearing, max_join = 12, convex = FALSE) {
+# there, so the cubic turns one way, but for a few degrees back unless
+# `gentle` (see .metro_convex_join()).
+.metro_fan_join <- function(xy, port, source, bearing, max_join = 12, convex = FALSE,
+  gentle = FALSE) {
   if (nrow(xy) < 2L || sum(bearing^2) <= 0) return(NULL)
   direction <- bearing / sqrt(sum(bearing^2))
   normal <- c(-direction[2L], direction[1L])
@@ -1165,7 +1204,7 @@
   offset <- sum((port - source) * normal)
   if (abs(offset) < 1e-8) return(NULL)
   if (convex) {
-    found <- .metro_convex_join(xy, port, source, normal, offset, max_join)
+    found <- .metro_convex_join(xy, port, source, normal, offset, max_join, gentle)
     if (is.null(found)) return(NULL)
     join <- found$join; j <- found$j
   } else {
@@ -1199,12 +1238,20 @@
 # First point within `max_join` mm along `xy` that lies at least 0.5 mm beyond
 # the port on its side and whose chord from `port` lies between the port's
 # radial direction and the route's local direction. Sampled every 0.25 mm.
-.metro_convex_join <- function(xy, port, source, normal, offset, max_join) {
+#
+# At the first such point the chord can almost follow one of the two
+# directions, and the handles of the cubic then turn it back a little. That
+# stays within the 8 degrees of .metro_no_worse() for most diagonals at 45
+# degrees, but not for the steeper ones of spread rows, whose arrivals were
+# held back by it until their heads touched. With `gentle`, take the first
+# point far enough back for a cubic that turns one way only, if there is one.
+.metro_convex_join <- function(xy, port, source, normal, offset, max_join, gentle = FALSE) {
   seg <- diff(xy); len <- sqrt(rowSums(seg^2))
   cum <- c(0, cumsum(len))
   radial <- port - source; radial <- radial / sqrt(sum(radial^2))
   limit <- min(max_join, cum[length(cum)])
   if (limit < 0.25) return(NULL)
+  first <- NULL
   for (s in seq(0.25, limit, by = 0.25)) {
     k <- min(findInterval(s, cum, rightmost.closed = TRUE), nrow(seg))
     if (k < 1L || len[k] <= 0) next
@@ -1214,9 +1261,16 @@
     turn_in <- radial[1L] * chord[2L] - radial[2L] * chord[1L]
     turn_out <- chord[1L] * tangent[2L] - chord[2L] * tangent[1L]
     if (turn_in * turn_out < -1e-9) next
-    return(list(join = p, j = k + 1L))
+    found <- list(join = p, j = k + 1L)
+    if (!gentle) return(found)
+    if (is.null(first)) first <- found
+    # The leg between the cubic's two handles, at most this long (see
+    # .metro_fan_join()), has to point between the two directions too.
+    handle <- min(2, sqrt(sum(chord^2)) / 3)
+    turn <- abs(radial[1L] * tangent[2L] - radial[2L] * tangent[1L])
+    if (min(abs(turn_in), abs(turn_out)) >= handle * turn - 1e-9) return(found)
   }
-  NULL
+  first
 }
 
 # Look outward from an endpoint to the first departure from its bearing. Tied
@@ -1411,11 +1465,12 @@
       minimum <- filled + 2 * asin(pmin(1, (outline + 0.1) / (2 * sqrt(base^2 + wing^2))))
       preferred <- pmax(separation, 2 * wing / rim, minimum)
       # Neighbours on different octilinear bearings are at least 45 degrees
-      # apart. Where their outlines clear at that gap, moving them for a
-      # slightly wider arc between tips would only tilt straight runs, so they
-      # keep it (on a default station one head width needs 47.7 degrees).
-      # Only where no arrival has to move: at a station whose tied arrivals
-      # must spread, the lower target would pack the spread unevenly.
+      # apart, unless `row_spacing` draws them closer. Where their outlines
+      # clear at a gap of 45 degrees or more, moving them for a slightly
+      # wider arc between tips would only tilt straight runs, so they keep it
+      # (on a default station one head width needs 47.7 degrees). Only where
+      # no arrival has to move: at a station whose tied arrivals must spread,
+      # the lower target would pack the spread unevenly.
       apart <- diff(rel)
       settled <- apart >= pi / 4 - 1e-8 & apart >= minimum
       if (all(settled | apart >= preferred - 1e-12))
@@ -1511,9 +1566,11 @@ makeContent.metrodag_grob <- function(x)
   e <- e[order(e$edge_id, e$segment, method = "radix"), , drop = FALSE]
   width <- grid::convertWidth(grid::unit(1, "npc"), "mm", valueOnly = TRUE)
   height <- grid::convertHeight(grid::unit(1, "npc"), "mm", valueOnly = TRUE)
-  # Crowded labels in a comparison may have room in fewer columns; the label
-  # warnings and their suggestions say so (.metro_render_report()).
+  # Crowded labels may have room in fewer columns of a comparison, or with the
+  # rows further apart; the label warnings and their suggestions say so
+  # (.metro_label_advice()).
   cfg$fewer_columns <- .metro_fewer_columns(cfg, c(width, height))
+  cfg$wider_rows <- .metro_wider_rows(cfg, c(width, height))
   if (!is.null(cfg$diagnostic_state)) {
     state <- cfg$diagnostic_state
     state$dimensions <- stats::setNames(grDevices::dev.size("in") * 25.4, c("width", "height"))
@@ -1577,6 +1634,17 @@ makeContent.metrodag_grob <- function(x)
     grid::gpar(fontsize = text$size, fontfamily = if (is.null(text$family)) cfg$family else text$family,
       fontface = if (is.null(text$face)) "plain" else text$face,
       lineheight = if (is.null(text$lineheight)) 1 else text$lineheight)
+  # Codes are drawn only with the key that explains them, a row of the table
+  # that metrodag builds (.metro_add_key()). A panel in a table that something
+  # else builds has no key, so its stations keep their labels.
+  if (!is.null(n$code)) {
+    coded <- !is.na(n$code)
+    if (isTRUE(cfg$keyed)) n$label[coded] <- n$code[coded] else report("codes_dropped", "warning", paste(
+      "This plot is drawn without its `codes`: patchwork and ggplotGrob() do not draw the key that explains",
+      "them, so the stations have their labels. Place the plot with",
+      "patchwork::wrap_elements(full = as_metro_grob(p)) to draw the codes and the key."),
+      suggestion = "Place the plot with patchwork::wrap_elements(full = as_metro_grob(p)).")
+  }
   # A device without font fallback may draw characters outside Latin-1
   # wrongly: labels, rank headers and the text that ggplot2 draws around the
   # panel (titles, legend entries), given by .metro_configure_gtable(), each
@@ -1684,6 +1752,8 @@ makeContent.metrodag_grob <- function(x)
   # joins that a smaller export draws.
   steps <- pmax(abs(e$xend - e$x), abs(e$yend - e$y))
   join_window <- max(20, 3 * if (length(steps)) stats::median(steps) else 0)
+  # Arrivals at the default row spacing keep the curves they have always had.
+  gentle <- !is.null(cfg$row_spacing) && cfg$row_spacing != 1
   # A drawn route and head must stay in the figure, keep their full stroke
   # clearance from unrelated stations, and come no closer to their own
   # stations than their ports do: ports sit 0.35 mm outside the outline, so a
@@ -1702,7 +1772,7 @@ makeContent.metrodag_grob <- function(x)
     route <- routes[[as.character(id)]]
     if (nrow(route$xy) < 2L) return(c(back = Inf, sharp = Inf, clear = FALSE))
     target <- c(n$x[route$to], n$y[route$to]); arrow_length <- arrow_lengths[route$to]
-    path <- .metro_fan_end(route$xy, point, target, arrow_length, route$bearing, join_window)
+    path <- .metro_fan_end(route$xy, point, target, arrow_length, route$bearing, join_window, gentle)
     path <- .metro_arrow_route(path, arrow_length, target)
     .metro_arrival_shape(path, stays_clear(path, .metro_arrow_triangle(path, arrow_length,
       style$arrow_angle), route$from, route$to, route$z$width[1L]))
@@ -1745,7 +1815,7 @@ makeContent.metrodag_grob <- function(x)
       smooth <- .metro_fan_start(unfanned, ports$start[key, ], c(n$x[from], n$y[from]),
         c(z$xend[1L] - z$x[1L], z$yend[1L] - z$y[1L]))
       smooth <- .metro_fan_end(smooth, end, target, if (cfg$arrows) arrow_length else 1,
-        routes[[key]]$bearing, join_window)
+        routes[[key]]$bearing, join_window, gentle)
       if (cfg$arrows) smooth <- .metro_arrow_route(smooth, arrow_length, target)
       head <- .metro_arrow_triangle(smooth, if (cfg$arrows) arrow_length else 0, style$arrow_angle)
       clear <- stays_clear(smooth, head, from, to, edge_width)
@@ -1778,14 +1848,25 @@ makeContent.metrodag_grob <- function(x)
     if (length(conflicts)) {
       gaps <- vapply(conflicts, function(k)
         .metro_point_polyline_distance(c(n$x[k], n$y[k]), xy), numeric(1))
-      clear <- (radius[conflicts] + stroke / 2 + edge_width / 2 + 0.2) / pmax(gaps, 1e-6)
+      needed <- radius[conflicts] + stroke / 2 + edge_width / 2 + 0.2
+      clear <- needed / pmax(gaps, 1e-6)
       # A route through a station's centre stays there at any size.
       if (any(gaps < 1e-6) && !is.null(cfg$diagnostic_state)) cfg$diagnostic_state$coincident <- TRUE
+      # Wider rows are advised only where they clear these stations.
+      rows <- if (!is.null(cfg$wider_rows)) {
+        spread <- c(1, cfg$wider_rows / cfg$row_spacing)
+        wider <- vapply(conflicts, function(k) .metro_point_polyline_distance(
+          c(n$x[k], n$y[k]) * spread, sweep(xy, 2L, spread, "*")), numeric(1))
+        if (all(wider >= needed)) .metro_rows_advice(cfg$wider_rows)
+      }
       report("edge_station", "error", sprintf(
-      "Figure is too small to keep edge %s -> %s clear of unrelated station %s. %s or reduce `node_size`.",
+      "Figure is too small to keep edge %s -> %s clear of unrelated station %s. %s%s or reduce `node_size`.",
         z$from[1L], z$to[1L], paste(n$node[conflicts], collapse = ", "),
-        size_advice(if (all(is.finite(clear)) && max(clear) <= 10) max(clear) else NA_real_)),
-        node = n$node[conflicts], from = z$from[1L], to = z$to[1L])
+        size_advice(if (all(is.finite(clear)) && max(clear) <= 10) max(clear) else NA_real_),
+        if (is.null(rows)) "" else paste0(", ", rows, ",")),
+        node = n$node[conflicts], from = z$from[1L], to = z$to[1L],
+        suggestion = if (!is.null(rows)) sprintf("Increase %s, %s, or reduce node_size.",
+          .metro_export_dimension(cfg), rows))
       next
     }
     # Fanning a port after trimming can turn the attachment back through its
@@ -1931,13 +2012,13 @@ makeContent.metrodag_grob <- function(x)
     if (length(hit)) collision <- rbind(collision, cbind(i, hit))
   }
   # Label warnings name the first label and what it meets, and count the
-  # labels affected; the issue rows list every pair. In a comparison they may
-  # advise fewer columns.
-  fewer <- if (is.null(cfg$fewer_columns)) NULL else .metro_columns_advice(cfg$fewer_columns)
+  # labels affected; the issue rows list every pair. They may advise fewer
+  # columns or wider rows.
+  room <- .metro_label_advice(cfg)
   label_warning <- function(problem, detail, affected) sprintf(
-    "MetroDAG labels %s at this device size. %s%s. %s%s or shorten labels.", problem, detail,
+    "MetroDAG labels %s at this device size. %s%s. %s%sor shorten labels.", problem, detail,
     if (length(unique(affected)) > 1L) sprintf("; %d labels are affected", length(unique(affected))) else "",
-    size_advice(), if (is.null(fewer)) "" else paste0(", ", fewer, ","))
+    size_advice(), if (nzchar(room)) paste0(", ", room) else " ")
   if (nrow(collision)) report("label_overlap", "warning", label_warning("overlap",
     sprintf("The label of %s overlaps the label of %s", label_nodes[collision[1L, 1L]],
       label_nodes[collision[1L, 2L]]), label_nodes[c(collision)]),
@@ -1994,7 +2075,7 @@ makeContent.metrodag_grob <- function(x)
       closer = sprintf("is nearer station %s than that station's own label", ambiguous$other_node[1L]),
       sprintf("is cut off from its station by arrow %s",
         .metro_arrow_text(ambiguous$from[1L], ambiguous$to[1L]))),
-    size_advice(), if (is.null(fewer)) "" else paste0(fewer, ", ")),
+    size_advice(), room),
     node = ambiguous$node, other_node = ambiguous$other_node,
     from = ambiguous$from, to = ambiguous$to)
   pairs <- .station_overlap_pairs(n, radius, stroke / 2)

@@ -5,7 +5,7 @@
   "station_overlap", "station_bounds", "edge_zero_length", "edge_short", "edge_station",
   "edge_endpoint", "edge_bounds", "comparison_narrow", "render_error", "arrowhead_overlap",
   "label_overlap", "label_route", "label_station", "label_bounds", "label_association",
-  "rank_header_overlap", "text_bounds", "text_glyph", "render_warning")
+  "rank_header_overlap", "codes_dropped", "text_bounds", "text_glyph", "render_warning")
 
 # The error types that a larger figure can clear, as their suggestions say.
 # Text off the page clears in a wider figure where it runs off the left or
@@ -18,27 +18,29 @@
   node = character(), other_node = character(), from = character(), to = character(),
   message = character(), suggestion = character(), stringsAsFactors = FALSE)
 
+# The dimension of the figure that limits its panel, as suggestions name it.
+.metro_export_dimension <- function(config)
+  switch(if (is.null(config$limiting)) "" else config$limiting,
+    width = "the export width", height = "the export height", "width/height")
+
 # `suggestion`, when given, replaces the suggestion for `type`.
 .metro_render_report <- function(config, type, severity, message,
   node = NA_character_, other_node = NA_character_, from = NA_character_, to = NA_character_,
   suggestion = NULL) {
   panel <- if (is.null(config$diagnostic_panel)) "1" else config$diagnostic_panel
-  dimension <- switch(if (is.null(config$limiting)) "" else config$limiting,
-    width = "the export width", height = "the export height", "width/height")
-  # Labels in a comparison may have room in fewer columns (.metro_fewer_columns()).
-  fewer <- if (startsWith(type, "label_") && !is.null(config$fewer_columns))
-    paste0(.metro_columns_advice(config$fewer_columns), ", ") else ""
+  dimension <- .metro_export_dimension(config)
+  room <- if (startsWith(type, "label_")) .metro_label_advice(config) else ""
   if (is.null(suggestion)) suggestion <- if (type == "rank_header_overlap")
     "Shorten rank_labels, break them over lines with \"\\n\", or increase width." else
     if (type == "arrowhead_overlap")
     paste("Enlarge the station with node_size or metro_style(station_scaling = \"degree\");",
       "arrivals from one side may need a much larger station.") else
     if (type == "label_association")
-    sprintf("Increase %s, %sshorten labels, or move the label with label_nudge.", dimension, fewer) else
+    sprintf("Increase %s, %sshorten labels, or move the label with label_nudge.", dimension, room) else
     if (type == "text_bounds") paste("Widen the figure for text off the left or right edge,",
       "make it taller for text off the top or bottom, or shorten the text.") else
     if (startsWith(type, "label_"))
-    sprintf("Increase width/height, %sshorten labels, or adjust label_nudge.", fewer) else
+    sprintf("Increase width/height, %sshorten labels, or adjust label_nudge.", room) else
     if (type %in% c("station_bounds", "edge_bounds"))
     sprintf("Expand coordinate/scale limits, increase %s, or reduce node_size.", dimension) else
     if (type == "edge_zero_length")
@@ -515,7 +517,10 @@
 #' edge and the height for text off the top or bottom. In a comparison whose
 #' panels would be at least 10% wider in fewer columns, at the same export
 #' width, the message and `suggestion` of the `label_` types also give that
-#' number of columns as `ncol`.
+#' number of columns as `ncol`. Where the width limits a left-to-right or
+#' right-to-left drawing and the figure can be taller, they also suggest a
+#' `row_spacing` for [plot_metro_dag()], as those of `edge_station` do if it
+#' clears the stations named.
 #'
 #' * `station_overlap` (error): two stations, `node` and `other_node`,
 #'   overlap. Increase the export size or reduce `node_size`.
@@ -529,8 +534,8 @@
 #'   station and arrowhead clearance. Increase the export size or reduce
 #'   `node_size`.
 #' * `edge_station` (error): the arrow `from` -> `to` passes through an
-#'   unrelated station, `node`. Increase the export size or reduce
-#'   `node_size`.
+#'   unrelated station, `node`. Increase the export size, spread the rows
+#'   with `row_spacing`, or reduce `node_size`.
 #' * `edge_endpoint` (error): after fanning, the arrow `from` -> `to` enters
 #'   its own source or destination station, `node`. Increase the export size
 #'   or reduce `node_size`.
@@ -543,9 +548,9 @@
 #' * `render_error` (error): drawing stopped with an error, for example from
 #'   an added layer or scale; `message` gives it. Check the plot, its layers
 #'   and scales, the device options and the figure size.
-#' * `text_bounds` (error): a title, subtitle, caption, legend, rank header,
-#'   axis title, axis label or tag, or the label of `node`, runs off the
-#'   page, as the device draws it, by
+#' * `text_bounds` (error): a title, subtitle, caption, legend, key of
+#'   `codes`, rank header, axis title, axis label or tag, or the label of
+#'   `node`, runs off the page, as the device draws it, by
 #'   more than 0.25 mm; `message` names the text, the edge it crosses and by
 #'   how much. The page is the whole device: a plot in a patchwork
 #'   composition, added directly or placed with [as_metro_grob()], is
@@ -564,7 +569,8 @@
 #'   legend, as do `grid::grid.draw()` and `ggplot2::ggsave()` of a
 #'   composition whose last plot is a MetroDAG plot; `panel` is missing for
 #'   text of no MetroDAG panel, such as the title of
-#'   `patchwork::plot_annotation()` or the shared legend of a comparison.
+#'   `patchwork::plot_annotation()` or the shared legend or key of a
+#'   comparison.
 #'   Printing or knitting a composition, which patchwork's `print()` method
 #'   draws, checks only the labels of its MetroDAG plots, each panel warning
 #'   on its own, as do `grid.draw()` and `ggsave()` of a composition whose
@@ -585,7 +591,8 @@
 #'   overlap. Increase the export size, shorten labels, or move one with
 #'   `label_nudge`.
 #' * `label_route` (warning): the label of `node` crosses the arrow `from` ->
-#'   `to`. Increase the export size, shorten labels, or move it with
+#'   `to`. Increase the export size, spread the rows with `row_spacing`,
+#'   shorten labels, draw `codes` in their place, or move it with
 #'   `label_nudge`.
 #' * `label_station` (warning): the label of `node` overlaps the station
 #'   `other_node`, which may be its own. Increase the export size, shorten
@@ -605,6 +612,10 @@
 #' * `rank_header_overlap` (warning): neighbouring rank headers overlap.
 #'   Shorten `rank_labels`, break them over lines with `"\n"`, or increase
 #'   the width.
+#' * `codes_dropped` (warning): the plot has `codes`, but patchwork or
+#'   `ggplot2::ggplotGrob()` draws it, without the key that explains them, so
+#'   its stations have their labels instead. Place the plot with
+#'   `patchwork::wrap_elements(full = as_metro_grob(p))`.
 #' * `text_glyph` (warning): a label, title, legend entry or rank header has
 #'   characters outside Latin-1, such as subscript digits or Chinese, Hebrew
 #'   or Arabic script, that the device may draw wrongly; `message` names

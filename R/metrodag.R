@@ -99,6 +99,24 @@
 #' `intermediate_relaxation`. `parameters$stages` reports the stages skipped
 #' in these ways as `"not applicable"`.
 #'
+#' @section Layouts kept for the session:
+#' Computing the layout takes most of the time of a figure, so the 20 layouts
+#' used last stay in memory until R closes. When this function, [metro_dag()]
+#' or [compare_metro_dags()] lays out the same graph again with the same
+#' arguments, it uses the stored layout. Other labels, roles, styles or
+#' `row_spacing` values are therefore quick to try. A stored layout is
+#' identical to a newly computed one, and its warnings are given again.
+#' Nothing is written to disk.
+#'
+#' A graph is the same if its nodes, its arrows and all attributes are the
+#' same, in the same order. Labels and roles that come with the graph, in a
+#' node table or a DAGitty model, are attributes: changing them there computes
+#' the layout again. Give those that you try out as arguments of [metro_dag()].
+#'
+#' `options(metrodag.layout_cache = FALSE)` switches this off: every layout is
+#' computed, and the next one also drops those stored before. `TRUE`, the
+#' default, switches it on again.
+#'
 #' @param graph A directed acyclic `igraph` (including `tidygraph::tbl_graph`),
 #'   `dagitty` or `ggdag::tidy_dagitty` object, a two-column edge matrix or a
 #'   `from`/`to` data frame, including graphs made by
@@ -108,6 +126,10 @@
 #'   exactly two columns and the first holds the source of each arrow (a
 #'   matrix naming only its first column `to`, or only its second `from`, is
 #'   rejected).
+#'   Every row is an arrow from `from` to `to`, so a table or matrix with
+#'   another column of arrows (`->`, `<-`, `<->` or `--`) that are not all `->`
+#'   is rejected, whatever the column's name: swap `from` and `to` for `<-`,
+#'   and replace `A <-> B` by an unobserved common cause with an arrow to each.
 #'   Self-loops, repeated arrows and cycles are rejected with a message that
 #'   names them. DAGitty input requires
 #'   the optional dagitty package; ggdag tidy input also requires ggdag. Both
@@ -200,7 +222,20 @@ layout_metro_dag <- function(graph, direction = "right", rank = NULL,
   bidirected = "error") {
   direction <- .assert_scalar_choice(direction, c("down", "right", "up", "left"), "direction")
   .assert_number(sweeps, "sweeps", minimum = 0, integer = TRUE)
+  # The graph is checked, and its warnings are given, on every call. A stored
+  # layout is returned with this call's graph, as a new one would be: igraph
+  # gives each graph it builds an identity of its own.
   graph <- .as_metro_input(graph, bidirected, layout = FALSE)
+  layout <- .metro_cached_layout(
+    .metro_layout_key(graph, direction = direction, rank = rank, layering = layering,
+      ordering = ordering, sweeps = sweeps, align = align, bidirected = bidirected),
+    .layout_graph(graph, direction, rank, layering, ordering, sweeps, align))
+  structure(list(nodes = layout$nodes, edges = layout$edges, graph = graph,
+    direction = direction, parameters = layout$parameters), class = "metrodag_layout")
+}
+
+# Compute the layout of a checked graph: its nodes, routed edges and parameters.
+.layout_graph <- function(graph, direction, rank, layering, ordering, sweeps, align) {
   layer <- .assign_layers(graph, layering, rank)
   .metro_record_stages()
   on.exit(.metro_clear_record(), add = TRUE)
@@ -225,8 +260,7 @@ layout_metro_dag <- function(graph, direction = "right", rank = NULL,
   # by node so that they still match if the graph's vertices are reordered.
   if (!is.null(rank)) parameters$rank <- .metro_named_rank(rank,
     igraph::V(graph)$name, .metro_hidden_nodes(graph))
-  structure(list(nodes = rotated$nodes, edges = rotated$edges, graph = graph,
-    direction = direction, parameters = parameters), class = "metrodag_layout")
+  list(nodes = rotated$nodes, edges = rotated$edges, parameters = parameters)
 }
 
 #' @export

@@ -35,7 +35,9 @@ directed edges, display labels and explicit analysis roles are retained;
 source coordinates are replaced by metrodag's layout. Inconsistent ggdag
 data/graph components and unsupported edge kinds are rejected; DAGitty
 selection nodes import as \code{selected}, and bidirected arcs need
-\code{bidirected = "latent"}. Reuse a layout to keep node positions and routes fixed
+\code{bidirected = "latent"}. An edge table with a column of arrows that
+contradicts \code{from} and \code{to} is rejected; see \code{\link[=layout_metro_dag]{layout_metro_dag()}}.
+Reuse a layout to keep node positions and routes fixed
 across analysis views; omit layout-computation arguments in that case.}
 
 \item{direction}{Causal direction; defaults to \code{"right"}.}
@@ -208,6 +210,40 @@ composition checks only the labels of its MetroDAG plots, except a
 plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}}, which checks all its own text.
 Check the composition's other text with \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} (see
 \code{text_bounds} there).}
+    \item{\code{row_spacing}}{Vertical distance between the rows of the drawing,
+relative to the default of 1, which draws routes at 45 degrees. Labels
+in a narrow figure often lack room between its rows: \code{row_spacing = 1.5}
+draws the rows 1.5 times as far apart, so a left-to-right figure is
+taller at the same width and its diagonals are steeper. In a drawing
+that runs down or up, the rows are the ranks, and a value below 1 makes
+a tall figure shorter. Stations, arrowheads, labels and margins keep
+their size. The stored layout does not change, so a layout reused from
+a plot does not keep the spacing: give \code{row_spacing} again when drawing
+from it.}
+    \item{\code{codes}}{Draw a short code at each station and give the labels in a key
+below the drawing. This is for dense DAGs in narrow figures, where full
+labels meet arrows. TRUE uses the node names if all have at most four
+characters, and otherwise numbers in the order of the drawing. With
+\code{node_groups}, whose marks are numbers, it uses small letters in place
+of numbers. \code{"names"}, \code{"numbers"} or \code{"letters"} asks for one of the
+three. For codes of your own, give a vector named by node, such as
+\code{c(X = "PA", Y = "CVD")}; a node left out keeps its label. No two
+stations may have the same code, and a code may not be the label that
+another station keeps.
+
+The key lists the codes in bold, in alphabetical or numerical order, with
+their labels. A node whose label is its code has no entry. The text of
+the key is that of the legend, so \code{ggplot2::theme(legend.text = )}
+changes both. The key wraps to the width of the figure, counts towards
+its automatic height and is drawn also with \code{legend = FALSE}. The
+"Adjusted for:" subtitle gives each label with its code, and the alt text
+gives the labels alone.
+
+A plot that patchwork or \code{ggplot2::ggplotGrob()} draws has no key, so its
+stations keep their labels, with a warning. Place such a plot with
+\code{patchwork::wrap_elements(full = as_metro_grob(p))}. A layout reused from
+a plot does not keep the codes: give \code{codes} again when drawing from it.
+FALSE, the default, or NULL draws the labels.}
   }}
 }
 \value{
@@ -229,6 +265,11 @@ are supplied by the analyst, never inferred adjustment recommendations.
 Appearance arguments in \code{...} are passed on to \code{\link[=plot_metro_dag]{plot_metro_dag()}}, as are
 its text options \code{fontface}, \code{lineheight} and \code{colour}. Unknown names are
 rejected. Titles are set with \code{estimand} or \code{ggplot2::labs()}.
+
+The first figure of a graph waits for its layout. That layout is kept for
+the R session, so drawing the graph again with the same layout arguments and
+other labels, roles or styles is quick; see "Layouts kept for the session"
+in \code{\link[=layout_metro_dag]{layout_metro_dag()}}.
 }
 \examples{
 g <- metrodag_examples("causal")

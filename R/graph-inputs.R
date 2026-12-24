@@ -14,7 +14,9 @@
 #'
 #' @param nodes A data frame with a unique, non-missing, non-empty `name` column.
 #' @param edges A data frame with `from` and `to` columns naming existing nodes.
-#'   Other columns are retained as edge attributes. NULL creates isolated nodes.
+#'   Other columns are retained as edge attributes, but a column of arrows that
+#'   contradicts `from` and `to` is rejected; see [layout_metro_dag()]. NULL
+#'   creates isolated nodes.
 #' @return A validated directed acyclic igraph, accepted by every function of
 #'   metrodag that takes a graph. Input tables are not modified. Duplicate
 #'   edges and cycles are rejected rather than simplified.
@@ -46,6 +48,7 @@ metro_graph <- function(nodes, edges = NULL) .metro_graph(nodes, edges)
   .metro_input_table(edges, c("from", "to"), "edges")
   edges <- as.data.frame(edges)
   .metro_check_endpoints(edges$from, edges$to, "edges")
+  .metro_check_arrow_column(edges, "edges")
   edges$from <- .metro_input_ids(edges$from, "edges$from")
   edges$to <- .metro_input_ids(edges$to, "edges$to")
   unknown <- setdiff(c(edges$from, edges$to), nodes$name)

@@ -3,7 +3,9 @@
 #' Computes one layout and displays analysis views in aligned panels with equal
 #' physical panel sizes and a single role legend. Every panel retains the same
 #' nodes, edges, coordinate limits and scale. Panel titles and subtitles are
-#' wrapped on the drawing device, and their heights are synchronised.
+#' wrapped on the drawing device, and their heights are synchronised. A graph
+#' already laid out in this R session with the same layout arguments keeps
+#' that layout, as in [metro_dag()].
 #'
 #' @param graph Any input accepted by [metro_dag()], or a `metrodag_layout`
 #'   computed in advance.
@@ -23,13 +25,14 @@
 #' @param ... Layout arguments for graph input (`rank`, `layering`,
 #'   `ordering`, `sweeps`, `align`, `bidirected`; see [layout_metro_dag()]) and
 #'   shared appearance arguments for [plot_metro_dag()], including `style`,
-#'   `family`, `label_size`, `label_nudge` and `rank_labels`. Analysis
-#'   arguments belong to the views. The panels never draw their own legends;
-#'   use `legend` for the shared one.
+#'   `family`, `label_size`, `label_nudge`, `rank_labels`, `row_spacing` and
+#'   `codes`, whose key is drawn once, below the shared legend.
+#'   Analysis arguments belong to the views. The panels never draw their own
+#'   legends; use `legend` for the shared one.
 #' @param legend Draw one shared legend below the panels, for the roles,
 #'   node groups and any `edge_legend` entries, as [plot_metro_dag()] does for
 #'   a single plot. FALSE leaves out the legend row, and automatic export
-#'   heights no longer allow for it.
+#'   heights no longer allow for it. The key of `codes` is drawn either way.
 #' @return A printable `metrodag_comparison`, supported by [save_metro_dag()]
 #'   and `ggplot2::ggsave()`. Its `plots` component contains the individual
 #'   ggplots, and `layout` contains the shared geometry. A comparison is not
@@ -191,27 +194,34 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   .metro_assemble_comparison(measured, height)
 }
 
-# The first step of .build_metro_comparison(): wrap and build the panels and
-# the shared legend at `width` mm, and measure the automatic height. `height`
-# is the height of the page in mm, when it is known; otherwise the
-# comparison is measured for the height at which save_metro_dag() exports
-# it. An export measures it once, on its preflight page.
+# The first step of .build_metro_comparison(): wrap and build the panels, the
+# shared legend and the shared key of the codes at `width` mm, and measure the
+# automatic height. `height` is the height of the page in mm, when it is
+# known; otherwise the comparison is measured for the height at which
+# save_metro_dag() exports it. An export measures it once, on its preflight
+# page.
 .metro_measure_comparison <- function(x, width, height = NULL) {
   columns <- x$ncol; rows <- ceiling(length(x$plots) / columns); gap <- 4
   cell_width <- (width - gap * (columns - 1L)) / columns
   if (cell_width <= 10) return(list(narrow = TRUE, height = NA_real_, rows = rows))
   # Each panel is prepared for a cell as tall as it needs (height = Inf);
   # its titles are fitted to the cells of the page below.
-  prepared <- lapply(x$plots, .metro_prepare_plot, width = cell_width, height = Inf)
+  prepared <- lapply(x$plots, .metro_prepare_plot, width = cell_width, height = Inf, key = FALSE)
   plots <- lapply(prepared, `[[`, "plot")
   tables <- lapply(prepared, `[[`, "table")
   # The shared legend is drawn below the panels, and is fitted there, also
   # when the style puts it beside a single plot: it keeps the single column
   # and the look it has there. Only its legend is drawn.
   legend_prepared <- if (is.null(x$legend_plot)) NULL else
-    .metro_prepare_plot(x$legend_plot, width, below = TRUE, height = Inf)
+    .metro_prepare_plot(x$legend_plot, width, below = TRUE, height = Inf, key = FALSE)
   legend <- if (is.null(legend_prepared)) NULL else .metro_legend_grob(legend_prepared$table)
   legend_height <- if (is.null(legend)) 0 else grid::convertHeight(grid::grobHeight(legend), "mm", valueOnly = TRUE) + 2
+  # The panels have the same codes, so the figure has one key, with the text
+  # of the shared legend and below it. Both take `shared_height`.
+  styled <- if (is.null(x$legend_plot)) x$plots[[1L]] else x$legend_plot
+  key <- attr(.metro_prepare_key(x$plots[[1L]], width, ggplot2::theme_get() + styled$theme), "metrodag_key")
+  key_height <- if (is.null(key)) 0 else key$height + 4
+  shared_height <- legend_height + key_height
   # The panels share their widths and heights, and the panel with the
   # tallest aspect fills its cell at the automatic height.
   share <- function(plots, tables) {
@@ -223,7 +233,7 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
       grid::convertHeight(sum(heights), "mm", valueOnly = TRUE))
     cell_height <- max(1, cell_width - fixed[1L]) * max(aspects) + fixed[2L]
     list(widths = widths, heights = heights, fixed = fixed,
-      height = rows * cell_height + gap * (rows - 1L) + legend_height)
+      height = rows * cell_height + gap * (rows - 1L) + shared_height)
   }
   # On a page shorter than the comparison's natural height, the cells are
   # shorter than the panels need, and the panels, which keep their aspect
@@ -241,7 +251,7 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   rooms <- function(i, page = FALSE) {
     page_height <- if (is.null(height)) .metro_automatic_height(shared$height) else height
     g <- tables[[i]]; g$widths <- shared$widths; g$heights <- shared$heights
-    .metro_title_room(g, cell_width, (page_height - legend_height - gap * (rows - 1L)) / rows,
+    .metro_title_room(g, cell_width, (page_height - shared_height - gap * (rows - 1L)) / rows,
       .metro_panel_aspect(plots[[i]], tables[[i]]), if (page) ggplot2::theme_get() + plots[[i]]$theme)
   }
   for (pass in seq_len(6L)) {
@@ -265,34 +275,36 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
     tables[[i]] <- ggplot2::ggplotGrob(spanned)
   }
   list(narrow = FALSE, plots = plots, tables = tables, widths = shared$widths,
-    heights = shared$heights, legend = legend, legend_height = legend_height, fixed = shared$fixed,
+    heights = shared$heights, legend = legend, legend_height = legend_height, key = key,
+    key_height = key_height, shared_height = shared_height, fixed = shared$fixed,
     columns = columns, rows = rows, gap = gap, cell_width = cell_width, height = shared$height,
     relative = any(vapply(c(prepared, list(legend_prepared)), function(p) isTRUE(p$relative), logical(1))))
 }
 
 # The second step: arrange the measured panels, given the figure `height`
 # when the comparison is the whole figure. Given a `record`
-# (.metro_text_record()), the text of the panels and the shared legend is
-# measured where it is drawn; the shared legend belongs to no panel.
+# (.metro_text_record()), the text of the panels, the shared legend and the
+# shared key is measured where it is drawn; the last two belong to no panel.
 .metro_assemble_comparison <- function(measured, height = NULL, record = NULL) {
   columns <- measured$columns; rows <- measured$rows; gap <- measured$gap
-  legend <- measured$legend; legend_height <- measured$legend_height
+  legend <- measured$legend; key <- measured$key; shared_height <- measured$shared_height
   widths <- measured$widths; heights <- measured$heights; plots <- measured$plots
-  size <- if (!is.null(height)) c(measured$cell_width, (height - legend_height - gap * (rows - 1L)) / rows)
-  arrangement <- list(columns = columns, rows = rows, gap = gap, legend = legend_height,
-    panels = length(measured$tables))
-  # Every panel checks the text of the whole figure: the panels' titles and
-  # the shared legend.
+  size <- if (!is.null(height)) c(measured$cell_width, (height - shared_height - gap * (rows - 1L)) / rows)
+  arrangement <- list(columns = columns, rows = rows, gap = gap, legend = shared_height,
+    panels = length(measured$tables), keyed = !is.null(key))
+  # Every panel checks the text of the whole figure: the panels' titles, the
+  # shared legend and the shared key.
   text <- unique(do.call(rbind, c(lapply(measured$tables, .metro_grob_text),
-    list(.metro_grob_text(legend)))))
+    list(.metro_grob_text(legend), .metro_grob_text(key)))))
   tables <- lapply(seq_along(measured$tables), function(i) {
     g <- measured$tables[[i]]; g$widths <- widths; g$heights <- heights
     .metro_configure_gtable(g, plots[[i]], size, measured$fixed, arrangement, text, record)
   })
-  if (!is.null(legend) && !is.null(record$config)) {
+  if (!is.null(record$config)) {
     config <- record$config
     config$diagnostic_panel <- NA_character_
-    legend <- .metro_measure_text(legend, record, .metro_text_item(record, "legend", config))
+    if (!is.null(legend)) legend <- .metro_measure_text(legend, record, .metro_text_item(record, "legend", config))
+    if (!is.null(key)) key <- .metro_measure_text(key, record, .metro_text_item(record, "key", config))
   }
   interleave <- function(n) {
     value <- grid::unit(rep(gap, 2L * n - 1L), "mm")
@@ -300,13 +312,17 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
     value
   }
   row_heights <- interleave(rows)
-  if (!is.null(legend)) row_heights <- grid::unit.c(row_heights, grid::unit(legend_height, "mm"))
+  if (!is.null(legend)) row_heights <- grid::unit.c(row_heights, grid::unit(measured$legend_height, "mm"))
+  below <- length(row_heights)
+  if (!is.null(key)) row_heights <- grid::unit.c(row_heights, grid::unit(measured$key_height, "mm"))
   table <- gtable::gtable(widths = interleave(columns), heights = row_heights)
   for (i in seq_along(tables)) table <- gtable::gtable_add_grob(table, tables[[i]],
     t = 2L * ((i - 1L) %/% columns) + 1L, l = 2L * ((i - 1L) %% columns) + 1L,
     name = paste0("view-", i), clip = "off")
   if (!is.null(legend)) table <- gtable::gtable_add_grob(table, legend,
-    t = length(row_heights), l = 1L, r = length(table$widths), name = "shared-legend", clip = "off")
+    t = below, l = 1L, r = length(table$widths), name = "shared-legend", clip = "off")
+  if (!is.null(key)) table <- gtable::gtable_add_grob(table, key,
+    t = below + 1L, l = 1L, r = length(table$widths), name = "shared-key", clip = "off")
   list(grob = table, plots = plots, tables = tables, narrow = FALSE, rows = rows,
     height = measured$height)
 }

@@ -93,12 +93,15 @@ jobs:
           error-on: '"warning"'
           upload-results: ${{ matrix.config.r == 'devel' }}
           upload-snapshots: true
+      # Stored layouts are switched off: otherwise only the first of the three
+      # calls would compute one, and the median would always be about zero.
       - name: Layout speed guard
         if: matrix.config.os == 'ubuntu-latest' && matrix.config.r == 'release'
         run: |
           R CMD INSTALL --no-docs --no-multiarch .
           Rscript -e '
             library(metrodag)
+            options(metrodag.layout_cache = FALSE)
             ref <- utils::read.csv("inst/benchmarks/speed_metrics.csv")
             ref <- utils::tail(ref$layout_seconds[ref$graph == "causal"], 1L)
             t <- stats::median(replicate(3, system.time(layout_metro_dag(metrodag_examples("causal")))[["elapsed"]]))

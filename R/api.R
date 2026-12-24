@@ -12,6 +12,11 @@
 #' its text options `fontface`, `lineheight` and `colour`. Unknown names are
 #' rejected. Titles are set with `estimand` or `ggplot2::labs()`.
 #'
+#' The first figure of a graph waits for its layout. That layout is kept for
+#' the R session, so drawing the graph again with the same layout arguments and
+#' other labels, roles or styles is quick; see "Layouts kept for the session"
+#' in [layout_metro_dag()].
+#'
 #' @param graph A directed igraph (including `tidygraph::tbl_graph`), DAGitty DAG,
 #'   `ggdag::tidy_dagitty`, edge matrix, `from`/`to` data frame, or `metrodag_layout`.
 #'   ggdag tidy objects require the optional ggdag package. Imported identities,
@@ -19,7 +24,9 @@
 #'   source coordinates are replaced by metrodag's layout. Inconsistent ggdag
 #'   data/graph components and unsupported edge kinds are rejected; DAGitty
 #'   selection nodes import as `selected`, and bidirected arcs need
-#'   `bidirected = "latent"`. Reuse a layout to keep node positions and routes fixed
+#'   `bidirected = "latent"`. An edge table with a column of arrows that
+#'   contradicts `from` and `to` is rejected; see [layout_metro_dag()].
+#'   Reuse a layout to keep node positions and routes fixed
 #'   across analysis views; omit layout-computation arguments in that case.
 #' @param direction Causal direction; defaults to `"right"`.
 #' @param labels TRUE, FALSE, or display labels named by node; see
@@ -71,7 +78,8 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
   } else {
     # layout_metro_dag() checks the graph again, and warns about its names once.
     graph <- .as_metro_input(graph, bidirected, warn_spaces = FALSE)
-    layout <- layout_metro_dag(graph, direction, rank, layering, ordering, sweeps, align = align)
+    layout <- layout_metro_dag(graph, direction, rank, layering, ordering, sweeps, align = align,
+      bidirected = bidirected)
   }
   args <- c(list(layout = layout, labels = labels, exposure = exposure, outcome = outcome,
     adjusted = adjusted, unobserved = unobserved, selected = selected, unadjusted = unadjusted,
@@ -93,7 +101,8 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #' PDF and SVG are vector formats; PNG and TIFF default to 600 dpi. Height is
 #' chosen from the displayed panel proportions if omitted, accounting for
 #' fixed coordinate ratios, theme aspect ratios and `coord_flip()` in single
-#' plots and comparisons.
+#' plots and comparisons. It includes the legend and the key of `codes` (see
+#' [plot_metro_dag()]).
 #' Text and arrow clearance are
 #' recalculated on the export device. Titles, subtitles and captions are wrapped
 #' using its font metrics, including labels added with `ggplot2::labs()`.
@@ -104,9 +113,9 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #' or fewer columns). The estimate is a first step; [diagnose_metro_dag()]
 #' gives a size checked by drawing in its `min_size`. An export whose text
 #' runs off the page stops too, naming the text and the edge it crosses
-#' (`text_bounds` in [diagnose_metro_dag()]): any text that ggplot2 draws
-#' around the panel, such as titles, legends, rank headers, axes and tags,
-#' or a label.
+#' (`text_bounds` in [diagnose_metro_dag()]): any text around the panel, such
+#' as titles, legends, the key of `codes`, rank headers, axes and tags, or a
+#' label.
 #' Coordinate and scale limits must retain the complete graph.
 #' Fanned attachments that enter their own source or destination station are
 #' also rejected, with an `edge_endpoint` issue in [diagnose_metro_dag()].

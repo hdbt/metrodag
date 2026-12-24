@@ -476,7 +476,10 @@ that any remaining crossing is unavoidable.
 The renderer uses millimetres on the active graphics device. It trims routes to
 station rims and fans incident attachments apart where several edges approach
 from the same direction. These short physical attachments need not be exactly
-45 degrees; the stored layout remains octilinear. High-degree stations grow
+45 degrees; the stored layout remains octilinear. `row_spacing` scales the
+distance between rows on the page only: diagonals are then drawn at another
+angle, and stations, arrowheads, labels and clearances, which are measured in
+millimetres, keep their size. High-degree stations grow
 slightly to accommodate the arrows. A straight final approach keeps each
 arrowhead aligned with its shaft and directed toward the destination rim.
 
@@ -493,10 +496,11 @@ Placement is
 checked against the final trimmed routes, their stroke widths and filled
 arrowheads, and recomputed on resizing and export. Some crowded figures cannot fit all labels;
 warnings identify remaining collisions so the analyst can increase the output
-size or abbreviate labels. Custom `fontface`, `lineheight`, and text `colour`
-are supported; arbitrary `geom_text()` arguments are not used by this renderer.
-Wrapping uses character limits and the available physical width; set
-`label_wrap = NULL` to keep manual line breaks without automatic wrapping.
+size, abbreviate labels, or draw `codes` explained in a key. Custom `fontface`,
+`lineheight`, and text `colour` are supported; arbitrary `geom_text()` arguments
+are not used by this renderer. Wrapping uses character limits and the available
+physical width; set `label_wrap = NULL` to keep manual line breaks without
+automatic wrapping.
 Joint pair reconsideration can free a station's nearby slot when another label
 has occupied it. Up to 24 pair attempts over two passes compare 16 shortlisted
 positions plus the current choice per label; sets above 32 nonempty labels skip

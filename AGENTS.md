@@ -30,6 +30,10 @@ new test file there only if it is fast and covers a public workflow.
   must preserve the caller's RNG state.
 - **Annotations never change geometry.** Roles, labels, styles, estimands and
   node groups are drawn on a fixed layout; they must not move nodes or routes.
+- **A stored layout is identical to a new one.** `layout_metro_dag()` keeps
+  recent layouts for the session. Anything new that can change a layout
+  belongs in `.metro_layout_key()` (`R/layout-cache.R`). The tests compute
+  every layout, except in `test-layout-cache.R`.
 - **Nothing causal is inferred.** Roles come only from the caller; plotting
   never runs dagitty checks implicitly.
 - **Fail loudly on export.** `save_metro_dag()` refuses to write a figure that

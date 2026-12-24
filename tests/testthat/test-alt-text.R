@@ -116,6 +116,22 @@ test_that("long labels and long role lists stay readable", {
     "Directed acyclic graph with 2 variables and 1 arrow. Exposure: Blood pressure. Outcome: Y.")
 })
 
+test_that("knitr 1.53 and later use the alt text of a plot that a chunk shows", {
+  skip_if_not_installed("knitr", "1.53")
+  directory <- tempfile()
+  options <- knitr::opts_chunk$get()
+  previous <- ggplot2::last_plot()
+  on.exit({
+    knitr::opts_chunk$set(options)
+    ggplot2::set_last_plot(previous)
+    unlink(directory, recursive = TRUE)
+  }, add = TRUE)
+  knitr::opts_chunk$set(dev = "png", fig.path = paste0(directory, "/plot-"))
+  p <- plot_metro_dag(layout_metro_dag(data.frame(from = "X", to = "Y")), exposure = "X", outcome = "Y")
+  output <- knitr::knit(text = c("```{r}", "p", "```"), envir = environment(), quiet = TRUE)
+  expect_match(paste(output, collapse = "\n"), ggplot2::get_alt_text(p), fixed = TRUE)
+})
+
 test_that("a role that already ends a sentence takes no second full stop", {
   xy <- layout_metro_dag(data.frame(from = "X", to = "Y"))
   alt <- function(x, y = "Y") ggplot2::get_alt_text(plot_metro_dag(xy, labels = c(X = x, Y = y),

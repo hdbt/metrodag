@@ -41,14 +41,15 @@ rather than inside individual \code{views}.}
 \item{...}{Layout arguments for graph input (\code{rank}, \code{layering},
 \code{ordering}, \code{sweeps}, \code{align}, \code{bidirected}; see \code{\link[=layout_metro_dag]{layout_metro_dag()}}) and
 shared appearance arguments for \code{\link[=plot_metro_dag]{plot_metro_dag()}}, including \code{style},
-\code{family}, \code{label_size}, \code{label_nudge} and \code{rank_labels}. Analysis
-arguments belong to the views. The panels never draw their own legends;
-use \code{legend} for the shared one.}
+\code{family}, \code{label_size}, \code{label_nudge}, \code{rank_labels}, \code{row_spacing} and
+\code{codes}, whose key is drawn once, below the shared legend.
+Analysis arguments belong to the views. The panels never draw their own
+legends; use \code{legend} for the shared one.}
 
 \item{legend}{Draw one shared legend below the panels, for the roles,
 node groups and any \code{edge_legend} entries, as \code{\link[=plot_metro_dag]{plot_metro_dag()}} does for
 a single plot. FALSE leaves out the legend row, and automatic export
-heights no longer allow for it.}
+heights no longer allow for it. The key of \code{codes} is drawn either way.}
 }
 \value{
 A printable \code{metrodag_comparison}, supported by \code{\link[=save_metro_dag]{save_metro_dag()}}
@@ -72,7 +73,9 @@ example with the knitr chunk option \code{fig.alt}.
 Computes one layout and displays analysis views in aligned panels with equal
 physical panel sizes and a single role legend. Every panel retains the same
 nodes, edges, coordinate limits and scale. Panel titles and subtitles are
-wrapped on the drawing device, and their heights are synchronised.
+wrapped on the drawing device, and their heights are synchronised. A graph
+already laid out in this R session with the same layout arguments keeps
+that layout, as in \code{\link[=metro_dag]{metro_dag()}}.
 }
 \examples{
 edges <- data.frame(from = c("C", "C", "X"), to = c("X", "Y", "Y"))
