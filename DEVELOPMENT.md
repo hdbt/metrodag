@@ -134,6 +134,62 @@ CRAN published 0.3.0, the first release, on 2026-12-19. Its CRAN DOI,
 after publication. `inst/CITATION`, `CITATION.cff` and the README citation
 give it, with the CRAN page as the citation's URL.
 
+## 2026-12-23 — cheapest routes for arrows that cross
+
+Common shapes kept crossings that a reader would remove by hand: a cause with
+eight effects had 11, an exposure and outcome with three common causes had 2.
+In 72 graphs (gallery, canonical examples, textbook shapes, DAGitty examples
+and random graphs with 10 or 20 nodes), 248 of 451 crossings were between two
+arrows of one station. The earlier passes try routes of a few shapes, move one
+or two arrows at a time and compare contacts, which count a touch and a
+crossing alike. They rarely proposed the better route and could not tell that
+it was better.
+
+The new last step, `uncross` (`R/uncrossing.R`), prices a route by what a
+reader sees. For one arrow, given all others, the cheapest route on the
+half-unit grid is a shortest path, found exactly by dynamic programming; in
+random cases it always matched a search of every route. Arrows of one station
+that cross each other block each other's better routes, so they are taken out
+and put back one by one. Stations and straight arrows never move. Prices are
+whole numbers, so sums and ties are the same on every platform.
+
+Crossings between arrows of one station fall from 248 to 6, and others from
+203 to 191, for 75 more bends. The prices were chosen on these 72 graphs and
+on 78 random graphs with 12 to 40 nodes, where crossings fall from 925 to 734
+for 79 more bends. In another 78 random graphs of the same sizes, drawn only
+after the last choice, they fall from 512 to 442 for 23 more bends. Turns of
+90 degrees get rarer in all three sets. The step takes 0.06 seconds in the
+median and 6 seconds for DAGitty's Sebastiani example (36 nodes, 60 arrows);
+its budget leaves the largest drawings alone.
+
+What the choices rest on:
+
+- `count_crossings()` alone is no guide. The first version accepted whatever
+  lowered it, and made arrows meet and both turn away, ">" on "<". That is no
+  crossing by the count's definition, but looks like one. It is now priced as
+  one, and no finished drawing in the comparison has such a meeting.
+- A straight crossing must cost the same everywhere. A price that was an
+  eighth higher on a grid point than between two bought 63 bends in the first
+  78 random graphs for differences that nobody can see.
+- The price of a crossing matters little above 800, the price of eight bends
+  of 45 degrees. At 600, 221 crossings are left in the 72 graphs; from 800 to
+  1200 about 198, with much the same bends. The step uses 1000.
+- Arrows into one station from the same side need a price (`tie`). At 100,
+  three arrows of gallery DAG 5 reach the outcome from one side and their
+  arrowheads touch; at 500, a star of six causes keeps a crossing. At 300,
+  touching arrowheads are about as frequent as before.
+- Letting unrelated arrows give way when two arrows of one station are pulled
+  apart removed 2 more crossings of 144 and took 70% longer, so it was dropped.
+
+The crossings that remain are mostly between arrows with no station in common.
+Rerouting hardly helps there: fewer would need other station positions, which
+the ordering and placement passes choose without knowing the final routes.
+
+`count_crossings()` could also miss a crossing at a point where both arrows
+bend, in a drawing that is wide for its length, because it read the drawing
+across its causal direction. It now prefers an axis along which every step
+advances.
+
 ## 2026-10-27 — stationary route steps and degenerate-edge diagnostics
 
 The next review used main at `6872f19163e1aa137b6fe86fd4a3340a331fc2bb`

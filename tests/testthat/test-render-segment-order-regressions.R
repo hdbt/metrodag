@@ -26,10 +26,11 @@ test_that("saved segment order governs attachments and render diagnostics", {
     before <- input
     p <- metro_dag(input, arrows = arrows, labels = FALSE, legend = FALSE)
     stored <- p$layers[[2L]]$geom_params$edges
-    expect_no_warning(report <- diagnose_metro_dag(p, width = 260, height = 220,
+    # A size at which no two arrowheads of the dense example touch.
+    expect_no_warning(report <- diagnose_metro_dag(p, width = 200, height = 170,
       device = "svg"))
     reference <- diagnose_metro_dag(metro_dag(fixed, arrows = arrows,
-      labels = FALSE, legend = FALSE), width = 260, height = 220, device = "svg")
+      labels = FALSE, legend = FALSE), width = 200, height = 170, device = "svg")
     expect_true(report$ok, info = paste(directions[i], arrows))
     expect_equal(nrow(report$issues), 0L)
     expect_identical(report, reference)

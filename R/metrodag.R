@@ -17,14 +17,15 @@
 #' Bounded refinements then straighten arrows, balance fans, reroute crossing
 #' pairs, compact ranks and nodes, and try other placements, starting points
 #' and automatic layerings; a final pass refines the routes on a half-unit
-#' grid. Each refinement keeps a change only within its own limits on
-#' crossings, shared track, bends, line length and extent, and only when
-#' every arrow still points in the causal direction, stations stay four grid
-#' units apart and routes stay clear of unrelated stations. The search is
-#' bounded (see "Search budgets" below) and guarantees neither an optimal
-#' drawing nor label clearance at every export size: labels are placed when
-#' the plot is drawn. `vignette("algorithm")` describes each step and the
-#' rules by which it accepts a change.
+#' grid, and another removes crossings that the arrows do not need, such as
+#' those between arrows of one station. Each refinement keeps a change only
+#' within its own limits on crossings, shared track, bends, line length and
+#' extent, and only when every arrow still points in the causal direction,
+#' stations stay four grid units apart and routes stay clear of unrelated
+#' stations. The search is bounded (see "Search budgets" below) and
+#' guarantees neither an optimal drawing nor label clearance at every export
+#' size: labels are placed when the plot is drawn. `vignette("algorithm")`
+#' describes each step and the rules by which it accepts a change.
 #'
 #' Disconnected components are laid out separately and packed by their
 #' routed extents, top-aligned at each shelf's first rank. Shelves widen to
@@ -61,6 +62,7 @@
 #' | `intermediate_relaxation` | 24 placements | 60,000 |
 #' | `layering_variants` | 2 layerings | 8,000 |
 #' | `half_grid` | one pass over the drawing | 400,000 |
+#' | `uncross` | two rounds over the crossing arrows | 400,000 |
 #'
 #' Within these limits:
 #' * `balance` centres each station with three or more arrows in or out
@@ -81,6 +83,13 @@
 #'   route steps times the arrows of the whole drawing. It also offers bent
 #'   arrows their straight track again, but only where that work is at most
 #'   250,000.
+#' * `uncross` works on the same grid after `half_grid`, on drawings with
+#'   crossings. In each round it takes out the arrows of a station that cross
+#'   each other, puts them back one by one on their cheapest routes past all
+#'   other arrows, and then reroutes every arrow that still crosses another in
+#'   the same way. Straight arrows keep their routes. The work of a round is
+#'   the number of grid points within reach of each arrow, summed over the
+#'   arrows; where the budget covers only one round, one is made.
 #'
 #' Explicit `rank` values skip `rank_refinement` and `layering_variants`.
 #' `align` groups skip these and also `balance`, `fan_straighten`,
@@ -241,6 +250,8 @@ layout_metro_dag <- function(graph, direction = "right", rank = NULL,
   # Run only after every placement/rebuild: earlier searches use integer steps.
   edges <- if (.metro_stage("half_grid")) .refine_route_resolution(nodes, geom$edges,
     max_work = .metro_budget("half_grid")) else geom$edges
+  if (.metro_stage("uncross")) edges <- .uncross_routes(nodes, edges,
+    max_work = .metro_budget("uncross"))
   rotated <- .rotate_geometry(nodes, edges, direction)
   parameters <- list(layering = layering, ordering = ordering,
     sweeps = sweeps, layer_gap = geom$gaps, component_packing = packed, align = align,

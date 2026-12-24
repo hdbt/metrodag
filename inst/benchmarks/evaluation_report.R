@@ -104,7 +104,7 @@ ablation_summary <- function(ablation) {
     singleton_slide = "the singleton slide", rank_refinement = "rank refinement",
     restart_variants = "the restart variants", layering_variants = "the layering starts",
     source_relaxation = "source relaxation", intermediate_relaxation = "intermediate relaxation",
-    half_grid = "the half-grid pass")
+    half_grid = "the half-grid pass", uncross = "uncrossing")
   stage <- ablation[["Stage switched off"]]
   name <- function(x) ifelse(x %in% names(labels), labels[x], gsub("_", " ", x, fixed = TRUE))
   join <- function(x) if (length(x) < 2L) x else

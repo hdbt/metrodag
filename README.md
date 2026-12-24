@@ -135,10 +135,9 @@ for trying the package and writing reproducible examples.
 ### `layout_metro_dag()` and `plot_metro_dag()`
 Compute the layout and draw it as separate steps. Long edges are expanded into
 private waypoints before crossing reduction, routes use vertical and 45-degree
-segments that avoid unrelated nodes, and a final pass removes unnecessary
-bends without adding crossings or shared track. `rank` fixes temporal order,
-`align` keeps repeated measures on one row, and `direction` rotates the
-drawing.
+segments that avoid unrelated nodes, and final passes remove bends and
+crossings that the arrows do not need. `rank` fixes temporal order, `align`
+keeps repeated measures on one row, and `direction` rotates the drawing.
 
 ### `compare_metro_dags()`
 Computes one layout and shows several analysis views of the same causal graph

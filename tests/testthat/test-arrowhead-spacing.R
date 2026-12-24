@@ -356,8 +356,8 @@ test_that("diagnostics report arrowheads that still overlap at a crowded station
   on.exit(unlink(file), add = TRUE)
   expect_warning(save_metro_dag(file, star, width = 180), class = "metrodag_render_warning")
   # Larger stations give the heads more room, as the advice says. Arrivals
-  # from one side may need a much larger station: a six-parent star clears
-  # only from node_size = 8.
+  # from one side may need a much larger station: a star of six or twelve
+  # parents clears only from node_size = 8.
   # Stations and their sizes do not change the layout: lay each star out once.
   star <- function(k, ...) metro_dag(.test_star_layout(k), labels = FALSE, legend = FALSE, ...)
   count <- function(p, width = 180) sum(diagnose_metro_dag(p, width = width)$issues$type ==
@@ -365,7 +365,7 @@ test_that("diagnostics report arrowheads that still overlap at a crowded station
   crowded <- star(12)
   expect_gt(count(crowded), 0L)
   expect_identical(count(star(12, style = metro_style(station_scaling = "degree"))), 0L)
-  expect_identical(count(star(12, node_size = 6)), 0L)
+  expect_identical(count(star(12, node_size = 8)), 0L)
   issues <- diagnose_metro_dag(star(6), width = 180)$issues
   expect_gt(sum(issues$type == "arrowhead_overlap"), 0L)
   expect_gt(count(star(6, node_size = 6)), 0L)

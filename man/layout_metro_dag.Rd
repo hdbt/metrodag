@@ -125,14 +125,15 @@ its own, and arrows are routed through their waypoints with vertical and
 Bounded refinements then straighten arrows, balance fans, reroute crossing
 pairs, compact ranks and nodes, and try other placements, starting points
 and automatic layerings; a final pass refines the routes on a half-unit
-grid. Each refinement keeps a change only within its own limits on
-crossings, shared track, bends, line length and extent, and only when
-every arrow still points in the causal direction, stations stay four grid
-units apart and routes stay clear of unrelated stations. The search is
-bounded (see "Search budgets" below) and guarantees neither an optimal
-drawing nor label clearance at every export size: labels are placed when
-the plot is drawn. \code{vignette("algorithm")} describes each step and the
-rules by which it accepts a change.
+grid, and another removes crossings that the arrows do not need, such as
+those between arrows of one station. Each refinement keeps a change only
+within its own limits on crossings, shared track, bends, line length and
+extent, and only when every arrow still points in the causal direction,
+stations stay four grid units apart and routes stay clear of unrelated
+stations. The search is bounded (see "Search budgets" below) and
+guarantees neither an optimal drawing nor label clearance at every export
+size: labels are placed when the plot is drawn. \code{vignette("algorithm")}
+describes each step and the rules by which it accepts a change.
 
 Disconnected components are laid out separately and packed by their
 routed extents, top-aligned at each shelf's first rank. Shelves widen to
@@ -168,6 +169,7 @@ it as \code{"skipped (budget)"}, and printing the layout names it.\tabular{llr}{
    \code{intermediate_relaxation} \tab 24 placements \tab 60,000 \cr
    \code{layering_variants} \tab 2 layerings \tab 8,000 \cr
    \code{half_grid} \tab one pass over the drawing \tab 400,000 \cr
+   \code{uncross} \tab two rounds over the crossing arrows \tab 400,000 \cr
 }
 
 
@@ -191,6 +193,13 @@ unit-grid routes otherwise.
 route steps times the arrows of the whole drawing. It also offers bent
 arrows their straight track again, but only where that work is at most
 250,000.
+\item \code{uncross} works on the same grid after \code{half_grid}, on drawings with
+crossings. In each round it takes out the arrows of a station that cross
+each other, puts them back one by one on their cheapest routes past all
+other arrows, and then reroutes every arrow that still crosses another in
+the same way. Straight arrows keep their routes. The work of a round is
+the number of grid points within reach of each arrow, summed over the
+arrows; where the budget covers only one round, one is made.
 }
 
 Explicit \code{rank} values skip \code{rank_refinement} and \code{layering_variants}.

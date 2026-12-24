@@ -2,13 +2,13 @@
 .test_variant_graph <- function(work = FALSE) .test_gallery_graph(if (work) 5L else 1L)
 
 .test_without_variants <- function(graph) {
-  .test_layout_without(graph, c(".refine_route_resolution", ".refine_layout_variants",
-    ".relax_source_positions", ".relax_intermediate_positions"))
+  .test_layout_without(graph, .test_late_stages)
 }
 
 test_that("alternative starts escape compact-layout dead ends without losing arrows", {
-  # Compare starting points before the later final-resolution routing pass.
-  .test_without_stages(c(".refine_route_resolution", ".relax_intermediate_positions"))
+  # Compare starting points before the later final routing passes.
+  .test_without_stages(c(".refine_route_resolution", ".uncross_routes",
+    ".relax_intermediate_positions"))
   for (work in c(FALSE, TRUE)) {
     graph <- .test_variant_graph(work)
     before <- .test_without_variants(graph)

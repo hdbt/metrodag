@@ -3,6 +3,7 @@
 # returns its geometry unchanged, with the stage function's own signature.
 .test_stage_stubs <- list(
   .refine_route_resolution = function(nodes, edges, ...) edges,
+  .uncross_routes = function(nodes, edges, ...) edges,
   .simplify_route_sections = function(routes, nodes) routes,
   .compact_route_gaps = function(nodes, routes) list(nodes = nodes, routes = routes),
   .lengthen_route_approaches = function(routes, nodes) routes,
@@ -30,5 +31,5 @@
 
 # The stages that run after placement and rank refinement, stubbed together by
 # the tests of the earlier refinements.
-.test_late_stages <- c(".refine_route_resolution", ".refine_layout_variants",
-  ".relax_source_positions", ".relax_intermediate_positions")
+.test_late_stages <- c(".refine_route_resolution", ".uncross_routes",
+  ".refine_layout_variants", ".relax_source_positions", ".relax_intermediate_positions")

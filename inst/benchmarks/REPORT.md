@@ -14,7 +14,7 @@ rightward publication defaults. Random-graph rows test layout scaling only.
 | diamond | 4 | 4 | 0 | 4 | 0 | 0 | 0.114 |
 | long_edge | 5 | 6 | 0 | 4 | 0 | 0 | 1.063 |
 | causal | 6 | 8 | 0 | 4 | 0 | 0 | 1.345 |
-| dense | 8 | 16 | 31 | 24 | 9 | 0 | 4.168 |
+| dense | 8 | 16 | 26 | 26 | 8 | 0 | 4.168 |
 | random_20 | 20 | 26 | NA | NA | NA | NA | 9.546 |
 | random_50 | 50 | 49 | NA | NA | NA | NA | 17.882 |
 | random_100 | 100 | 92 | NA | NA | NA | NA | 31.686 |
@@ -100,12 +100,20 @@ half-unit steps. Tied station ports follow the routes' geometric divergence;
 short monotone source transitions avoid returning to a shared track.
 See VISUAL_REFINEMENT.md for the current 22-fixture comparison and limits.
 
+A last pass removes crossings that the arrows do not need, on the same
+half-unit grid and without moving a station. Each arrow that crosses
+another gets its cheapest route past all the others, found exactly as a
+shortest path; arrows of one station that cross each other are first taken
+out and put back one by one. The result is kept only when the drawing has
+fewer crossings, and some arrows bend more for it: the dense example went
+from 31 crossings to 26, with two more bends.
+
 A crossing is counted where one arrow passes from one side of another to the
 other side (see `?count_crossings`). Arrows that fork from or merge into a
 station, touch, or share a section and leave it on the sides they entered
 are not crossings, so these counts are lower than the contact-point counts
-of earlier reports. Layout refinement still compares contact points, so the
-drawings are unchanged. Overlaps count pairs of merged straight runs.
+of earlier reports. The refinement passes before the last still compare
+contact points. Overlaps count pairs of merged straight runs.
 
 The SVG gallery, including the deliberately dense example, is part of the
 review. Publication styling and readable rendering are not evidence of a

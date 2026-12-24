@@ -204,7 +204,8 @@ Every refinement below is bounded. The section "Search budgets" in
 `?layout_metro_dag` lists the most that each one tries and its work budget,
 under the stage name that `layout$parameters$stages` reports; each step gives
 that name in brackets. A component whose work exceeds a stage's budget skips
-that stage, and so does the whole drawing for the half-grid pass of step 19.
+that stage, and so does the whole drawing for the half-grid and uncrossing
+passes of steps 19 and 20.
 
 1. Validate a non-empty, simple directed acyclic graph and assign strict ranks.
    Longest-path layering initialises the default; supplied numeric ranks retain their
@@ -379,7 +380,28 @@ that stage, and so does the whole drawing for the half-grid pass of step 19.
     own. Only geometrically changed arrows receive half-unit rows; unchanged
     arrows keep their rows. This pass runs after every earlier unit-grid search,
     including rank rebuilds.
-20. Rotate the geometry to the requested direction. The stored geometry remains
+20. (`uncross`) Remove crossings that the arrows do not need, on the grid of
+    step 19 and with every station fixed. The earlier passes try routes of a
+    few shapes and compare contacts, which count a touch and a crossing alike.
+    Here the best route of one arrow, given all the others, is a shortest path
+    over the grid points, which dynamic programming finds exactly. Its price
+    adds up crossings, points where an arrow turns on another one, shared
+    track, bends, length, steps close to an unrelated station, late bends
+    before the arrowhead, and arrows that reach their target from the same
+    side. A crossing costs as much as ten bends of 45 degrees. No route may
+    share track with an arrow that has neither its source nor its target, come
+    closer than 0.8 units to an unrelated station or leave the width of its
+    component. Where two arrows meet and both turn away again, a reader sees a
+    crossing; this pass prices it as one, although `count_crossings()` counts
+    only arrows that change sides. Take out the arrows of each station that
+    cross each other, put them back one by one in two orders, reroute them in
+    turn, and keep the cheaper result if it beats the old one. Then reroute
+    each arrow that still crosses another, unless it would cross more often
+    than before. Repeat once if the budget allows. Straight arrows keep their
+    routes. The result is kept only if the drawing has fewer crossings and a
+    lower price; drawings without crossings, or whose work exceeds the budget,
+    are left as they are.
+21. Rotate the geometry to the requested direction. The stored geometry remains
    monotone and preserves every original edge and its endpoints.
 
 Refinement and metro path-cover ties use node names, and path colour indices

@@ -5,6 +5,8 @@
 test_that("explicit ranks keep the refinements that preserve every rank", {
   skip_on_cran()
   skip_if_not_installed("dagitty")
+  # The `uncross` stage came later and spends bends on fewer crossings.
+  .test_without_stages(".uncross_routes")
   # The final automatic layers of each graph (main 849f62b) and the crossings
   # and bends that main drew when these layers were supplied as `rank`.
   cases <- list(

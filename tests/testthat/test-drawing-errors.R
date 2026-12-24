@@ -3,8 +3,10 @@
 # it gives no "Killing locked device" warning.
 
 # The dense example is laid out once for the file: the figures below differ
-# only in how and where they are drawn.
-.test_dense <- .test_once(function() layout_metro_dag(metrodag_examples("dense")))
+# only in how and where they are drawn. It must not fit a small page: the
+# routes of the `uncross` stage would, so do without it.
+.test_dense <- .test_once(function() .test_layout_without(metrodag_examples("dense"),
+  ".uncross_routes", direction = "right"))
 
 .test_open_pdf <- function(width, height) {
   file <- tempfile(fileext = ".pdf")

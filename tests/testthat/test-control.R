@@ -33,7 +33,9 @@ test_that("layouts record which refinement stages ran or were skipped by budget"
   layout <- layout_metro_dag(graph)
   stages <- layout$parameters$stages
   expect_identical(names(stages), .metro_layout_stages)
-  expect_true(all(stages == "ran"))
+  # The drawing has no crossing for `uncross` to remove.
+  expect_identical(stages[["uncross"]], "not applicable")
+  expect_true(all(stages[names(stages) != "uncross"] == "ran"))
   expect_identical(capture.output(print(layout)),
     sprintf("<metrodag_layout> %d nodes, %d edges, direction: right",
       igraph::vcount(graph), igraph::ecount(graph)))

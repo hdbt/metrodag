@@ -4,6 +4,22 @@
 
 These changes alter some figures that 0.3.0 drew.
 
+- Layouts have fewer arrow crossings. A new last step, `uncross`, gives
+  arrows that cross the cheapest route past all the others, without moving a
+  station. Arrows that leave or enter the same station now rarely cross each
+  other: a cause with eight effects had 11 crossings and now has none, and an
+  exposure and outcome with three, four or five common causes had 2, 4 and 9
+  and now have 1, 2 and 4. Some arrows bend more for it. Drawings without
+  crossings do not change, and no station moves: of the six gallery DAGs,
+  the fifth and the sixth lose one crossing each and the other four are
+  drawn as before. A rerouted arrow can take the room of a label in a narrow
+  figure: of the 20 labelled DAGs counted under `row_spacing` below, 12
+  instead of 11 export at 85 mm by default, and 2 instead of 3 do so without
+  a label problem, because in the fifth gallery DAG an arrow now lies
+  between a label and its station. A drawing too large for the step's work
+  budget is left as it is, and printing the layout says so. The step takes a
+  fraction of a second for most DAGs, and several seconds for one of 36
+  nodes and 60 arrows.
 - A role legend too wide for its figure keeps more keys in a row. Above or
   below the drawing, it first breaks its longest labels onto two lines, then,
   with ggplot2 3.5.0 or later, draws its keys closer together, and only then
@@ -117,12 +133,12 @@ These changes alter some figures that 0.3.0 drew.
   room between its rows for labels. With `row_spacing = 1.5` its rows are
   1.5 times as far apart, so the figure is taller at the same width and its
   diagonals are steeper. Of 20 labelled DAGs at 85 mm, `save_metro_dag()`
-  refuses 9 by default, 4 with `row_spacing = 1.5`, and 3 if the labels are
-  also set in 7 pt type (`label_size = 2.5`). In the 11 that export by
-  default, label problems fall from 45 to 31, and to 16 with 7 pt labels. In
-  a drawing that runs down or up, a value below 1 makes a tall figure
-  shorter. The layout and its metrics stay the same, and figures drawn
-  without the argument do not change.
+  refuses 8 by default, 4 with `row_spacing = 1.5`, and 3 if the labels are
+  also set in 7 pt type (`label_size = 2.5`). In the 11 that export at each
+  of these settings, label problems fall from 48 to 30, and to 15 with 7 pt
+  labels. In a drawing that runs down or up, a value below 1 makes a tall
+  figure shorter. The layout and its metrics stay the same, and figures
+  drawn without the argument do not change.
 - Drawing a graph again with other labels, roles or styles is quick. The 20
   layouts used last are kept in memory for the rest of the R session, and
   `metro_dag()`, `compare_metro_dags()` and `layout_metro_dag()` use them when
@@ -180,6 +196,9 @@ These changes alter some figures that 0.3.0 drew.
 
 ## Bug fixes
 
+- `count_crossings()` and `layout_metrics()` count a crossing at a point
+  where both arrows bend in a drawing that is wide for its length. They
+  read such a drawing across its causal direction and could miss it.
 - The role legend keeps each key's symbol beside its label when a shape
   guide, or a shape scale without labels of its own, is added to the plot.
   `+ scale_shape_discrete()` sorted the keys, so the exposure's symbol could
