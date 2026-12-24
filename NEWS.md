@@ -10,9 +10,11 @@ These changes alter some figures that 0.3.0 drew.
   other: a cause with eight effects had 11 crossings and now has none, and an
   exposure and outcome with three, four or five common causes had 2, 4 and 9
   and now have 1, 2 and 4. Some arrows bend more for it. Drawings without
-  crossings do not change. A drawing too large for the step's work budget is
-  left as it is, and printing the layout says so. The step takes a fraction
-  of a second for most DAGs, and several seconds for one of 36 nodes and 60
+  crossings do not change, and no station moves: of the six gallery DAGs,
+  the fifth and the sixth lose one crossing each and the other four are
+  drawn as before. A drawing too large for the step's work budget is left as
+  it is, and printing the layout says so. The step takes a fraction of a
+  second for most DAGs, and several seconds for one of 36 nodes and 60
   arrows.
 - A role legend too wide for its figure keeps more keys in a row. Above or
   below the drawing, it first breaks its longest labels onto two lines, then,
