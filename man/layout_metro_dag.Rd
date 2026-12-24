@@ -202,6 +202,26 @@ and \code{intermediate_relaxation}. \code{ordering = "none"} and \code{sweeps = 
 in these ways as \code{"not applicable"}.
 }
 
+\section{Layouts kept for the session}{
+
+Computing the layout takes most of the time of a figure, so the 20 layouts
+used last stay in memory until R closes. When this function, \code{\link[=metro_dag]{metro_dag()}}
+or \code{\link[=compare_metro_dags]{compare_metro_dags()}} lays out the same graph again with the same
+arguments, it uses the stored layout. Other labels, roles, styles or
+\code{row_spacing} values are therefore quick to try. A stored layout is
+identical to a newly computed one, and its warnings are given again.
+Nothing is written to disk.
+
+A graph is the same if its nodes, its arrows and all attributes are the
+same, in the same order. Labels and roles that come with the graph, in a
+node table or a DAGitty model, are attributes: changing them there computes
+the layout again. Give those that you try out as arguments of \code{\link[=metro_dag]{metro_dag()}}.
+
+\code{options(metrodag.layout_cache = FALSE)} switches this off: every layout is
+computed, and the next one also drops those stored before. \code{TRUE}, the
+default, switches it on again.
+}
+
 \examples{
 layout <- layout_metro_dag(metrodag_examples("long_edge"))
 layout

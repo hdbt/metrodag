@@ -52,7 +52,7 @@
 }
 
 # Stage gates double as the record of which refinements a drawing received.
-# layout_metro_dag() opens a record; each gate passed in its own pipeline (not
+# .layout_graph() opens a record; each gate passed in its own pipeline (not
 # in the trial rebuilds of rank refinement or restart variants) is noted, and
 # budgeted stages note whether their work budget left them an attempt. A
 # component with nothing for such a stage to do (no arrows, or fewer than two

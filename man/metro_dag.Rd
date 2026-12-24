@@ -265,6 +265,11 @@ are supplied by the analyst, never inferred adjustment recommendations.
 Appearance arguments in \code{...} are passed on to \code{\link[=plot_metro_dag]{plot_metro_dag()}}, as are
 its text options \code{fontface}, \code{lineheight} and \code{colour}. Unknown names are
 rejected. Titles are set with \code{estimand} or \code{ggplot2::labs()}.
+
+The first figure of a graph waits for its layout. That layout is kept for
+the R session, so drawing the graph again with the same layout arguments and
+other labels, roles or styles is quick; see "Layouts kept for the session"
+in \code{\link[=layout_metro_dag]{layout_metro_dag()}}.
 }
 \examples{
 g <- metrodag_examples("causal")
