@@ -1,15 +1,14 @@
 # layout_metro_dag() keeps recent layouts for the session (R/layout-cache.R).
 # setup-layout-cache.R switches this off for the other tests.
 
-# Start with an empty cache, and count the layouts computed, until the calling
-# test ends. `compute` can stand in for the computation where only their number
-# matters.
+# Empty the cache, and count the layouts computed until the calling test ends.
+# `compute` can stand in for the computation where only their number matters.
 .count_layouts <- function(compute = .layout_graph, env = parent.frame()) {
   force(compute)
-  cache <- new.env()
+  cache <- .metro_layout_cache
   cache$entries <- list()
   cache$computed <- 0L
-  testthat::local_mocked_bindings(.metro_layout_cache = cache, .layout_graph = function(...) {
+  testthat::local_mocked_bindings(.layout_graph = function(...) {
     cache$computed <- cache$computed + 1L
     compute(...)
   }, .package = "metrodag", .env = env)
