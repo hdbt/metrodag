@@ -41,14 +41,15 @@ rather than inside individual \code{views}.}
 \item{...}{Layout arguments for graph input (\code{rank}, \code{layering},
 \code{ordering}, \code{sweeps}, \code{align}, \code{bidirected}; see \code{\link[=layout_metro_dag]{layout_metro_dag()}}) and
 shared appearance arguments for \code{\link[=plot_metro_dag]{plot_metro_dag()}}, including \code{style},
-\code{family}, \code{label_size}, \code{label_nudge}, \code{rank_labels} and \code{row_spacing}.
+\code{family}, \code{label_size}, \code{label_nudge}, \code{rank_labels}, \code{row_spacing} and
+\code{codes}, whose key is drawn once, below the shared legend.
 Analysis arguments belong to the views. The panels never draw their own
 legends; use \code{legend} for the shared one.}
 
 \item{legend}{Draw one shared legend below the panels, for the roles,
 node groups and any \code{edge_legend} entries, as \code{\link[=plot_metro_dag]{plot_metro_dag()}} does for
 a single plot. FALSE leaves out the legend row, and automatic export
-heights no longer allow for it.}
+heights no longer allow for it. The key of \code{codes} is drawn either way.}
 }
 \value{
 A printable \code{metrodag_comparison}, supported by \code{\link[=save_metro_dag]{save_metro_dag()}}

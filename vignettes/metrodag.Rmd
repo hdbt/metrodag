@@ -214,6 +214,7 @@ converting a plotting table alone would discard causal information.
 | Rank | A column of stations in a left-to-right drawing, or a row in a top-to-bottom one. Every arrow points to a later rank. `rank` fixes the ranks, for example to survey waves, and `rank_labels` names them. |
 | Role | What a variable is in the analysis shown: `exposure`, `outcome`, `adjusted`, `unobserved` or `selected`. You supply the roles; metrodag never infers them, and they never move a station or a route. |
 | Node group | A display category from `node_groups`, marked with its number in the drawing and in the legend. It describes variables; metrodag gives it no causal meaning. |
+| Key | The list below a drawing made with `codes`. It gives the label for the short code at each station, while the legend explains the markers. |
 | Analysis view | One analysis of a graph: its roles and title, drawn on a layout. `compare_metro_dags()` draws several views on one layout, in panels of equal size. |
 
 ## Where to go next

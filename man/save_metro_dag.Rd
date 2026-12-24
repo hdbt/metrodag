@@ -85,7 +85,8 @@ and leaves any existing file unchanged, unless \code{on_error = "warn"}.
 PDF and SVG are vector formats; PNG and TIFF default to 600 dpi. Height is
 chosen from the displayed panel proportions if omitted, accounting for
 fixed coordinate ratios, theme aspect ratios and \code{coord_flip()} in single
-plots and comparisons.
+plots and comparisons. It includes the legend and the key of \code{codes} (see
+\code{\link[=plot_metro_dag]{plot_metro_dag()}}).
 Text and arrow clearance are
 recalculated on the export device. Titles, subtitles and captions are wrapped
 using its font metrics, including labels added with \code{ggplot2::labs()}.
@@ -96,9 +97,9 @@ comparison whose panels are too narrow to draw at all asks for more width
 or fewer columns). The estimate is a first step; \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}
 gives a size checked by drawing in its \code{min_size}. An export whose text
 runs off the page stops too, naming the text and the edge it crosses
-(\code{text_bounds} in \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}): any text that ggplot2 draws
-around the panel, such as titles, legends, rank headers, axes and tags,
-or a label.
+(\code{text_bounds} in \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}): any text around the panel, such
+as titles, legends, the key of \code{codes}, rank headers, axes and tags, or a
+label.
 Coordinate and scale limits must retain the complete graph.
 Fanned attachments that enter their own source or destination station are
 also rejected, with an \code{edge_endpoint} issue in \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}.

@@ -32,6 +32,7 @@ plot_metro_dag(
   rank_labels = NULL,
   on_error = "stop",
   row_spacing = 1,
+  codes = FALSE,
   ...
 )
 }
@@ -246,6 +247,31 @@ their size. The stored layout does not change, so a layout reused from
 a plot does not keep the spacing: give \code{row_spacing} again when drawing
 from it.}
 
+\item{codes}{Draw a short code at each station and give the labels in a key
+below the drawing. This is for dense DAGs in narrow figures, where full
+labels meet arrows. TRUE uses the node names if all have at most four
+characters, and otherwise numbers in the order of the drawing. With
+\code{node_groups}, whose marks are numbers, it uses small letters in place
+of numbers. \code{"names"}, \code{"numbers"} or \code{"letters"} asks for one of the
+three. For codes of your own, give a vector named by node, such as
+\code{c(X = "PA", Y = "CVD")}; a node left out keeps its label. No two
+stations may have the same code, and a code may not be the label that
+another station keeps.
+
+The key lists the codes in bold, in alphabetical or numerical order, with
+their labels. A node whose label is its code has no entry. The text of
+the key is that of the legend, so \code{ggplot2::theme(legend.text = )}
+changes both. The key wraps to the width of the figure, counts towards
+its automatic height and is drawn also with \code{legend = FALSE}. The
+"Adjusted for:" subtitle gives each label with its code, and the alt text
+gives the labels alone.
+
+A plot that patchwork or \code{ggplot2::ggplotGrob()} draws has no key, so its
+stations keep their labels, with a warning. Place such a plot with
+\code{patchwork::wrap_elements(full = as_metro_grob(p))}. A layout reused from
+a plot does not keep the codes: give \code{codes} again when drawing from it.
+FALSE, the default, or NULL draws the labels.}
+
 \item{...}{Text options: \code{fontface} (\code{"plain"}, \code{"bold"}, \code{"italic"} or
 \code{"bold.italic"}, or a number from 1 to 4), \code{lineheight} (a positive
 number, default 1.05) and \code{colour} (or \code{color}; default the style's
@@ -254,7 +280,9 @@ default.}
 }
 \value{
 A ggplot object, with geometry in \code{metrodag_layout} and selected
-analysis annotations in \code{metrodag_analysis}. Standard ggplot titles and
+analysis annotations in \code{metrodag_analysis}. With \code{codes},
+\code{metrodag_codes} holds the key as a data frame with the columns \code{node},
+\code{code} and \code{label}. Standard ggplot titles and
 themes can be added. Annotations wrap to the drawing device width, and
 label placement respects the plot margins. A device too small to keep
 routes clear of unrelated stations produces an informative error.
@@ -327,7 +355,12 @@ their other arguments; \code{plot()} also prints the plot.
 \examples{
 layout <- layout_metro_dag(metrodag_examples("causal"))
 plot_metro_dag(layout, exposure = "X", outcome = "Y", unobserved = "U")
-plot_metro_dag(layout, style = "monochrome", labels = c(X = "Exposure"))
+
+# Short codes at the stations, with their labels in a key
+plot_metro_dag(layout, style = "monochrome", codes = TRUE, labels = c(
+  U = "Childhood circumstances", C = "Educational attainment",
+  S = "Smoking history", X = "Physical activity",
+  M = "Systolic blood pressure", Y = "Cardiovascular disease"))
 }
 \seealso{
 Other functions to create and draw a DAG: 

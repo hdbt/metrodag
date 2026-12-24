@@ -129,9 +129,9 @@ less, so none is drawn. Increase the width or reduce \code{ncol} in
 \item \code{render_error} (error): drawing stopped with an error, for example from
 an added layer or scale; \code{message} gives it. Check the plot, its layers
 and scales, the device options and the figure size.
-\item \code{text_bounds} (error): a title, subtitle, caption, legend, rank header,
-axis title, axis label or tag, or the label of \code{node}, runs off the
-page, as the device draws it, by
+\item \code{text_bounds} (error): a title, subtitle, caption, legend, key of
+\code{codes}, rank header, axis title, axis label or tag, or the label of
+\code{node}, runs off the page, as the device draws it, by
 more than 0.25 mm; \code{message} names the text, the edge it crosses and by
 how much. The page is the whole device: a plot in a patchwork
 composition, added directly or placed with \code{\link[=as_metro_grob]{as_metro_grob()}}, is
@@ -150,7 +150,8 @@ and axes of every plot, and the composition's own titles and collected
 legend, as do \code{grid::grid.draw()} and \code{ggplot2::ggsave()} of a
 composition whose last plot is a MetroDAG plot; \code{panel} is missing for
 text of no MetroDAG panel, such as the title of
-\code{patchwork::plot_annotation()} or the shared legend of a comparison.
+\code{patchwork::plot_annotation()} or the shared legend or key of a
+comparison.
 Printing or knitting a composition, which patchwork's \code{print()} method
 draws, checks only the labels of its MetroDAG plots, each panel warning
 on its own, as do \code{grid.draw()} and \code{ggsave()} of a composition whose
@@ -172,7 +173,8 @@ overlap. Increase the export size, shorten labels, or move one with
 \code{label_nudge}.
 \item \code{label_route} (warning): the label of \code{node} crosses the arrow \code{from} ->
 \code{to}. Increase the export size, spread the rows with \code{row_spacing},
-shorten labels, or move it with \code{label_nudge}.
+shorten labels, draw \code{codes} in their place, or move it with
+\code{label_nudge}.
 \item \code{label_station} (warning): the label of \code{node} overlaps the station
 \code{other_node}, which may be its own. Increase the export size, shorten
 labels, or move it with \code{label_nudge}.
@@ -191,6 +193,10 @@ or move it with \code{label_nudge}.
 \item \code{rank_header_overlap} (warning): neighbouring rank headers overlap.
 Shorten \code{rank_labels}, break them over lines with \code{"\\n"}, or increase
 the width.
+\item \code{codes_dropped} (warning): the plot has \code{codes}, but patchwork or
+\code{ggplot2::ggplotGrob()} draws it, without the key that explains them, so
+its stations have their labels instead. Place the plot with
+\code{patchwork::wrap_elements(full = as_metro_grob(p))}.
 \item \code{text_glyph} (warning): a label, title, legend entry or rank header has
 characters outside Latin-1, such as subscript digits or Chinese, Hebrew
 or Arabic script, that the device may draw wrongly; \code{message} names

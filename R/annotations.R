@@ -142,7 +142,10 @@
   stop(paste0(message, .metro_node_hint(.metro_visible_nodes(graph))), call. = FALSE)
 }
 
-.metro_analysis_subtitle <- function(layout) {
+# With the codes `coded` (.metro_codes()) at the stations, each covariate is
+# named by its label and its code, so that the subtitle can be read with or
+# without the key.
+.metro_analysis_subtitle <- function(layout, coded = NULL) {
   if (!layout$analysis$adjustment_specified) return(NULL)
   adjusted <- layout$analysis$adjusted
   if (!length(adjusted)) return("Unadjusted: no covariates")
@@ -152,6 +155,9 @@
   shown <- gsub("\n", " ", shown[match(adjusted, igraph::V(layout$graph)$name)], fixed = TRUE)
   blank <- !nzchar(trimws(shown))
   shown[blank] <- adjusted[blank]
+  code <- coded$code[match(adjusted, coded$node)]
+  add <- !is.na(code) & code != shown
+  shown[add] <- sprintf("%s (%s)", shown[add], code[add])
   paste("Adjusted for:", paste(shown, collapse = ", "))
 }
 

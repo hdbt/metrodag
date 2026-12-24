@@ -474,10 +474,11 @@ Placement is
 checked against the final trimmed routes, their stroke widths and filled
 arrowheads, and recomputed on resizing and export. Some crowded figures cannot fit all labels;
 warnings identify remaining collisions so the analyst can increase the output
-size or abbreviate labels. Custom `fontface`, `lineheight`, and text `colour`
-are supported; arbitrary `geom_text()` arguments are not used by this renderer.
-Wrapping uses character limits and the available physical width; set
-`label_wrap = NULL` to keep manual line breaks without automatic wrapping.
+size, abbreviate labels, or draw `codes` explained in a key. Custom `fontface`,
+`lineheight`, and text `colour` are supported; arbitrary `geom_text()` arguments
+are not used by this renderer. Wrapping uses character limits and the available
+physical width; set `label_wrap = NULL` to keep manual line breaks without
+automatic wrapping.
 Joint pair reconsideration can free a station's nearby slot when another label
 has occupied it. Up to 24 pair attempts over two passes compare 16 shortlisted
 positions plus the current choice per label; sets above 32 nonempty labels skip

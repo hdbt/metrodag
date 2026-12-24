@@ -135,6 +135,24 @@ These changes alter some figures that 0.3.0 drew.
   may draw it as a blank line above the keys; place such a plot with
   `patchwork::wrap_elements(full = as_metro_grob(p))`.
 
+- `metro_dag()`, `plot_metro_dag()` and `compare_metro_dags()` have a new
+  argument `codes`, which draws a short code at each station and gives the
+  labels in a key below the drawing. It is for DAGs whose labels do not fit
+  between their arrows in a narrow figure: of 20 labelled DAGs at 85 mm with
+  `row_spacing = 1.5`, 17 export without a label problem with
+  `codes = TRUE`, against 5 with their labels at the stations. The other 3
+  have too little room for their arrows. `codes = TRUE` draws the node names
+  if all have at most four characters, and numbers otherwise, or small
+  letters where `node_groups` are marked with numbers. A vector named by
+  node gives codes of your own. The key is part of the figure: it wraps to
+  the width, `save_metro_dag()` includes it in the automatic height (16 to
+  46 mm for the 18 of those DAGs that need one), `diagnose_metro_dag()` checks
+  that it stays on the page, and a comparison has one key for all its panels.
+  The "Adjusted for:" subtitle gives each label with its code. The layout
+  stays the same, and figures drawn without the argument do not change. A plot
+  that patchwork or `ggplot2::ggplotGrob()` draws has no key, so it keeps its
+  labels, and the new issue type `codes_dropped` says so: place it with
+  `patchwork::wrap_elements(full = as_metro_grob(p))`.
 - Plots from `metro_dag()` and `plot_metro_dag()` have a default alt text,
   which `ggplot2::get_alt_text()` returns. It gives the numbers of
   variables and arrows, then names the roles given (exposure, outcome,

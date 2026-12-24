@@ -220,6 +220,30 @@ a tall figure shorter. Stations, arrowheads, labels and margins keep
 their size. The stored layout does not change, so a layout reused from
 a plot does not keep the spacing: give \code{row_spacing} again when drawing
 from it.}
+    \item{\code{codes}}{Draw a short code at each station and give the labels in a key
+below the drawing. This is for dense DAGs in narrow figures, where full
+labels meet arrows. TRUE uses the node names if all have at most four
+characters, and otherwise numbers in the order of the drawing. With
+\code{node_groups}, whose marks are numbers, it uses small letters in place
+of numbers. \code{"names"}, \code{"numbers"} or \code{"letters"} asks for one of the
+three. For codes of your own, give a vector named by node, such as
+\code{c(X = "PA", Y = "CVD")}; a node left out keeps its label. No two
+stations may have the same code, and a code may not be the label that
+another station keeps.
+
+The key lists the codes in bold, in alphabetical or numerical order, with
+their labels. A node whose label is its code has no entry. The text of
+the key is that of the legend, so \code{ggplot2::theme(legend.text = )}
+changes both. The key wraps to the width of the figure, counts towards
+its automatic height and is drawn also with \code{legend = FALSE}. The
+"Adjusted for:" subtitle gives each label with its code, and the alt text
+gives the labels alone.
+
+A plot that patchwork or \code{ggplot2::ggplotGrob()} draws has no key, so its
+stations keep their labels, with a warning. Place such a plot with
+\code{patchwork::wrap_elements(full = as_metro_grob(p))}. A layout reused from
+a plot does not keep the codes: give \code{codes} again when drawing from it.
+FALSE, the default, or NULL draws the labels.}
   }}
 }
 \value{
