@@ -112,7 +112,9 @@ ring with a filled centre; the monochrome preset uses it by default.
 
 Labels wrap automatically. The `label_wrap` argument is an approximate character
 limit, and physical space on the device also affects wrapping. Keep identifiers
-short and use the `labels` vector for the full text.
+short and use the `labels` vector for the full text. Where a narrow figure has
+no room for full labels, `codes` moves them into a key; see
+[Fit a single column](#fit-a-single-column).
 
 When you need an intentional break, use `\n`. Explicit breaks are retained;
 `label_wrap = NULL` disables additional automatic wrapping:
@@ -347,10 +349,30 @@ save_metro_dag("activity-column.pdf", column, path = figure_dir,
 
 Stations stay in their rows and ranks, and only the diagonals become steeper.
 Where the labels of a narrow figure are crowded and the figure can be taller,
-the warning and `diagnose_metro_dag()` suggest a `row_spacing` to try. A dense
-DAG can still have labels on arrows at this width; shorten its labels, or
-export it at 120 mm. In a drawing that runs down or up, the rows are the
-ranks, and a value below 1 shortens a figure that is too tall for its page.
+the warning and `diagnose_metro_dag()` suggest a `row_spacing` to try. In a
+drawing that runs down or up, the rows are the ranks, and a value below 1
+shortens a figure that is too tall for its page.
+
+A dense DAG can still have labels on arrows at this width. `codes = TRUE`
+draws a short code at each station instead, and gives the labels in a key
+below the drawing:
+
+```{r single-column-codes, fig.width=3.35, fig.height=3.3, fig.cap="The same DAG with its node names as codes and the labels in a key.", fig.alt="The six-variable DAG with a letter at each station. Below the legend, a key in two columns gives the letters in bold and their variables: C, educational attainment; M, systolic blood pressure; S, smoking history; U, childhood circumstances; X, physical activity; Y, cardiovascular disease."}
+coded <- metro_dag(attr(column, "metrodag_layout"), codes = TRUE)
+coded
+```
+
+The codes are the node names if all have at most four characters, as here, and
+numbers otherwise. Give codes of your own by node, as in
+`codes = c(X = "PA", Y = "CVD")`; nodes that you leave out keep their labels.
+The key is part of the figure. The automatic height of `save_metro_dag()`
+includes it, it wraps to the width of the figure, and a comparison has one key
+for all its panels. At 85 mm it takes about 16 mm for six variables and 45 mm
+for twenty.
+
+Codes need little room between the rows, but arrows may need more: if the
+export stops because an arrow lacks room, add `row_spacing = 1.5` here too, and
+if it still stops, export the figure at 120 mm.
 
 ## When a figure does not fit
 
@@ -397,7 +419,7 @@ save_metro_dag("analyses-column.pdf", stacked, path = figure_dir,
 ```
 
 `save_metro_dag()` also refuses a figure whose text runs off the page: any
-text that ggplot2 draws around the panel, such as titles, legends, rank
+text around the panel, such as titles, legends, the key of `codes`, rank
 headers, axes and tags, or a label. A long legend entry does so in a single
 column:
 
@@ -436,8 +458,8 @@ final figure without it.
 ## Combine figures
 
 MetroDAG plots are ggplots, so patchwork and `ggplot2::ggplotGrob()` work and
-labels keep the plot's own margins. Titles are wrapped to the final width only
-when metrodag draws the figure, so wrap a titled figure with
+labels keep the plot's own margins. Only metrodag itself wraps titles to the
+final width and draws the key of `codes`, so wrap a figure that has either with
 `as_metro_grob()` before composing it. Side by side at 180 mm, the titled
 figure would be too narrow to keep its arrows clear of the stations, so the
 two figures are stacked, and the composition is checked at its final size
@@ -474,7 +496,7 @@ above, checks all the text of the composition.
 numbers. Use the same width, height, font, and format as the final export.
 Each issue has a `type`, which `?diagnose_metro_dag` describes in full. The
 types in the first six rows below are errors, which stop an export, and those
-in the next eight are warnings; the last three rows have no issue type of
+in the next nine are warnings; the last three rows have no issue type of
 their own.
 
 | Symptom | Issue type | First response |
@@ -486,11 +508,12 @@ their own.
 | A custom layout has a collapsed route | `edge_zero_length` | Recompute the layout from the graph |
 | Drawing stopped with an error | `render_error` | Read `message`, and check added layers, scales and device options |
 | Labels overlap | `label_overlap` | Increase the width, use concise labels, or allow automatic wrapping |
-| A label touches an arrow or a station | `label_route`, `label_station` | Spread the rows with `row_spacing`, inspect a small `label_nudge` at the final size, or shorten the label |
+| A label touches an arrow or a station | `label_route`, `label_station` | Spread the rows with `row_spacing`, inspect a small `label_nudge` at the final size, shorten the label, or draw `codes` with a key |
 | An arrow cuts a label off from its station, or it sits nearer another | `label_association` | Shorten the label or give the figure more space; a nudge helps only where there is room |
 | A label extends beyond the figure margin | `label_bounds` | Increase the export size, shorten the label, or move it inwards with `label_nudge` |
 | Arrowheads overlap at a busy station | `arrowhead_overlap` | Enlarge the station with `node_size` or `metro_style(station_scaling = "degree")` |
 | Rank headers overlap | `rank_header_overlap` | Shorten `rank_labels`, break them over lines with `"\n"`, or increase the width |
+| A plot with `codes` has its full labels in a composition | `codes_dropped` | Place it with `patchwork::wrap_elements(full = as_metro_grob(p))`, which draws the key too |
 | A device may draw some characters wrongly, such as subscript digits | `text_glyph` | Save as SVG with svglite or as PNG with ragg, or choose a `family` whose font has them |
 | The device or ggplot2 warned while drawing | `render_warning` | Read `message`, and check scales, device options and dimensions |
 | A long comparison title squeezes a panel | The clearance errors above | Use `ncol = 1`, shorten the title, or increase dimensions |

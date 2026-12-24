@@ -1634,6 +1634,17 @@ makeContent.metrodag_grob <- function(x)
     grid::gpar(fontsize = text$size, fontfamily = if (is.null(text$family)) cfg$family else text$family,
       fontface = if (is.null(text$face)) "plain" else text$face,
       lineheight = if (is.null(text$lineheight)) 1 else text$lineheight)
+  # Codes are drawn only with the key that explains them, a row of the table
+  # that metrodag builds (.metro_add_key()). A panel in a table that something
+  # else builds has no key, so its stations keep their labels.
+  if (!is.null(n$code)) {
+    coded <- !is.na(n$code)
+    if (isTRUE(cfg$keyed)) n$label[coded] <- n$code[coded] else report("codes_dropped", "warning", paste(
+      "This plot is drawn without its `codes`: patchwork and ggplotGrob() do not draw the key that explains",
+      "them, so the stations have their labels. Place the plot with",
+      "patchwork::wrap_elements(full = as_metro_grob(p)) to draw the codes and the key."),
+      suggestion = "Place the plot with patchwork::wrap_elements(full = as_metro_grob(p)).")
+  }
   # A device without font fallback may draw characters outside Latin-1
   # wrongly: labels, rank headers and the text that ggplot2 draws around the
   # panel (titles, legend entries), given by .metro_configure_gtable(), each

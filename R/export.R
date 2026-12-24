@@ -327,10 +327,10 @@
 }
 
 # `split_words = FALSE` breaks only at spaces: a word wider than `width` stays
-# whole on its own line.
-.metro_wrap_text <- function(text, width, gp, split_words = TRUE) {
+# whole on its own line. `measure` gives the width of a string in mm.
+.metro_wrap_text <- function(text, width, gp, split_words = TRUE, measure = function(s)
+  grid::convertWidth(grid::grobWidth(grid::textGrob(s, gp = gp)), "mm", valueOnly = TRUE)) {
   if (is.null(text) || !is.character(text) || length(text) != 1L) return(text)
-  measure <- function(s) grid::convertWidth(grid::grobWidth(grid::textGrob(s, gp = gp)), "mm", valueOnly = TRUE)
   wrap_line <- function(line) {
     words <- strsplit(trimws(line), "[[:space:]]+")[[1L]]
     if (!length(words)) return("")
@@ -355,7 +355,8 @@
 
 # Labels may extend into the plot margin beside the panel. A title, subtitle
 # or caption placed directly against the panel would sit in that margin, so
-# give it at least the same distance from the panel.
+# give it at least the same distance from the panel. A caption below the key
+# of the codes keeps as much room from the key as the key does from a legend.
 .metro_annotation_room <- function(plot, theme, table) {
   margin <- grid::convertHeight(ggplot2::calc_element("plot.margin", theme), "mm", valueOnly = TRUE)
   layer <- Find(function(l) inherits(l$geom, "GeomMetroDag"), plot$layers)
@@ -423,7 +424,9 @@
     key <- if (present("subtitle")) "subtitle" else if (present("title")) "title" else NULL
     if (!is.null(key)) plot <- widen(plot, key, "b", margin[1L] + 0.5)
   }
-  if (!"bottom" %in% legend && present("caption")) plot <- widen(plot, "caption", "t", margin[3L] + 0.5)
+  keyed <- "key" %in% table$layout$name
+  if ((keyed || !"bottom" %in% legend) && present("caption"))
+    plot <- widen(plot, "caption", "t", if (keyed) .metro_key_gaps[["row"]] else margin[3L] + 0.5)
   plot
 }
 
@@ -663,12 +666,12 @@
     wrapped <- step$wrapped
     if (identical(step$plot$labels, plot$labels)) break
     plot <- step$plot
-    table <- ggplot2::ggplotGrob(plot)
+    table <- .metro_table(plot)
   }
   spanned <- .metro_span_titles(plot, titles, rooms(plot, table), rooms(plot, table, page = TRUE))
   if (!is.null(spanned)) {
     plot <- spanned
-    table <- ggplot2::ggplotGrob(plot)
+    table <- .metro_table(plot)
   }
   list(plot = plot, table = table, wrapped = wrapped)
 }
@@ -704,8 +707,9 @@
 # titles are fitted to the room they have on that page (.metro_fit_titles());
 # a comparison, whose cells take their height from the whole figure, passes
 # Inf. The result also holds the widths to which the titles are wrapped
-# (`wrapped`).
-.metro_prepare_plot <- function(plot, width, keep_table = TRUE, below = FALSE, height = NULL) {
+# (`wrapped`). Without `key`, a plot with codes is prepared without their
+# key, as a panel of a comparison, which draws one key for all its panels.
+.metro_prepare_plot <- function(plot, width, keep_table = TRUE, below = FALSE, height = NULL, key = TRUE) {
   last <- ggplot2::last_plot()
   on.exit(ggplot2::set_last_plot(last), add = TRUE)
   theme <- ggplot2::theme_get() + plot$theme
@@ -718,12 +722,17 @@
   # numbers where the headers go, and a wide plot margin widens the headers'
   # margin. The plot is then built again, unless these steps changed nothing
   # that sets widths (.metro_widths_changed()). The first gtable shows on
-  # which sides a legend is drawn.
+  # which sides a legend is drawn. The key of the plot's codes is laid out
+  # once, with it, and every gtable built from here on has it.
   table <- ggplot2::ggplotGrob(plot)
+  if (key) {
+    plot <- .metro_prepare_key(plot, width, theme, table)
+    table <- .metro_add_key(table, attr(plot, "metrodag_key"))
+  }
   restored <- .metro_restore_headers(plot)
   annotated <- .metro_annotation_room(restored, theme, table)
   if (!identical(restored, plot) || .metro_widths_changed(plot$theme, annotated$theme))
-    table <- ggplot2::ggplotGrob(annotated)
+    table <- .metro_table(annotated)
   plot <- annotated
   theme <- ggplot2::theme_get() + plot$theme
   fixed <- grid::convertWidth(sum(table$widths), "mm", valueOnly = TRUE)
@@ -740,12 +749,12 @@
     # the drawing is measured without it.
     position <- ggplot2::calc_element("legend.position", theme)
     if (is.character(position) && any(position %in% c("left", "right"))) room <- max(1, width - 1 -
-      grid::convertWidth(sum(ggplot2::ggplotGrob(plot + ggplot2::theme(legend.position = "none"))$widths),
+      grid::convertWidth(sum(.metro_table(plot + ggplot2::theme(legend.position = "none"))$widths),
         "mm", valueOnly = TRUE))
   }
   fitted <- .metro_fit_legend(plot, theme, width, room, page, below, titles, height)
   # Without a role legend, the titles are fitted to the page here.
-  if (is.null(fitted$table)) fitted <- .metro_fit_titles(fitted$plot, ggplot2::ggplotGrob(fitted$plot), width,
+  if (is.null(fitted$table)) fitted <- .metro_fit_titles(fitted$plot, .metro_table(fitted$plot), width,
     height, titles, c(title = available, subtitle = available, caption = available))
   list(plot = fitted$plot, table = if (keep_table) fitted$table, relative = relative, wrapped = fitted$wrapped)
 }
@@ -935,14 +944,14 @@
   # wrapped to it again. Then, in every arrangement, they are fitted to the
   # page (.metro_fit_titles()), and `table` has the rows they will take.
   draw <- function(p) {
-    table <- ggplot2::ggplotGrob(p)
+    table <- .metro_table(p)
     room <- available
     if (beside) {
       room <- width - grid::convertWidth(sum(table$widths), "mm", valueOnly = TRUE) - 1
       wrapped <- .metro_wrap_titles(p, theme, max(1, room), titles)
       if (!identical(wrapped$labels, p$labels)) {
         p <- wrapped
-        table <- ggplot2::ggplotGrob(p)
+        table <- .metro_table(p)
       }
     }
     wrap <- if (beside) max(1, room) else available
@@ -1125,7 +1134,7 @@
   extent[2L] / extent[1L]
 }
 
-.metro_plot_height <- function(plot, width, table = ggplot2::ggplotGrob(plot)) {
+.metro_plot_height <- function(plot, width, table = .metro_table(plot)) {
   fixed_width <- grid::convertWidth(sum(table$widths), "mm", valueOnly = TRUE)
   fixed_height <- grid::convertHeight(sum(table$heights), "mm", valueOnly = TRUE)
   max(1, width - fixed_width) * .metro_panel_aspect(plot, table) + fixed_height
@@ -1142,19 +1151,20 @@
 # which dimension limits the panel and the room available to it, so size
 # errors can name the dimension that helps.
 .metro_plot_gtable <- function(plot, size = NULL)
-  .metro_configure_gtable(ggplot2::ggplotGrob(plot), plot, size)
+  .metro_configure_gtable(.metro_table(plot), plot, size)
 
 # The configuration step of .metro_plot_gtable() for a gtable built already.
 # A comparison passes each panel its cell as `size`, the fixed widths and
 # heights shared by its panels as `fixed` (mm), and its grid of panels as
-# `comparison` (columns, rows, gap, legend height), so that size advice can
-# be given for the whole figure, and the text of the whole figure as `text`
-# (text runs, from .metro_grob_text()). Each panel learns the text drawn
-# around it, which it checks for characters that the device may not draw
-# (.metro_missing_glyphs()). Given a `record` (.metro_text_record()), the
-# titles, legends and rank headers are measured where they are drawn
-# (.metro_probe_table()), and the record keeps the configuration of the
-# first MetroDAG panel as `config`.
+# `comparison` (columns, rows, gap, the height of the shared legend and key),
+# so that size advice can be given for the whole figure, and the text of the
+# whole figure as `text` (text runs, from .metro_grob_text()). Each panel
+# learns whether the figure has a key of its codes (`keyed`), without which
+# it draws none, and the text drawn around it, which it checks for characters
+# that the device may not draw (.metro_missing_glyphs()). Given a `record`
+# (.metro_text_record()), the titles, legends, key and rank headers are
+# measured where they are drawn (.metro_probe_table()), and the record keeps
+# the configuration of the first MetroDAG panel as `config`.
 .metro_configure_gtable <- function(table, plot, size = NULL, fixed = NULL, comparison = NULL,
   text = NULL, record = NULL) {
   margin <- ggplot2::calc_element("plot.margin", ggplot2::theme_get() + plot$theme)
@@ -1190,6 +1200,7 @@
       grob$config$comparison <- comparison
       grob$config$header_text <- header_text(grob$config)
       grob$config$figure_text <- figure_text
+      grob$config$keyed <- "key" %in% table$layout$name || isTRUE(comparison$keyed)
       if (is.null(config)) config <<- grob$config
     }
     if (inherits(grob, "gTree"))
@@ -1571,7 +1582,8 @@ makeContent.metrodag_measure_grob <- function(x) {
 #'
 #' Plain `ggplot2::ggplotGrob()` and patchwork's default handling also work,
 #' and labels then keep the plot's default margins; but titles are not
-#' re-wrapped to the final width, and a shape scale added to the plot shows
+#' re-wrapped to the final width, a plot with `codes` is drawn with its full
+#' labels and no key, and a shape scale added to the plot shows
 #' the keys' internal names in the legend (see the `legend` argument of
 #' [plot_metro_dag()]), so prefer this function for titled panels and for
 #' such plots.

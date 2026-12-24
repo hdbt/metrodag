@@ -24,7 +24,8 @@ Use it to combine MetroDAG figures with other plots, for example with
 \details{
 Plain \code{ggplot2::ggplotGrob()} and patchwork's default handling also work,
 and labels then keep the plot's default margins; but titles are not
-re-wrapped to the final width, and a shape scale added to the plot shows
+re-wrapped to the final width, a plot with \code{codes} is drawn with its full
+labels and no key, and a shape scale added to the plot shows
 the keys' internal names in the legend (see the \code{legend} argument of
 \code{\link[=plot_metro_dag]{plot_metro_dag()}}), so prefer this function for titled panels and for
 such plots.

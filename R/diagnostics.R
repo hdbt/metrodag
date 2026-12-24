@@ -5,7 +5,7 @@
   "station_overlap", "station_bounds", "edge_zero_length", "edge_short", "edge_station",
   "edge_endpoint", "edge_bounds", "comparison_narrow", "render_error", "arrowhead_overlap",
   "label_overlap", "label_route", "label_station", "label_bounds", "label_association",
-  "rank_header_overlap", "text_bounds", "text_glyph", "render_warning")
+  "rank_header_overlap", "codes_dropped", "text_bounds", "text_glyph", "render_warning")
 
 # The error types that a larger figure can clear, as their suggestions say.
 # Text off the page clears in a wider figure where it runs off the left or
@@ -548,9 +548,9 @@
 #' * `render_error` (error): drawing stopped with an error, for example from
 #'   an added layer or scale; `message` gives it. Check the plot, its layers
 #'   and scales, the device options and the figure size.
-#' * `text_bounds` (error): a title, subtitle, caption, legend, rank header,
-#'   axis title, axis label or tag, or the label of `node`, runs off the
-#'   page, as the device draws it, by
+#' * `text_bounds` (error): a title, subtitle, caption, legend, key of
+#'   `codes`, rank header, axis title, axis label or tag, or the label of
+#'   `node`, runs off the page, as the device draws it, by
 #'   more than 0.25 mm; `message` names the text, the edge it crosses and by
 #'   how much. The page is the whole device: a plot in a patchwork
 #'   composition, added directly or placed with [as_metro_grob()], is
@@ -569,7 +569,8 @@
 #'   legend, as do `grid::grid.draw()` and `ggplot2::ggsave()` of a
 #'   composition whose last plot is a MetroDAG plot; `panel` is missing for
 #'   text of no MetroDAG panel, such as the title of
-#'   `patchwork::plot_annotation()` or the shared legend of a comparison.
+#'   `patchwork::plot_annotation()` or the shared legend or key of a
+#'   comparison.
 #'   Printing or knitting a composition, which patchwork's `print()` method
 #'   draws, checks only the labels of its MetroDAG plots, each panel warning
 #'   on its own, as do `grid.draw()` and `ggsave()` of a composition whose
@@ -591,7 +592,8 @@
 #'   `label_nudge`.
 #' * `label_route` (warning): the label of `node` crosses the arrow `from` ->
 #'   `to`. Increase the export size, spread the rows with `row_spacing`,
-#'   shorten labels, or move it with `label_nudge`.
+#'   shorten labels, draw `codes` in their place, or move it with
+#'   `label_nudge`.
 #' * `label_station` (warning): the label of `node` overlaps the station
 #'   `other_node`, which may be its own. Increase the export size, shorten
 #'   labels, or move it with `label_nudge`.
@@ -610,6 +612,10 @@
 #' * `rank_header_overlap` (warning): neighbouring rank headers overlap.
 #'   Shorten `rank_labels`, break them over lines with `"\n"`, or increase
 #'   the width.
+#' * `codes_dropped` (warning): the plot has `codes`, but patchwork or
+#'   `ggplot2::ggplotGrob()` draws it, without the key that explains them, so
+#'   its stations have their labels instead. Place the plot with
+#'   `patchwork::wrap_elements(full = as_metro_grob(p))`.
 #' * `text_glyph` (warning): a label, title, legend entry or rank header has
 #'   characters outside Latin-1, such as subscript digits or Chinese, Hebrew
 #'   or Arabic script, that the device may draw wrongly; `message` names

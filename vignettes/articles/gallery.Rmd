@@ -350,6 +350,7 @@ if (!setequal(checked, names(gallery)))
   graphs for confounding, M-bias, instruments, selection and measurement
   error, each with the roles explained.
 - [Preparing figures for publication](../articles/publication.html): check a
-  figure at its final size and export it. These figures are 240 mm wide; at a
-  single-column width of 85 mm, diagnose them with `diagnose_metro_dag()`
-  first.
+  figure at its final size and export it. These figures are 240 mm wide. For a
+  [single column](../articles/publication.html#fit-a-single-column) of 85 mm,
+  add `codes = TRUE` and `row_spacing = 1.5`: all six then export without a
+  warning, 95 to 110 mm tall.

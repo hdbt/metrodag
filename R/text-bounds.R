@@ -158,7 +158,7 @@
 }
 
 # Add to `record` a piece of text that is checked as one, such as a title or
-# a legend, of the kind `kind` (title, subtitle, caption, legend, header,
+# a legend, of the kind `kind` (title, subtitle, caption, legend, key, header,
 # axis, axis_title or tag), drawn by the MetroDAG panel with the
 # configuration `config`, and return its number.
 .metro_text_item <- function(record, kind, config, beside = FALSE) {
@@ -193,7 +193,7 @@
 # kind, and its cells are taken one by one.
 .metro_text_kind <- function(name, header = "") {
   if (grepl(";", name, fixed = TRUE)) return(NA_character_)
-  if (name %in% c("title", "subtitle", "caption", "tag")) return(name)
+  if (name %in% c("title", "subtitle", "caption", "tag", "key")) return(name)
   if (startsWith(name, "guide-box") || identical(name, "panel-guide_area")) return("legend")
   if (identical(name, header)) return("header")
   if (startsWith(name, "axis-")) return("axis")
@@ -379,6 +379,7 @@ drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$
       " lines with \"\\n\"", if (beside && !fixed) paste0(", or ", below), "."),
     label = paste0(if (across && down) larger else if (across) wider else taller,
       ", shorten the label, or move it inwards with label_nudge."),
+    key = paste0(if (across) wider else taller, ", or shorten the codes or labels."),
     paste0(if (across) wider else taller, ", or shorten the text."))
 }
 
@@ -392,7 +393,7 @@ drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$
   rows <- do.call(rbind, record$rows)
   record$rows <- list()
   named <- c(title = "The title", subtitle = "The subtitle", caption = "The caption", legend = "The legend",
-    tag = "The tag", axis_title = "The axis title")
+    key = "The key", tag = "The tag", axis_title = "The axis title")
   for (item in unique(rows$item)) {
     info <- record$items[[item]]
     measured <- rows[rows$item == item, , drop = FALSE]
