@@ -272,13 +272,16 @@ wrongly without an error:
   need. Save such figures as SVG with svglite or as PNG with ragg, which lay
   out text and fall back to other fonts.
 
-On these devices metrodag warns, naming the characters and saying what the
-device does with them, and `diagnose_metro_dag()` lists a `text_glyph`
+On these devices metrodag names the characters and says what the device does
+with them, and `diagnose_metro_dag()` lists them as `text_glyph`. A character
+that is certain to be lost stops the export; one that the device may draw
+wrongly, and text drawn reversed or with its letters not joined, gives a
 warning. On Windows, with the optional systemfonts package, metrodag checks
 the font of each text, and names only the characters that it lacks, besides
-right-to-left text and scripts that need shaping; a figure whose `family`
-has its characters, such as `family = "Microsoft YaHei"` for Chinese, then
-exports without the warning. A font is checked only if it is a static font
+right-to-left text and scripts that need shaping. Subscript digits in Arial,
+which lacks them, then stop a PDF export, and a figure whose `family`
+has its characters, such as `family = "Microsoft YaHei"` for Chinese,
+exports without a warning. A font is checked only if it is a static font
 installed in Windows and the widths of letters on the device are its own,
 as Windows draws some families that systemfonts finds in another font:
 variable fonts such as `"Segoe UI Variable"`, fonts in a project's `fonts`
@@ -349,7 +352,7 @@ save_metro_dag("activity-column.pdf", column, path = figure_dir,
 
 Stations stay in their rows and ranks, and only the diagonals become steeper.
 Where the labels of a narrow figure are crowded and the figure can be taller,
-the warning and `diagnose_metro_dag()` suggest a `row_spacing` to try. In a
+the message and `diagnose_metro_dag()` suggest a `row_spacing` to try. In a
 drawing that runs down or up, the rows are the ranks, and a value below 1
 shortens a figure that is too tall for its page.
 
@@ -390,12 +393,12 @@ save_metro_dag("analyses.pdf", side_by_side, path = figure_dir,
   width = "single")
 ```
 
-The error names the first problem and the size that the figure needs. At this
-size the labels can be crowded too, and the export may warn about them before
-the error. Where labels fall depends on the font and on how the graphics
-device measures text, so such warnings can differ between computers and
-between file formats. The error is what stops the export. Diagnose the figure
-at the same size to list every problem, with the panel it is in:
+The error gives the most serious problem and the size that the figure needs.
+At this size the labels can be crowded too, and the export may warn about them
+before the error. Where labels fall depends on the font and on how the
+graphics device measures text, so such warnings can differ between computers
+and between file formats. The error is what stops the export. Diagnose the
+figure at the same size to list every problem, with the panel it is in:
 
 ```{r too-narrow-report}
 report <- diagnose_metro_dag(side_by_side, width = "single")
@@ -444,16 +447,32 @@ dotted <- metro_dag(fixed, labels = display_labels,
 diagnose_metro_dag(dotted, width = "single")$ok
 ```
 
-Printing only warns about text off the page, so that a small preview pane
-still shows the figure. While drafting in a small preview pane,
-`on_error = "warn"` draws what fits and reports the problems once instead of
-stopping. `save_metro_dag()` still refuses to write such a figure unless it is
-also given `on_error = "warn"`.
+Three more problems stop an export, because a figure that has them can look
+finished and still mislead its readers:
+
+- a label nearer another station than its own, which names the wrong variable
+  (`label_association`). It happens to long labels in narrow figures. Export
+  at a larger width, such as the `min_size` that `diagnose_metro_dag()`
+  gives, spread the rows with `row_spacing`, shorten the label, or draw
+  `codes`.
+- a character that the device is certain to lose, such as one that the font
+  lacks (`text_glyph`; see "Export at the intended dimensions" above).
+- a legend that covers a station, label or arrow (`legend_overlap`). metrodag
+  draws its legend beside, above or below the panel, but one placed inside it
+  with `ggplot2::theme(legend.position = "inside")` can hide an arrow. Move
+  it to free room, or draw it below the panel with
+  `ggplot2::theme(legend.position = "bottom")`.
+
+Printing only warns about text off the page and about these three, so that a
+small preview pane still shows the figure. While drafting in a small preview
+pane, `on_error = "warn"` draws what fits and reports the problems once instead
+of stopping. `save_metro_dag()` still refuses to write such a figure unless it
+is also given `on_error = "warn"`.
 Either way, a figure that leaves out arrows, or draws stations overlapping or
 cut off, is then marked in one corner, for example "Incomplete: 2 arrows not
-drawn", so that it cannot pass for the complete one; text off the page is
-written as it is drawn, without a mark. Use it for drafts only, and export the
-final figure without it.
+drawn", so that it cannot pass for the complete one; text, labels and legends
+are written as they are drawn, without a mark. Use it for drafts only, and
+export the final figure without it.
 
 ## Combine figures
 
@@ -484,10 +503,12 @@ for its cell is drawn without the arrows and stations that do not fit, marked
 Text is measured where the device draws it, so the text of every plot in a
 composition, and the composition's own titles, are measured against the
 whole page, and text that runs off it stops an export, as for a single
-figure. Printing or knitting a composition, which patchwork draws, checks
-only the labels of its MetroDAG plots, except a plot placed with
-`as_metro_grob()`, which checks all its own text. `diagnose_metro_dag()`, as
-above, checks all the text of the composition.
+figure. So does a legend, of any plot, that covers part of a DAG, as one that
+is wider than its cell can. Printing or knitting a composition, which patchwork
+draws, checks only the labels of its MetroDAG plots, except a plot placed with
+`as_metro_grob()`, which checks all its own text and its legend.
+`diagnose_metro_dag()`, as above, checks all the text and legends of the
+composition.
 
 ## Diagnose problems systematically
 
@@ -495,9 +516,9 @@ above, checks all the text of the composition.
 `issues` table identifies affected nodes or arrows and, for comparisons, panel
 numbers. Use the same width, height, font, and format as the final export.
 Each issue has a `type`, which `?diagnose_metro_dag` describes in full. The
-types in the first six rows below are errors, which stop an export, and those
-in the next nine are warnings; the last three rows have no issue type of
-their own.
+types in the first nine rows below are errors, which stop an export, and those
+in the next nine are warnings (`label_association` and `text_glyph` can be
+either); the last three rows have no issue type of their own.
 
 | Symptom | Issue type | First response |
 |:--|:--|:--|
@@ -505,16 +526,19 @@ their own.
 | An arrow or station lies outside the figure | `edge_bounds`, `station_bounds` | Expand coordinate or scale limits, or increase the export size |
 | Comparison panels are too narrow to draw | `comparison_narrow` | Increase the width, or use fewer columns with `ncol` |
 | A legend, rank header, title or label runs off the page | `text_bounds` | Widen the figure for text off the left or right edge, or make it taller for text off the top or bottom (an automatic height grows with the width, up to 220 mm); shorten the text; or, with an automatic height, move a side legend below the drawing |
+| A label is nearer another station than its own | `label_association` | Export at `report$min_size`, spread the rows with `row_spacing`, shorten the label, or draw `codes` with a key |
+| A legend covers part of the drawing | `legend_overlap` | Move the legend to free room, or draw it below the panel with `ggplot2::theme(legend.position = "bottom")` |
+| The font lacks some characters, such as subscript digits | `text_glyph` | Save as SVG with svglite or as PNG with ragg, or choose a `family` whose font has them |
 | A custom layout has a collapsed route | `edge_zero_length` | Recompute the layout from the graph |
 | Drawing stopped with an error | `render_error` | Read `message`, and check added layers, scales and device options |
 | Labels overlap | `label_overlap` | Increase the width, use concise labels, or allow automatic wrapping |
 | A label touches an arrow or a station | `label_route`, `label_station` | Spread the rows with `row_spacing`, inspect a small `label_nudge` at the final size, shorten the label, or draw `codes` with a key |
-| An arrow cuts a label off from its station, or it sits nearer another | `label_association` | Shorten the label or give the figure more space; a nudge helps only where there is room |
+| An arrow cuts a label off from its station, or another station is nearer it than that station's own label | `label_association` | Shorten the label or give the figure more space; a nudge helps only where there is room |
 | A label extends beyond the figure margin | `label_bounds` | Increase the export size, shorten the label, or move it inwards with `label_nudge` |
 | Arrowheads overlap at a busy station | `arrowhead_overlap` | Enlarge the station with `node_size` or `metro_style(station_scaling = "degree")` |
 | Rank headers overlap | `rank_header_overlap` | Shorten `rank_labels`, break them over lines with `"\n"`, or increase the width |
 | A plot with `codes` has its full labels in a composition | `codes_dropped` | Place it with `patchwork::wrap_elements(full = as_metro_grob(p))`, which draws the key too |
-| A device may draw some characters wrongly, such as subscript digits | `text_glyph` | Save as SVG with svglite or as PNG with ragg, or choose a `family` whose font has them |
+| A device may draw some characters wrongly, or draws right-to-left text reversed | `text_glyph` | Save as SVG with svglite or as PNG with ragg |
 | The device or ggplot2 warned while drawing | `render_warning` | Read `message`, and check scales, device options and dimensions |
 | A long comparison title squeezes a panel | The clearance errors above | Use `ncol = 1`, shorten the title, or increase dimensions |
 | A temporal rank is rejected | None: the layout stops with an error | Check that every arrow goes to a strictly higher rank |

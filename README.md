@@ -115,8 +115,9 @@ their outgoing arrows are dashed.
 - **Text is measured on the output device.** `ggplot2::ggsave()` works, but
   `save_metro_dag()` adds journal column widths and automatic height, and
   refuses to write a figure that cannot fit every arrow or keep its text on
-  the page. Check the figure with `diagnose_metro_dag()` at its final width
-  and format.
+  the page, or that has a label at the wrong station, characters that the
+  font lacks or a legend over the drawing. Check the figure with
+  `diagnose_metro_dag()` at its final width and format.
 
 ## Main Functions
 

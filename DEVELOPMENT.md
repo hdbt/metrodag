@@ -139,6 +139,48 @@ CRAN published 0.3.0, the first release, on 2026-12-19. Its CRAN DOI,
 after publication. `inst/CITATION`, `CITATION.cff` and the README citation
 give it, with the CRAN page as the citation's URL.
 
+## 2026-12-25 — exports that refuse misleading figures
+
+`save_metro_dag()` stopped only for figures that are visibly incomplete:
+arrows or stations that do not fit, and text off the page. Three kinds that
+look finished were worse for a reader: a label beside another station than its
+own was exported with a warning, and so was a character that the device drew
+as an empty box; a legend over an arrow was exported without a word. All three
+are now errors on export and warnings when a plot is printed, as text off the
+page is (`.metro_export_severity()`). Labels, routes and stations are placed
+as before; only what is reported changed. The choices:
+
+- A wrong name stops the export, a doubtful one does not. A label nearer
+  another station than its own is an error. One that is only nearer that
+  station than the station's own label, or cut off from its own station by an
+  arrow, can still be read right and stays a warning. Of 60 exports of 20
+  labelled DAGs at 85, 120 and 180 mm, 49 were written before and 48 are now.
+  Had every `label_association` been an error, it would be 43.
+- The advice has to work, so it was tried on six refused figures: `codes`
+  cleared the labels at wrong stations in all six, a figure 35% wider in all
+  six, and `row_spacing = 1.5` in three. The message now names `codes` where
+  they are shorter than the labels, and `diagnose_metro_dag()` looks for
+  `min_size` by drawing the figure in steps of about a tenth, because no
+  formula gives the size at which labels separate.
+- A character is an error only where its loss is certain: systemfonts finds no
+  glyph for it in the font, or a base device warns when it measures the
+  character and not when it measures "M". Where the font cannot be checked,
+  as in R for macOS, it stays a warning, since a correct figure must not be
+  refused.
+- A legend covers what lies under its text, its keys and its filled
+  backgrounds, each measured where grid draws it. Its bounding box would also
+  refuse an arrow that passes in full view between two entries. An overlap of
+  up to 0.25 mm is allowed, as for text at the edge of the page, but the
+  middle of an arrow's line may not lie under a key: the keys of two rows can
+  touch, and an arrow along their common border is hidden by both. A legend
+  wider than its cell of a composition reaches into the DAG beside it. The
+  middle of the whole legend tells it from one placed inside the panel, which
+  needs other advice.
+- The message of a figure with several problems led with the first one found,
+  often a crowded label. `.metro_worst_first()` puts arrows and stations that
+  are not drawn first, then labels at wrong stations, legends, characters and
+  text off the page, and then the warnings.
+
 ## 2026-12-24 — room beside small drawings, and edits that keep them upright
 
 A right or left drawing that spans fewer than four grid units had five units

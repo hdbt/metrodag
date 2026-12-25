@@ -13,8 +13,8 @@ These changes alter some figures that 0.3.0 drew.
   crossings do not change, and no station moves: of the six gallery DAGs,
   the fifth and the sixth lose one crossing each and the other four are
   drawn as before. A rerouted arrow can take the room of a label in a narrow
-  figure: of the 20 labelled DAGs counted under `row_spacing` below, 12
-  instead of 11 export at 85 mm by default, and 2 instead of 3 do so without
+  figure: of the 20 labelled DAGs counted under `row_spacing` below, 11
+  instead of 10 export at 85 mm by default, and 2 instead of 3 do so without
   a label problem, because in the fifth gallery DAG an arrow now lies
   between a label and its station. A drawing too large for the step's work
   budget is left as it is, and printing the layout says so. The step takes a
@@ -149,9 +149,9 @@ These changes alter some figures that 0.3.0 drew.
   room between its rows for labels. With `row_spacing = 1.5` its rows are
   1.5 times as far apart, so the figure is taller at the same width and its
   diagonals are steeper. Of 20 labelled DAGs at 85 mm, `save_metro_dag()`
-  refuses 8 by default, 4 with `row_spacing = 1.5`, and 3 if the labels are
-  also set in 7 pt type (`label_size = 2.5`). In the 11 that export at each
-  of these settings, label problems fall from 48 to 30, and to 15 with 7 pt
+  refuses 9 by default, 5 with `row_spacing = 1.5`, and 3 if the labels are
+  also set in 7 pt type (`label_size = 2.5`). In the 10 that export at each
+  of these settings, label problems fall from 33 to 21, and to 10 with 7 pt
   labels. In a drawing that runs down or up, a value below 1 makes a tall
   figure shorter. The layout and its metrics stay the same, and figures
   drawn without the argument do not change.
@@ -387,6 +387,27 @@ These changes alter some figures that 0.3.0 drew.
   `ggplot2::ggsave()` of one whose last plot is a MetroDAG plot. A label
   that reaches past the margin but stays on the page is still a
   `label_bounds` warning.
+- `save_metro_dag()` also refuses three kinds of figure that look finished
+  but mislead their readers. A label nearer another station than its own,
+  which reads as the name of that variable, used to be exported with a
+  warning; `label_association` is now an error for it. It stays a warning for
+  a label that can still be read right, because it is only cut off from its
+  station by an arrow, or nearer another station than that station's own
+  label. A character that the device is certain to lose, as a subscript digit
+  in Arial is in a PDF from R for Windows, is an error too (`text_glyph`, see
+  below). So is a legend that covers a station, a label or an arrow, as one
+  drawn inside the panel with `ggplot2::theme(legend.position = "inside")`
+  can: it was exported without a word, and is reported as a new issue type,
+  `legend_overlap`, that names what is covered. Labels are placed as before,
+  so most figures export as they did: of 60 exports of 20 labelled DAGs at
+  85, 120 and 180 mm, one is newly refused. The error says what helps, which
+  for a label now includes `codes = TRUE`, and `diagnose_metro_dag()` looks
+  for a larger size at which no label is nearer another station (`min_size`).
+  `on_error = "warn"` writes the figure as it is drawn, without the
+  "Incomplete" mark, and a printed plot only warns.
+- When a figure has several problems, errors and warnings now give the most
+  serious one after "First:", such as an arrow that is not drawn before a
+  crowded label. They gave the one that was found first.
 - A MetroDAG plot too small for its cell in a figure that metrodag does not
   draw itself only warns. That is a plot added directly to a patchwork
   composition that is printed, knitted, or saved with `ggplot2::ggsave()`
@@ -415,30 +436,32 @@ These changes alter some figures that 0.3.0 drew.
   Arabic script, gives a `text_glyph` warning when the device may draw it
   wrongly. The warning names the characters and says what the device does
   with them and what draws them correctly there, and `diagnose_metro_dag()`
-  lists it. The base `pdf()` and `postscript()` devices, which
-  `ggplot2::ggsave()` and R Markdown's PDF documents use, draw characters
-  outside their single-byte encoding as dots or similar characters: on
-  Windows, "X" followed by a subscript one becomes "X1", and R does not
-  warn. Where R's Cairo draws text without Pango, as in R for Windows and
-  macOS, the Cairo devices that `save_metro_dag()` uses for PDF and EPS
-  files, and for SVG files without svglite, draw characters that the font
-  lacks as empty boxes, draw right-to-left text reversed, and do not join or
-  reorder letters as scripts such as Devanagari need. SVG files from
-  svglite and PNG files from ragg avoid all of these. On Windows, with
-  systemfonts, the font of each text is checked, so Chinese labels with
+  lists it. It is an error that stops an export when a character is certain
+  to be lost: when the font lacks it, where metrodag can check the font, or
+  when a base device says that it cannot convert it. The base `pdf()` and
+  `postscript()` devices, which `ggplot2::ggsave()` and R Markdown's PDF
+  documents use, draw characters outside their single-byte encoding as dots
+  or similar characters: on Windows, "X" followed by a subscript one becomes
+  "X1", and R does not warn. Where R's Cairo draws text without Pango, as in
+  R for Windows and macOS, the Cairo devices that `save_metro_dag()` uses
+  for PDF and EPS files, and for SVG files without svglite, draw characters
+  that the font lacks as empty boxes, draw right-to-left text reversed, and
+  do not join or reorder letters as scripts such as Devanagari need. SVG
+  files from svglite and PNG files from ragg avoid all of these. On Windows,
+  with systemfonts, the font of each text is checked, so Chinese labels with
   `family = "Microsoft YaHei"` export without the warning; on other systems,
   and for fonts that Windows may draw in another font, such as variable
   fonts, every such character is named. A knitr chunk is checked for the
-  devices that its `dev` option names, not for the PDF device on which
-  knitr records chunks for devices such as `"tiff"`. The warning covers
-  labels, rank headers, titles and legend entries. In a composition made
-  with patchwork, `gridExtra::grid.arrange()` or `cowplot::plot_grid()`, and
-  in a plot drawn from `ggplot2::ggplotGrob()`, it covers only labels and
-  rank headers, and it names the characters of rank headers whatever their
-  font, as metrodag does not know the theme that draws them; a plot placed
-  with `patchwork::wrap_elements(full = as_metro_grob(p))` is checked as it
-  is on its own. Dashes, curly quotes and the euro sign, which common text
-  fonts have, are not reported.
+  devices that its `dev` option names, not for the PDF device on which knitr
+  records chunks for devices such as `"tiff"`. The warning covers labels,
+  rank headers, titles and legend entries. In a composition made with
+  patchwork, `gridExtra::grid.arrange()` or `cowplot::plot_grid()`, and in a
+  plot drawn from `ggplot2::ggplotGrob()`, it covers only labels and rank
+  headers, and it names the characters of rank headers whatever their font,
+  as metrodag does not know the theme that draws them; a plot placed with
+  `patchwork::wrap_elements(full = as_metro_grob(p))` is checked as it is on
+  its own. Dashes, curly quotes and the euro sign, which common text fonts
+  have, are not reported.
 - A `family` that the optional systemfonts package cannot find gives a
   warning that names the font systemfonts finds instead: devices would draw
   the text in another font without saying so. A family counts as found when

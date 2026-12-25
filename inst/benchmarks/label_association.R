@@ -20,6 +20,10 @@
 # the final label boxes and routes of each drawing, and records the counts
 # that diagnose_metro_dag() itself reports where it can. Rows written before a
 # column existed have NA in it.
+#
+# `ok` says whether the figure fits: whether it has no error of another type
+# than label_association. A label nearer another station than its own is an
+# error in versions after 0.3.0, and a figure that has one still counts.
 args <- commandArgs(trailingOnly = TRUE)
 label <- if (length(args) >= 1L) args[[1L]] else "current"
 library_path <- if (length(args) >= 2L) normalizePath(args[[2L]], mustWork = TRUE) else NULL
@@ -81,7 +85,8 @@ for (name in names(figures)) for (width in widths) {
   issues <- report$issues
   association <- issues$type == "label_association"
   rows[[length(rows) + 1L]] <- data.frame(label = label, figure = name, width = width,
-    device = sprintf("%s %d dpi", device, dpi), ok = report$ok, nodes = nrow(nodes),
+    device = sprintf("%s %d dpi", device, dpi), ok = !any(issues$severity == "error" & !association),
+    nodes = nrow(nodes),
     labels = labelled, label_association = count(found$relation != "cut off"),
     reported_association = length(unique(issues$node[association & !is.na(issues$other_node)])),
     label_cut_off = count(found$relation == "cut off"),
@@ -92,7 +97,7 @@ result <- do.call(rbind, rows)
 print(result[, setdiff(names(result), c("label", "device"))], row.names = FALSE)
 for (width in widths) {
   s <- result[result$width == width & result$ok, ]
-  cat(sprintf("%s, %d mm (%d of %d figures without errors): label_association %d of %d labels, label_cut_off %d, label_route %d\n",
+  cat(sprintf("%s, %d mm (%d of %d figures fit): label_association %d of %d labels, label_cut_off %d, label_route %d\n",
     label, width, nrow(s), length(figures), sum(s$label_association), sum(s$labels),
     sum(s$label_cut_off), sum(s$label_route)))
 }

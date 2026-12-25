@@ -139,21 +139,28 @@
     .metro_quote_list(amounts, quote = "", distinct = FALSE))
 }
 
-# The severity of text off the page: an error when the figure is exported
-# (save_metro_dag() and diagnose_metro_dag() give every panel `export`) and
-# its problems are collected, so that the export stops; a warning when it is
-# printed or drawn in any other way, so that a small preview window does not
-# stop print().
-.metro_text_severity <- function(config)
+# The severity of a problem that leaves nothing out of the drawing but makes
+# the figure wrong or unreadable: text off the page, a label at another
+# station than its own, a character that the device cannot draw, or a legend
+# over the drawing (.metro_drawn_issue_types). It is an error when the figure
+# is exported (save_metro_dag() and diagnose_metro_dag() give every panel
+# `export`) and its problems are collected, so that the export stops; a
+# warning when it is printed or drawn in any other way, so that a small
+# preview window does not stop print().
+.metro_export_severity <- function(config)
   if (!is.null(config$export) && !is.null(config$diagnostic_state)) "error" else "warning"
 
 # A record of the text of one figure (a plot or comparison) and its
 # measurements, filled while the figure is drawn and reported once it has
-# been drawn (.metro_text_reporter()).
+# been drawn (.metro_text_reporter()). It also holds what the legends cover
+# besides their text, and what the MetroDAG panels drew
+# (R/legend-overlap.R).
 .metro_text_record <- function() {
   record <- new.env(parent = emptyenv())
   record$items <- list()
   record$rows <- list()
+  record$covers <- list()
+  record$drawings <- list()
   record
 }
 
@@ -225,8 +232,7 @@
   for (i in seq_along(table$grobs)) {
     kind <- .metro_text_kind(table$layout$name[i], header)
     if (is.na(kind)) next
-    item <- .metro_text_item(record, kind, config, beside)
-    table$grobs[[i]] <- .metro_measure_text(table$grobs[[i]], record, item)
+    table$grobs[[i]] <- .metro_measure_item(table$grobs[[i]], record, kind, config, beside)
   }
   table
 }
@@ -308,11 +314,13 @@
     own <- if (nzchar(plot[i])) owners[[plot[i]]] else owner
     kind <- .metro_text_kind(base[i], own$header)
     if (!is.na(kind)) {
-      table$grobs[[i]] <- .metro_measure_text(grob, record, .metro_text_item(record, kind, own$config,
-        own$beside))
+      table$grobs[[i]] <- .metro_measure_item(grob, record, kind, own$config, own$beside)
       next
     }
-    if (!inherits(grob, "gtable")) next
+    if (!inherits(grob, "gtable")) {
+      table$grobs[[i]] <- .metro_record_panels(grob, record)
+      next
+    }
     # An inset or a wrapped plot has the owner of its own MetroDAG panel.
     if (nested[i]) own <- top else if (inset[i] || base[i] %in% c("full", "plot", "panel"))
       own <- .metro_text_owner(.metro_panel_config(grob), grob$layout, grob$grobs, top)
@@ -334,13 +342,17 @@ drawDetails.metrodag_text_probe <- function(x, recording) {
   NextMethod()
 }
 
-# A grob that draws nothing and, drawn after a figure, reports the text of
-# `record` that runs off the page (.metro_report_text()).
+# A grob that draws nothing and, drawn after a figure, reports the legends of
+# `record` that cover the drawing (.metro_report_legends()) and the text that
+# runs off the page (.metro_report_text()).
 .metro_text_reporter <- function(record)
   grid::grob(record = record, name = "metrodag-text-check", cl = "metrodag_text_report")
 
 #' @export
-drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$record)
+drawDetails.metrodag_text_report <- function(x, recording) {
+  .metro_report_legends(x$record)
+  .metro_report_text(x$record)
+}
 
 # What helps text of the kind `kind`, drawn by the MetroDAG panel with the
 # configuration `config`, that crosses the edges `edges` of the page, as
@@ -412,7 +424,7 @@ drawDetails.metrodag_text_report <- function(x, recording) .metro_report_text(x$
       config$diagnostic_state <- .metro_live_state(config$diagnostic_state)
       advice <- .metro_text_advice(info$kind, config, names(crossing)[crossing > .metro_text_tolerance],
         info$beside)
-      .metro_render_report(config, "text_bounds", .metro_text_severity(config),
+      .metro_render_report(config, "text_bounds", .metro_export_severity(config),
         paste0(.metro_text_crossing(what, crossing), ". ", advice), suggestion = advice)
     }
   }

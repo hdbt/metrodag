@@ -30,14 +30,17 @@ test_that("isolates pack compactly while explicit ranks remain aligned", {
   expect_gt(length(unique(l$nodes$x)), 1L)
   expect_gt(length(unique(l$nodes$y)), 1L)
   expect_equal(nrow(unique(l$nodes[, c("x", "y")])), 30L)
-  # Thirty stations at single-column width draw without errors, but the rows
-  # are about 7 mm apart, which leaves interior labels no room beside their
-  # own station; diagnostics say so with label warnings rather than calling
-  # the figure clean. Which warnings depends on the text height the device
-  # measures: with the taller metrics of Windows and macOS fonts no label
-  # slot between two rows is clear of both, so a label can also touch the
-  # next station (label_station) there.
-  expect_true(diagnose_metro_dag(l, width = 85)$ok)
+  # Thirty stations fit at single-column width, but the rows are about 7 mm
+  # apart, which leaves interior labels no room beside their own station;
+  # diagnostics say so rather than calling the figure clean. Which problems
+  # they report depends on the text height the device measures: with the
+  # taller metrics of Windows and macOS fonts no label slot between two rows
+  # is clear of both, so a label can touch the next station (label_station)
+  # or go to another one there (label_association), which stops an export. It
+  # is the only error.
+  issues <- diagnose_metro_dag(l, width = 85)$issues
+  expect_true(any(startsWith(issues$type, "label_")))
+  expect_identical(setdiff(issues$type[issues$severity == "error"], "label_association"), character())
   # From 100 mm no label covers a station or leaves the figure; that still
   # holds on Windows with labels a quarter larger (label_size = 4).
   r <- diagnose_metro_dag(l, width = 100)

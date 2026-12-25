@@ -199,14 +199,15 @@ test_that("labels beside the drawing take more lines only while the legend stays
   file <- tempfile(fileext = ".svg")
   on.exit(unlink(file), add = TRUE)
   # Whether `p` is written `width` mm wide: if it is, no text may reach off
-  # the page; if not, it must fail its size checks.
+  # the page; if not, it must fail its size checks, or have a label at another
+  # station than its own.
   written <- function(width, p, height = NULL) {
     saved <- tryCatch({
       # Crowded labels at the smaller widths are warned about, and not checked here.
       suppressWarnings(save_metro_dag(file, p, width = width, height = height))
       TRUE
     }, error = function(e) {
-      expect_match(conditionMessage(e), "at least about|drawing problems")
+      expect_match(conditionMessage(e), "at least about|drawing problems|is nearer station")
       FALSE
     })
     if (saved) expect_identical(.svg_text_off_page(file), character())

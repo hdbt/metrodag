@@ -46,10 +46,11 @@ test_that("diagnostics collect all short edges and comparison panel identities",
 })
 
 test_that("diagnostics report warning identities and leave last_plot unchanged", {
-  # The label of Y, moved over the legend beside the drawing, reaches past the
-  # figure margin but stays on the page (a label off the page is an error).
+  # The label of Y, moved to above the legend beside the drawing, reaches past
+  # the figure margin but stays on the page and clear of the legend (a label
+  # off the page or over a legend is an error).
   p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y",
-    style = metro_style(legend_position = "right"), label_nudge = list(Y = c(30, 0)))
+    style = metro_style(legend_position = "right"), label_nudge = list(Y = c(30, 20)))
   previous <- ggplot2::last_plot()
   expect_no_warning(r <- diagnose_metro_dag(p, width = 150))
   expect_true(r$ok)

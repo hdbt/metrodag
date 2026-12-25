@@ -204,11 +204,11 @@ test_that("a label off the page is text_bounds, and one past the margin but on t
   expect_match(issue$message, "^The label of Y runs [0-9.]+ mm past the right edge of the page\\.")
   expect_match(issue$suggestion, "label_nudge", fixed = TRUE)
   expect_false("Y" %in% report$issues$node[report$issues$type == "label_bounds"])
-  # Over a legend beside the drawing, the label reaches past the figure
+  # Above a legend beside the drawing, the label reaches past the figure
   # margin but stays on the page.
-  over <- metro_dag(.text_causal(), exposure = "X", outcome = "Y",
-    style = metro_style(legend_position = "right"), label_nudge = list(Y = c(30, 0)))
-  report <- diagnose_metro_dag(over, width = 150)
+  above <- metro_dag(.text_causal(), exposure = "X", outcome = "Y",
+    style = metro_style(legend_position = "right"), label_nudge = list(Y = c(30, 20)))
+  report <- diagnose_metro_dag(above, width = 150)
   expect_true(report$ok)
   expect_identical(nrow(.text_issues(report)), 0L)
   expect_identical(report$issues$node[report$issues$type == "label_bounds"], "Y")
@@ -696,19 +696,22 @@ test_that("the legends that a composition collects into a guide area are checked
   skip_if(utils::packageVersion("ggplot2") < "3.5.2", "patchwork needs ggplot2 3.5.2 or later")
   # patchwork puts each legend in a table of its own in the guide area. At
   # 120 mm, both entries of the dotted arrow's legend run past the right
-  # edge of the page, and are reported once, as the legend.
+  # edge of the page, and are reported once, as the legend. In a wider font
+  # than Arial, the legend also reaches out of its area on the left, over the
+  # arrowhead at Y (legend_overlap).
   legend <- do.call(metro_dag, c(list(.text_causal(), exposure = "X", outcome = "Y"), .text_edge))
   area <- legend + patchwork::guide_area() + patchwork::plot_layout(guides = "collect")
   file <- tempfile(fileext = ".svg")
   on.exit(unlink(file), add = TRUE)
   error <- tryCatch(save_metro_dag(file, area, width = 120, height = 60), error = function(e) e)
   expect_s3_class(error, "metrodag_render_error")
-  expect_match(conditionMessage(error), "^The legend runs [0-9.]+ mm past the right edge of the page\\.")
-  expect_identical(error$issues$type, "text_bounds")
-  expect_true(is.na(error$issues$panel))
+  expect_identical(setdiff(error$issues$type, "legend_overlap"), "text_bounds")
+  issue <- error$issues[error$issues$type == "text_bounds", ]
+  expect_match(issue$message, "^The legend runs [0-9.]+ mm past the right edge of the page\\.")
+  expect_true(is.na(issue$panel))
   expect_false(file.exists(file))
-  expect_warning(save_metro_dag(file, area, width = 120, height = 60, on_error = "warn"), "off the page",
-    fixed = TRUE)
+  expect_warning(save_metro_dag(file, area, width = 120, height = 60, on_error = "warn"),
+    "the figure was drawn (with that text off the page|as it is)")
   expect_identical(.text_off_page(file),
     c("Observed", "Assumed, uncertain, from earlier work in another cohort"))
   # The title of an ordinary plot's legend is part of the legend, not a title

@@ -5,13 +5,30 @@
   "station_overlap", "station_bounds", "edge_zero_length", "edge_short", "edge_station",
   "edge_endpoint", "edge_bounds", "comparison_narrow", "render_error", "arrowhead_overlap",
   "label_overlap", "label_route", "label_station", "label_bounds", "label_association",
-  "rank_header_overlap", "codes_dropped", "text_bounds", "text_glyph", "render_warning")
+  "legend_overlap", "rank_header_overlap", "codes_dropped", "text_bounds", "text_glyph", "render_warning")
 
 # The error types that a larger figure can clear, as their suggestions say.
 # Text off the page clears in a wider figure where it runs off the left or
 # right edge, and in a taller one where it runs off the top or bottom.
 .metro_size_issue_types <- c("station_overlap", "station_bounds", "edge_short", "edge_station",
-  "edge_endpoint", "edge_bounds", "comparison_narrow", "text_bounds")
+  "edge_endpoint", "edge_bounds", "comparison_narrow", "text_bounds", "label_association", "legend_overlap")
+
+# The error types of a drawing that leaves nothing out: with
+# on_error = "warn" the figure is drawn as it is, and is not marked. They
+# are in the order in which a condition names them (.metro_worst_first()).
+.metro_drawn_issue_types <- c("label_association", "legend_overlap", "text_glyph", "text_bounds")
+
+# `issues` with the worst problems first, as the message of a condition gives
+# the first one in full: arrows and stations that are left out or merged and
+# anything else that stops the drawing, then what makes a complete drawing
+# wrong or unreadable, and last what makes it harder to read. Problems of one
+# kind keep the order in which they were reported.
+.metro_worst_first <- function(issues) {
+  rank <- match(issues$type, .metro_drawn_issue_types)
+  other <- is.na(rank)
+  rank[other] <- ifelse(issues$severity[other] == "error", 0L, length(.metro_drawn_issue_types) + 1L)
+  issues[order(rank), , drop = FALSE]
+}
 
 .empty_metro_issues <- function() data.frame(
   panel = character(), type = character(), severity = character(),
@@ -29,7 +46,7 @@
   suggestion = NULL) {
   panel <- if (is.null(config$diagnostic_panel)) "1" else config$diagnostic_panel
   dimension <- .metro_export_dimension(config)
-  room <- if (startsWith(type, "label_")) .metro_label_advice(config) else ""
+  room <- if (startsWith(type, "label_")) .metro_label_advice(config, codes = type == "label_association") else ""
   if (is.null(suggestion)) suggestion <- if (type == "rank_header_overlap")
     "Shorten rank_labels, break them over lines with \"\\n\", or increase width." else
     if (type == "arrowhead_overlap")
@@ -39,6 +56,7 @@
     sprintf("Increase %s, %sshorten labels, or move the label with label_nudge.", dimension, room) else
     if (type == "text_bounds") paste("Widen the figure for text off the left or right edge,",
       "make it taller for text off the top or bottom, or shorten the text.") else
+    if (type == "legend_overlap") .metro_legend_advice() else
     if (startsWith(type, "label_"))
     sprintf("Increase width/height, %sshorten labels, or adjust label_nudge.", room) else
     if (type %in% c("station_bounds", "edge_bounds"))
@@ -338,14 +356,19 @@
       issues = do.call(rbind, state$issues)), class = c("metrodag_render_error", "error", "condition")))
   }
   if (!length(state$issues)) return(invisible(result))
-  issues <- unique(do.call(rbind, state$issues))
+  issues <- .metro_worst_first(unique(do.call(rbind, state$issues)))
+  # A label near several stations, and a legend over several arrows, have a
+  # row for each of them, but are one problem: the message says how many
+  # labels it affects, or what the legend covers.
   # The shared legend of a comparison belongs to no panel (NA).
   summary <- function(rows, what, note = "") {
-    if (nrow(rows) == 1L && !nzchar(note)) return(rows$message)
+    once <- rows$type %in% c("label_association", "legend_overlap")
+    count <- sum(!once) + nrow(unique(rows[once, c("panel", "message")]))
+    if (count == 1L && !nzchar(note)) return(rows$message[1L])
     panels <- unique(rows$panel[!is.na(rows$panel)])
     where <- if (state$count > 1L && length(panels)) sprintf(" in panel%s %s",
       if (length(panels) == 1L) "" else "s", paste(panels, collapse = ", ")) else " at this size"
-    sprintf("%d %s%s%s%s. First: %s", nrow(rows), what, if (nrow(rows) == 1L) "" else "s",
+    sprintf("%d %s%s%s%s. First: %s", count, what, if (count == 1L) "" else "s",
       where, note, rows$message[1L])
   }
   warned <- issues[issues$severity != "error", , drop = FALSE]
@@ -355,19 +378,23 @@
   if (!nrow(errors)) return(invisible(result))
   strict <- any(errors$panel %in% state$strict) || (anyNA(errors$panel) && length(state$strict) > 0L)
   stops <- strict && !nested
-  # Text off the page is drawn as it is; only arrows and stations are left out.
-  text <- errors$type == "text_bounds"
-  message <- summary(errors, "drawing problem", if (stops) "" else paste0(if (all(text))
-    "; the figure was drawn with that text off the page" else if (any(text))
-    "; the figure was drawn without the affected elements, and with the text off the page" else
-    "; the figure was drawn without the affected elements", if (!strict) " (on_error = \"warn\")"))
+  # Labels, legends and other text are drawn as they are; only arrows and
+  # stations are left out.
+  drawn <- errors$type %in% .metro_drawn_issue_types
+  text <- all(errors$type[drawn] == "text_bounds")
+  message <- summary(errors, "drawing problem", if (stops) "" else paste0("; the figure was drawn ",
+    if (all(drawn)) { if (text) "with that text off the page" else "as it is" } else
+    if (!any(drawn)) "without the affected elements" else
+    if (text) "without the affected elements, and with the text off the page" else
+    "without the affected arrows and stations, and otherwise as it is",
+    if (!strict) " (on_error = \"warn\")"))
   if (strict && nested) message <- paste0(.metro_nested_figure, " is incomplete: ", message)
   # The note on a limited automatic height gives the whole figure's need.
   # The panels estimate the size that their arrows and stations need, which
-  # need not bring back text that runs off the page.
+  # need not clear problems of labels, legends and other text.
   note <- !is.null(limited) && .metro_height_helps(errors, state)
   if (!note && !is.null(state$min_size) && nrow(errors) > 1L) message <- paste0(message,
-    if (any(text)) " Altogether its arrows and stations need about " else " Altogether the figure needs about ",
+    if (any(drawn)) " Altogether its arrows and stations need about " else " Altogether the figure needs about ",
     .metro_size_text(state$min_size, units), " at these sizes.")
   if (note) message <- paste(message, .metro_height_note(limited, state$min_size))
   if (any(errors$type %in% .metro_size_issue_types)) message <- paste0(message, hint)
@@ -390,9 +417,12 @@
 # Nor is text off the page: a taller figure does not bring back text that
 # runs off the left or right edge, and the height that the panels estimate
 # is the one their arrows and stations need, not the one their text needs.
+# No size gives a font a character, and a legend inside the panel may cover a
+# larger drawing too. Labels at the wrong station have more room in the
+# taller figure that the arrows and stations need, so they do not count.
 .metro_height_helps <- function(issues, state) {
-  errors <- issues$type[issues$severity == "error"]
-  if ("text_bounds" %in% errors) return(FALSE)
+  errors <- setdiff(issues$type[issues$severity == "error"], "label_association")
+  if (any(c("text_bounds", "text_glyph", "legend_overlap") %in% errors)) return(FALSE)
   "height" %in% names(state$min_size) || (length(errors) > 0L && !isTRUE(state$coincident) &&
     all(errors %in% c("edge_short", "edge_station", "edge_endpoint", "station_overlap")))
 }
@@ -484,8 +514,9 @@
 #'
 #' Renders a figure privately on the device that [save_metro_dag()] would use,
 #' at its intended size, and collects station, edge and label conflicts,
-#' geometry outside the visible figure or clipped panel, and text that runs off
-#' the page. No file is saved or replaced. This is a rendering check, not a
+#' geometry outside the visible figure or clipped panel, legends that cover
+#' the drawing, and text that runs off the page or that the device cannot
+#' draw. No file is saved or replaced. This is a rendering check, not a
 #' causal identification check.
 #'
 #' @details
@@ -510,7 +541,8 @@
 #'
 #' @section Issue types:
 #' Each row of `issues` has one of these `type` values, given here with its
-#' severity. Errors stop [save_metro_dag()] and set `ok` to FALSE; warnings
+#' severity, or with the more serious one where a type can have both. Errors
+#' stop [save_metro_dag()] and set `ok` to FALSE; warnings
 #' do neither. Sizes refer to the export width and height. The `suggestion`
 #' column names the dimension that limits the figure when it is known, except
 #' for `text_bounds`, where it names the width for text off the left or right
@@ -576,52 +608,44 @@
 #'   on its own, as do `grid.draw()` and `ggsave()` of a composition whose
 #'   last plot is another plot. A plot placed with [as_metro_grob()] is the
 #'   exception: it checks all its own text, as it does when printed alone.
-#' * `arrowhead_overlap` (warning): the arrowheads of `from` -> `node` and
-#'   `other_node` -> `node` overlap, outlines included. Arrivals are spread
-#'   up to one arrowhead width apart around a station as far as their routes
-#'   reach without an S-shaped bend; this reports a station with more
-#'   arrivals from one side than its rim can part, or with wide routes.
-#'   Enlarge the station with `node_size` or
-#'   `metro_style(station_scaling = "degree")`. Several arrivals sharing one
-#'   direction may need a much larger station: a six-parent star clears only
-#'   from `node_size = 8`. Another export size can clear the warning or
-#'   cause it, and thinner routes or shorter arrowheads help only
-#'   occasionally.
-#' * `label_overlap` (warning): the labels of `node` and `other_node`
-#'   overlap. Increase the export size, shorten labels, or move one with
-#'   `label_nudge`.
-#' * `label_route` (warning): the label of `node` crosses the arrow `from` ->
-#'   `to`. Increase the export size, spread the rows with `row_spacing`,
-#'   shorten labels, draw `codes` in their place, or move it with
-#'   `label_nudge`.
-#' * `label_station` (warning): the label of `node` overlaps the station
-#'   `other_node`, which may be its own. Increase the export size, shorten
-#'   labels, or move it with `label_nudge`.
-#' * `label_bounds` (warning): the label of `node` extends beyond the figure
-#'   margin but stays on the page; a label that runs off the page is
-#'   `text_bounds`. Increase the export size, shorten labels, or move it
-#'   with `label_nudge`.
-#' * `label_association` (warning): the label of `node` is nearer the station
-#'   `other_node` than its own, or nearer than that station's own label; or
-#'   the label is more than 7 mm from its station and the arrow `from` ->
-#'   `to`, which neither starts nor ends at `node`, runs between them and
-#'   cuts it off (`other_node` is then missing). A label just beyond a route
-#'   one lane from its station, such as a mediator's bypass, still reads as
-#'   its own and is not reported. Increase the export size, shorten labels,
-#'   or move it with `label_nudge`.
-#' * `rank_header_overlap` (warning): neighbouring rank headers overlap.
-#'   Shorten `rank_labels`, break them over lines with `"\n"`, or increase
-#'   the width.
-#' * `codes_dropped` (warning): the plot has `codes`, but patchwork or
-#'   `ggplot2::ggplotGrob()` draws it, without the key that explains them, so
-#'   its stations have their labels instead. Place the plot with
-#'   `patchwork::wrap_elements(full = as_metro_grob(p))`.
-#' * `text_glyph` (warning): a label, title, legend entry or rank header has
+#' * `label_association` (error): the label of `node` is nearer the station
+#'   `other_node` than its own, so readers may take it for that station's.
+#'   Nothing is left out of the drawing, and `on_error = "warn"`, printing
+#'   and drawing in any other way treat it as they do `text_bounds`. It is
+#'   always a warning for a label that can still be read right: one nearer
+#'   `other_node` than that station's own label, or one more than 7 mm from
+#'   its station and cut off from it by the arrow `from` -> `to`, which
+#'   neither starts nor ends at `node` (`other_node` is then missing). A
+#'   label just beyond a route one lane from its station, such as a
+#'   mediator's bypass, still reads as its own and is not reported. Increase
+#'   the export size, spread the rows with `row_spacing`, shorten labels,
+#'   draw `codes` in their place, or move it with `label_nudge`.
+#' * `legend_overlap` (error): a legend covers a station or label, `node`, or
+#'   the arrow `from` -> `to`; `message` names what it covers. One drawn
+#'   inside the panel with `ggplot2::theme(legend.position = "inside")` can,
+#'   and so can one that is wider than its cell of a composition. A label
+#'   moved with `label_nudge` can run over a legend beside the panel. The
+#'   legend's text, its keys and its backgrounds that have a fill count, not
+#'   the gaps between them, which an arrow can cross in full view. It is
+#'   treated as `text_bounds` is: nothing is left out of the drawing, and a
+#'   plot that is not exported reports it as a warning. Move a legend inside
+#'   the panel to free room, or draw it below the panel with
+#'   `ggplot2::theme(legend.position = "bottom")`; give one beside the panel
+#'   more room, or move the label. In a patchwork composition that patchwork's
+#'   `print()` method draws, and in a figure drawn from
+#'   `ggplot2::ggplotGrob()`, it is checked only for a plot placed with
+#'   [as_metro_grob()].
+#' * `text_glyph` (error): a label, title, legend entry or rank header has
 #'   characters outside Latin-1, such as subscript digits or Chinese, Hebrew
-#'   or Arabic script, that the device may draw wrongly; `message` names
-#'   them and says what the device does with them. The base `pdf()` and
-#'   `postscript()` devices convert text to a single-byte encoding and draw
-#'   other characters as dots or similar characters: on Windows, "X"
+#'   or Arabic script, that the device loses or may draw wrongly; `message`
+#'   names them and says what the device does with them. It is an error only
+#'   where a character is certain to be lost: one that the font lacks, where
+#'   the font can be checked, or one that a base device says it cannot
+#'   convert. For a character that the device may draw wrongly, for text drawn
+#'   reversed or with its letters not joined, and in a plot that is not
+#'   exported, it is a warning. The base `pdf()` and `postscript()` devices
+#'   convert text to a single-byte encoding and draw other characters as dots
+#'   or similar characters: on Windows, "X"
 #'   followed by a subscript one becomes "X1", and R does not warn. Save with
 #'   [save_metro_dag()], which uses Cairo, with the limits below in R for
 #'   Windows and macOS, or as SVG with svglite or as PNG with ragg; in R
@@ -655,6 +679,38 @@
 #'   font. A plot placed with [as_metro_grob()], as in
 #'   `patchwork::wrap_elements(full = as_metro_grob(p))`, has its titles and
 #'   legend entries checked too, and its rank headers in their own font.
+#' * `arrowhead_overlap` (warning): the arrowheads of `from` -> `node` and
+#'   `other_node` -> `node` overlap, outlines included. Arrivals are spread
+#'   up to one arrowhead width apart around a station as far as their routes
+#'   reach without an S-shaped bend; this reports a station with more
+#'   arrivals from one side than its rim can part, or with wide routes.
+#'   Enlarge the station with `node_size` or
+#'   `metro_style(station_scaling = "degree")`. Several arrivals sharing one
+#'   direction may need a much larger station: a six-parent star clears only
+#'   from `node_size = 8`. Another export size can clear the warning or
+#'   cause it, and thinner routes or shorter arrowheads help only
+#'   occasionally.
+#' * `label_overlap` (warning): the labels of `node` and `other_node`
+#'   overlap. Increase the export size, shorten labels, or move one with
+#'   `label_nudge`.
+#' * `label_route` (warning): the label of `node` crosses the arrow `from` ->
+#'   `to`. Increase the export size, spread the rows with `row_spacing`,
+#'   shorten labels, draw `codes` in their place, or move it with
+#'   `label_nudge`.
+#' * `label_station` (warning): the label of `node` overlaps the station
+#'   `other_node`, which may be its own. Increase the export size, shorten
+#'   labels, or move it with `label_nudge`.
+#' * `label_bounds` (warning): the label of `node` extends beyond the figure
+#'   margin but stays on the page; a label that runs off the page is
+#'   `text_bounds`. Increase the export size, shorten labels, or move it
+#'   with `label_nudge`.
+#' * `rank_header_overlap` (warning): neighbouring rank headers overlap.
+#'   Shorten `rank_labels`, break them over lines with `"\n"`, or increase
+#'   the width.
+#' * `codes_dropped` (warning): the plot has `codes`, but patchwork or
+#'   `ggplot2::ggplotGrob()` draws it, without the key that explains them, so
+#'   its stations have their labels instead. Place the plot with
+#'   `patchwork::wrap_elements(full = as_metro_grob(p))`.
 #' * `render_warning` (warning): the device or ggplot2 warned while drawing;
 #'   `message` gives the warning. Check the plot scales, device options and
 #'   dimensions.
@@ -682,7 +738,9 @@
 #'   rounded up to a tenth of a centimetre or inch, with the millimetres
 #'   alongside. When automatic height was limited to 220 mm and a taller
 #'   figure would fit, min_size includes the height it needs. The estimate is
-#'   checked by rendering at that size and grown until the figure fits; it is
+#'   checked by rendering at that size and grown until the figure fits, by
+#'   about a tenth at a time where only labels at the wrong station are left;
+#'   it is
 #'   NULL when no size up to that search fits or no estimate is available, as
 #'   for patchwork compositions. An empty issues table means
 #'   no conflicts were detected; it does not prove an optimal layout.
@@ -730,10 +788,18 @@ diagnose_metro_dag <- function(plot, width = 180, height = NULL, units = "mm",
     state$ok <- !any(vapply(state$issues, function(i) any(i$severity == "error"), logical(1)))
     state
   }
+  # The size to try next for a figure that did not fit: the estimate of its
+  # panels, or, when only labels at the wrong station are left, about a
+  # tenth more, as nothing but a drawing shows how much room they need.
+  next_size <- function(state) {
+    if (!is.null(state$min_size)) return(state$min_size)
+    issues <- do.call(rbind, state$issues)
+    if (all(issues$type[issues$severity == "error"] == "label_association")) state$larger
+  }
   state <- run(width, height, units)
   # A figure much too small hides problems that appear only as it grows, so
   # check the estimate at its own size and grow it until the figure fits.
-  min_size <- if (state$ok) NULL else state$min_size
+  min_size <- if (state$ok) NULL else next_size(state)
   # An automatic height limited to 220 mm needs an explicit height, when a
   # taller figure would fit.
   if (!state$ok && !is.null(state$limited) &&
@@ -749,9 +815,10 @@ diagnose_metro_dag <- function(plot, width = 180, height = NULL, units = "mm",
       if ("height" %in% names(min_size)) min_size[["height"]] else if (is.null(height)) NULL else height * factor,
       "mm")
     if (trial$ok) break
-    if (is.null(trial$min_size)) { min_size <- NULL; break }
+    larger <- next_size(trial)
+    if (is.null(larger)) { min_size <- NULL; break }
     grown <- min_size
-    for (key in names(trial$min_size)) grown[[key]] <- max(c(grown[key], trial$min_size[[key]]), na.rm = TRUE)
+    for (key in names(larger)) grown[[key]] <- max(c(grown[key], larger[[key]]), na.rm = TRUE)
     if (identical(grown, min_size)) { min_size <- NULL; break }
     min_size <- grown[intersect(c("width", "height"), names(grown))]
     if (attempt == 4L) min_size <- NULL

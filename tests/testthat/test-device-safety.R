@@ -233,12 +233,16 @@ test_that("long labels fit zero and asymmetric margins, including ordinary ggsav
     expect_true(all(bounds$left >= -0.1))
     expect_true(all(bounds$right <= 85 / 25.4 * 72 + 0.1))
   }
-  # A label moved over the legend beside the drawing reaches past the zero
-  # margin but stays on the page, which only warns.
+  # A label moved to above the legend beside the drawing reaches past the zero
+  # margin but stays on the page, which only warns. The other labels, which
+  # are now nearer its station, are reported first.
   p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y",
-    style = metro_style(legend_position = "right"), label_nudge = list(Y = c(15, 0))) +
+    style = metro_style(legend_position = "right"), label_nudge = list(Y = c(15, 15))) +
     ggplot2::theme(plot.margin = ggplot2::margin(0, 0, 0, 0))
-  expect_warning(save_metro_dag(file, p, width = 85), "beyond the figure margin")
+  warning <- expect_warning(save_metro_dag(file, p, width = 85), class = "metrodag_render_warning")
+  bounds <- warning$issues[warning$issues$type == "label_bounds", ]
+  expect_identical(bounds$node, "Y")
+  expect_match(bounds$message, "beyond the figure margin", fixed = TRUE)
 })
 
 test_that("consecutive notebook plots are both recorded and replayed", {
