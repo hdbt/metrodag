@@ -98,11 +98,12 @@ or keep routes clear of unrelated stations, stops with an informative error,
 which for single plots and comparisons estimates the size needed (a
 comparison whose panels are too narrow to draw at all asks for more width
 or fewer columns). The estimate is a first step; \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}
-gives a size checked by drawing in its \code{min_size}. An export whose text
-runs off the page stops too, naming the text and the edge it crosses
-(\code{text_bounds} in \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}): any text around the panel, such
-as titles, legends, the key of \code{codes}, rank headers, axes and tags, or a
-label. So do a label that is nearer another station than its own
+gives a size checked by drawing in its \code{min_size}, and \code{\link[=fit_metro_dag]{fit_metro_dag()}}
+finds settings with which a figure fits the width that it has. An export
+whose text runs off the page stops too, naming the text and the edge it
+crosses (\code{text_bounds} in \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}): any text around the
+panel, such as titles, legends, the key of \code{codes}, rank headers, axes and
+tags, or a label. So do a label that is nearer another station than its own
 (\code{label_association}), a character that the device is certain to lose, such
 as one that the font lacks (\code{text_glyph}), and a legend that covers a
 station, label or arrow, as one drawn inside the panel can
@@ -133,6 +134,7 @@ Other functions to inspect and export figures:
 \code{\link{as_metro_grob}()},
 \code{\link{count_crossings}()},
 \code{\link{diagnose_metro_dag}()},
+\code{\link{fit_metro_dag}()},
 \code{\link{layout_metrics}()}
 }
 \concept{functions to inspect and export figures}

@@ -82,10 +82,11 @@ reference:
       - highlight_paths
   - title: Inspect and export figures
     desc: >
-      Check a figure at its printed size, export it at journal widths, compose
-      it with other plots, and quantify the layout.
+      Check a figure at its printed size, fit it to a column, export it at
+      journal widths, compose it with other plots, and quantify the layout.
     contents:
       - diagnose_metro_dag
+      - fit_metro_dag
       - save_metro_dag
       - as_metro_grob
       - layout_metrics

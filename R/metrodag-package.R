@@ -8,7 +8,8 @@
 #'
 #' Start with [metro_dag()] to draw a graph in one call, reuse its layout to
 #' compare analysis views with [compare_metro_dags()], check the figure at its
-#' intended size with [diagnose_metro_dag()], and export it with
+#' intended size with [diagnose_metro_dag()] or fit it to a journal column with
+#' [fit_metro_dag()], and export it with
 #' [save_metro_dag()]. [metro_style()] and the `edge_style` argument control
 #' appearance. The vignettes `vignette("metrodag")`,
 #' `vignette("analysis-views")`, `vignette("publication")` and
@@ -33,9 +34,10 @@
 #' 4. Optionally check an adjustment set with [check_metro_adjustment()] and
 #'    emphasise open paths with [highlight_paths()] (both need dagitty).
 #' 5. Check the figure with [diagnose_metro_dag()] at its final width and
-#'    device, then export it with [save_metro_dag()], or compose it with other
-#'    plots through [as_metro_grob()]. [layout_metrics()] and
-#'    [count_crossings()] quantify the drawing.
+#'    device. If its labels or arrows lack room there, [fit_metro_dag()] finds
+#'    settings with which it fits. Then export it with [save_metro_dag()], or
+#'    compose it with other plots through [as_metro_grob()].
+#'    [layout_metrics()] and [count_crossings()] quantify the drawing.
 #'
 #' @section How metrodag differs from other DAG tools:
 #' * Layout and drawing are separate steps, and the layout is deterministic:

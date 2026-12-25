@@ -47,6 +47,7 @@ count_crossings(layout$edges)
 Other functions to inspect and export figures: 
 \code{\link{as_metro_grob}()},
 \code{\link{diagnose_metro_dag}()},
+\code{\link{fit_metro_dag}()},
 \code{\link{layout_metrics}()},
 \code{\link{save_metro_dag}()}
 }

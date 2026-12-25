@@ -248,7 +248,7 @@ that runs down or up, the rows are the ranks, and a value below 1 makes
 a tall figure shorter. Stations, arrowheads, labels and margins keep
 their size. The stored layout does not change, so a layout reused from
 a plot does not keep the spacing: give \code{row_spacing} again when drawing
-from it.}
+from it. \code{\link[=fit_metro_dag]{fit_metro_dag()}} finds a spacing for a given figure width.}
 
 \item{codes}{Draw a short code at each station and give the labels in a key
 below the drawing. This is for dense DAGs in narrow figures, where full
@@ -273,7 +273,8 @@ A plot that patchwork or \code{ggplot2::ggplotGrob()} draws has no key, so its
 stations keep their labels, with a warning. Place such a plot with
 \code{patchwork::wrap_elements(full = as_metro_grob(p))}. A layout reused from
 a plot does not keep the codes: give \code{codes} again when drawing from it.
-FALSE, the default, or NULL draws the labels.}
+FALSE, the default, or NULL draws the labels. \code{\link[=fit_metro_dag]{fit_metro_dag()}} draws
+codes only where wider rows and smaller labels do not make a figure fit.}
 
 \item{...}{Text options: \code{fontface} (\code{"plain"}, \code{"bold"}, \code{"italic"} or
 \code{"bold.italic"}, or a number from 1 to 4), \code{lineheight} (a positive

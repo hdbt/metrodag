@@ -105,7 +105,8 @@ width, the message and \code{suggestion} of the \code{label_} types also give th
 number of columns as \code{ncol}. Where the width limits a left-to-right or
 right-to-left drawing and the figure can be taller, they also suggest a
 \code{row_spacing} for \code{\link[=plot_metro_dag]{plot_metro_dag()}}, as those of \code{edge_station} do if it
-clears the stations named.
+clears the stations named. \code{\link[=fit_metro_dag]{fit_metro_dag()}} tries these and other settings
+in turn until a figure fits its width.
 \itemize{
 \item \code{station_overlap} (error): two stations, \code{node} and \code{other_node},
 overlap. Increase the export size or reduce \code{node_size}.
@@ -279,6 +280,7 @@ report$issues
 Other functions to inspect and export figures: 
 \code{\link{as_metro_grob}()},
 \code{\link{count_crossings}()},
+\code{\link{fit_metro_dag}()},
 \code{\link{layout_metrics}()},
 \code{\link{save_metro_dag}()}
 }
