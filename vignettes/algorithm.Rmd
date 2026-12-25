@@ -524,9 +524,11 @@ source or destination station are also rejected. Arrowheads are drawn after
 route casings to preserve their visibility at crossings. Route and station
 outline widths use physical millimetres. Automatic export height follows the
 displayed panel proportions, including fixed coordinate ratios, theme aspect
-ratios and flipped comparison panels. `save_metro_dag()` preserves an
-existing output file if rendering fails and accepts an existing output
-directory through `path`.
+ratios and flipped comparison panels. A right or left drawing that spans fewer
+than four grid units across the causal direction has the room beside it that
+its labels, and a legend on its left or right, need, and more on a page that is
+taller than that. `save_metro_dag()` preserves an existing output file if
+rendering fails and accepts an existing output directory through `path`.
 Exporting a layout and failed comparison construction preserve ggplot2's
 previous last plot. Comparisons accept `newpage` and `vp` during printing for
 composition in grid viewports. Adjustment subtitles fall back to node

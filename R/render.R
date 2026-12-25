@@ -236,6 +236,13 @@
   min(sqrt((a[, 1L] + t * d[, 1L] - point[1L])^2 + (a[, 2L] + t * d[, 2L] - point[2L])^2))
 }
 
+# Station radii in mm: half of `node_size`, or more where the style lets a
+# station grow with its arrows in or out (`degree`).
+.metro_station_radius <- function(degree, node_size, scaling) switch(scaling,
+  none = rep(node_size / 2, length(degree)),
+  degree = pmax(node_size / 2, 0.55 * degree),
+  capped = pmax(node_size / 2, pmin(0.55 * degree, 0.75 * node_size)))
+
 .metro_outside_bounds <- function(x, y, radius, bounds) {
   !is.finite(x) | !is.finite(y) |
     x - radius < bounds[1L] - 1e-8 | x + radius > bounds[2L] + 1e-8 |
@@ -1617,10 +1624,7 @@ makeContent.metrodag_grob <- function(x)
   outgoing <- table(factor(e$from[!duplicated(e$edge_id)], levels = n$node))
   style <- if (is.null(cfg$style)) metro_style() else cfg$style
   degree <- pmax(as.numeric(incoming), as.numeric(outgoing))
-  radius <- switch(style$station_scaling,
-    none = rep(cfg$node_size / 2, length(degree)),
-    degree = pmax(cfg$node_size / 2, 0.55 * degree),
-    capped = pmax(cfg$node_size / 2, pmin(0.55 * degree, 0.75 * cfg$node_size)))
+  radius <- .metro_station_radius(degree, cfg$node_size, style$station_scaling)
   stroke <- if (is.null(style$outline_width)) max(0.32, cfg$line_width * 0.8) else style$outline_width
   if (is.null(e$width)) e$width <- rep(cfg$line_width, nrow(e))
   gp_text <- grid::gpar(fontsize = cfg$label_size * 72.27 / 25.4,
@@ -1691,9 +1695,8 @@ makeContent.metrodag_grob <- function(x)
           x$headers$label[i], x$headers$label[j]))
     }
   }
-  # A single-column export should not inherit two-column line lengths.
   if (!is.null(cfg$label_wrap)) {
-    wrap <- min(cfg$label_wrap, max(12L, floor(width / (cfg$label_size * 3.5))))
+    wrap <- .metro_label_characters(cfg, width)
     # Character counts alone do not account for wide glyphs or larger fonts.
     fit <- function(labels) vapply(labels, .metro_wrap_text, character(1),
       width = max(1, diff(bounds[1:2]) - 0.8), gp = gp_text, USE.NAMES = FALSE)

@@ -217,11 +217,14 @@ test_that("a label off the page is text_bounds, and one past the margin but on t
 test_that("the advice for a label off the page follows the edge that it crosses", {
   p <- function(nudge) metro_dag(metrodag_examples("chain"), legend = FALSE, label_nudge = nudge)
   advice <- ", shorten the label, or move it inwards with label_nudge."
-  # On a page of 120 x 40 mm the height limits the drawing, which leaves
-  # more than 20 mm beside it on either side. The label of D, moved 60 mm to
-  # the right, runs off the right edge. A wider page gives it room, while a
-  # taller one enlarges the drawing and carries the label further off.
-  right <- p(list(D = c(60, 0)))
+  # With five units above and below the chain, which a short page would
+  # otherwise trim, the height limits the drawing on a page of 120 x 40 mm.
+  # That leaves more than 20 mm beside it on either side. The label of D,
+  # moved 60 mm to the right, runs off the right edge. A wider page gives it
+  # room, while a taller one enlarges the drawing and carries the label
+  # further off.
+  right <- suppressMessages(p(list(D = c(60, 0))) +
+    ggplot2::scale_y_continuous(expand = ggplot2::expansion(add = 5)))
   report <- diagnose_metro_dag(right, width = 120, height = 40)
   expect_lt(report$panels$width, 80)
   issue <- .text_issues(report)

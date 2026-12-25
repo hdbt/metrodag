@@ -36,9 +36,16 @@
 #' casings stable across reordered equivalent inputs. Stored grid routes
 #' remain unchanged.
 #'
-#' Default padding is smaller beside the causal direction than at its ends
-#' when the drawing spans at least four transverse grid units. Thin chains and
-#' singleton drawings retain the same padding on all sides.
+#' The default padding is five grid units at the ends of the causal direction
+#' and two beside it. Drawings that span fewer than four grid units across
+#' that direction, such as chains, get more beside it. A down or up drawing
+#' of this kind has five units on all sides. A right or left one has from two
+#' to five beside it: what its labels, and a legend on its left or right, need
+#' at the width of the figure, and up to five where the page is taller than
+#' the figure needs or the legend is inside the panel. A position scale added
+#' to the plot sets its own padding: with
+#' `ggplot2::scale_y_continuous(expand = ggplot2::expansion(add = 5))`, a right
+#' or left drawing has five units beside it.
 #'
 #' `plot()` and `ggplot2::autoplot()` of a layout call this function with
 #' their other arguments; `plot()` also prints the plot.
@@ -414,14 +421,20 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   # space on its sides.
   padding <- c(5, 5)
   side <- if (layout$direction %in% c("left", "right")) 2L else 1L
-  # Keep the existing breathing room for thin chains and singleton drawings.
-  # Their aspect ratio and room for large stations depend on that padding.
-  if (diff(range(limits[[c("x", "y")[side]]])) >= 4) padding[side] <- 2
+  # Thin drawings, such as chains and single stations, have the same room on
+  # all sides. Beside a horizontal one it is fitted to the labels once the
+  # width of the figure is known (.metro_fit_padding()). A vertical one keeps
+  # it: with less room beside it, the figure would be taller.
+  thin <- diff(range(limits[[c("x", "y")[side]]])) < 4
+  if (!thin) padding[side] <- 2
   # Rows are spread by the aspect ratio of the coordinates, so the layout, its
   # metrics and its 45-degree grid stay as they are. Only the distances
   # between rows change: the padding above and below them keeps its size.
   padding[2L] <- padding[2L] / row_spacing
   extent <- (c(diff(range(limits$x)), diff(range(limits$y))) + 2 * padding) * c(1, row_spacing)
+  expand <- lapply(padding, function(units) ggplot2::expansion(mult = 0, add = units))
+  if (thin && side == 2L)
+    attr(expand[[2L]], "metrodag_side") <- list(most = padding[2L], row_spacing = row_spacing)
   config$row_spacing <- row_spacing
   # Horizontal drawings may be advised to spread their rows, if they have
   # several (.metro_wider_rows()).
@@ -432,10 +445,8 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
       data = nodes, mapping = ggplot2::aes(x = x, y = y), inherit.aes = FALSE,
       params = list(nodes = nodes, edges = e, config = config,
         headers = if (is.null(headers)) NULL else headers$data)) +
-    do.call(ggplot2::scale_x_continuous, c(list(expand = ggplot2::expansion(mult = 0, add = padding[1L])),
-      .metro_header_scale(headers, "x"))) +
-    do.call(ggplot2::scale_y_continuous, c(list(expand = ggplot2::expansion(mult = 0, add = padding[2L])),
-      .metro_header_scale(headers, "y"))) +
+    do.call(ggplot2::scale_x_continuous, c(list(expand = expand[[1L]]), .metro_header_scale(headers, "x"))) +
+    do.call(ggplot2::scale_y_continuous, c(list(expand = expand[[2L]]), .metro_header_scale(headers, "y"))) +
     ggplot2::coord_equal(ratio = row_spacing, clip = "off") +
     ggplot2::theme_void(base_size = 9, base_family = family) +
     ggplot2::theme(plot.background = ggplot2::element_rect(fill = background, colour = NA),
@@ -751,6 +762,11 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
     paste(.metro_numeric_orphans(lines, function(s) nchar(s) <= width), collapse = "\n")
   }, character(1)), collapse = "\n")
 }
+
+# The characters that a label may have on a line in a panel `panel` mm wide:
+# a single-column figure should not have the line lengths of a wide one.
+.metro_label_characters <- function(cfg, panel)
+  min(cfg$label_wrap, max(12L, floor(panel / (cfg$label_size * 3.5))))
 
 # Word starts inside an identifier: a capital after a lowercase letter that
 # follows a letter or digit ("intraGame", "HbA1cBaseline") or after a number

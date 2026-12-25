@@ -85,7 +85,9 @@ test_that("automatic sizing follows fixed and themed panel proportions", {
   skip_if_not_installed("svglite")
   p <- metro_dag(igraph::make_ring(12, directed = TRUE, circular = FALSE),
     labels = FALSE, legend = FALSE)
-  for (change in list(ggplot2::coord_fixed(ratio = 3, clip = "off"),
+  # A row of stations without labels has two units above and below it, so only
+  # a large ratio makes its panel tall.
+  for (change in list(ggplot2::coord_fixed(ratio = 9, clip = "off"),
       ggplot2::theme(aspect.ratio = 1))) {
     q <- suppressMessages(p + change)
     report <- diagnose_metro_dag(q, width = 180, device = "svg")
