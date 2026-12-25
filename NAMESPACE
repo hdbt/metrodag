@@ -2,6 +2,7 @@
 
 S3method("+",metrodag_comparison)
 S3method(autoplot,metrodag_layout)
+S3method(drawDetails,metrodag_cover_probe)
 S3method(drawDetails,metrodag_text_probe)
 S3method(drawDetails,metrodag_text_report)
 S3method(grid.draw,metrodag_comparison)

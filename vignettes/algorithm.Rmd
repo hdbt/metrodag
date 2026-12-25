@@ -495,7 +495,8 @@ also costs more when another arrow runs between it and its station, cutting
 it off, and when it passes within 1.5 mm of a route without touching it;
 farther rings cost more, so that clearance moves a label only a little.
 `diagnose_metro_dag()` reports labels left cut off more than 7 mm from their
-station as `label_association`.
+station as `label_association`, and labels left nearer another station than
+their own as an error of that type, which stops an export.
 Placement is
 checked against the final trimmed routes, their stroke widths and filled
 arrowheads, and recomputed on resizing and export. Some crowded figures cannot fit all labels;

@@ -194,7 +194,8 @@ test_that("gallery 01's crowded comparison at 120 mm advises one column", {
   # test-row-spacing.R).
   association <- advised$message[advised$type == "label_association"][1L]
   expect_true(endsWith(association, paste("Increase the export width, use fewer columns (`ncol = 1`),",
-    "spread the rows (`row_spacing = 1.5`), shorten labels, or use label_nudge.")))
+    "spread the rows (`row_spacing = 1.5`), draw codes with a key (`codes = TRUE`), shorten labels, or use",
+    "label_nudge.")))
   route <- advised$message[advised$type == "label_route"][1L]
   expect_true(endsWith(route, paste("Increase the export width, use fewer columns (`ncol = 1`),",
     "spread the rows (`row_spacing = 1.5`), or shorten labels.")))

@@ -314,8 +314,8 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   if (!is.null(record$config)) {
     config <- record$config
     config$diagnostic_panel <- NA_character_
-    if (!is.null(legend)) legend <- .metro_measure_text(legend, record, .metro_text_item(record, "legend", config))
-    if (!is.null(key)) key <- .metro_measure_text(key, record, .metro_text_item(record, "key", config))
+    if (!is.null(legend)) legend <- .metro_measure_item(legend, record, "legend", config)
+    if (!is.null(key)) key <- .metro_measure_item(key, record, "key", config)
   }
   interleave <- function(n) {
     value <- grid::unit(rep(gap, 2L * n - 1L), "mm")

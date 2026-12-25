@@ -80,13 +80,14 @@ script, can be drawn wrongly by some devices, without an error. The base
 `pdf()` and `postscript()` devices draw such characters as dots or similar
 characters. On Windows and macOS, the Cairo devices that `save_metro_dag()`
 uses for PDF and EPS files draw a character that the font lacks as an empty
-box, and draw right-to-left text reversed. metrodag warns about such text,
-and `diagnose_metro_dag()` lists it as `text_glyph`:
+box, and draw right-to-left text reversed. `save_metro_dag()` does not write a
+figure with a character that is certain to be lost, metrodag warns about other
+such text, and `diagnose_metro_dag()` lists both as `text_glyph`:
 
 ```{r glyphs, eval = FALSE}
 subscripts <- metro_dag(edges, labels = c(X = "X\u2081", Y = "Y\u2082"))
-save_metro_dag("subscripts.pdf", subscripts)  # warns where the font lacks them
-save_metro_dag("subscripts.svg", subscripts)  # svglite: no warning
+save_metro_dag("subscripts.pdf", subscripts)  # stops where the font lacks them
+save_metro_dag("subscripts.svg", subscripts)  # svglite draws them
 ```
 
 Save such figures as SVG with svglite or as PNG with ragg, which fall back to

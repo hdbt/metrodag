@@ -31,7 +31,9 @@ test_that("the help page documents every issue type", {
   expect_setequal(listed, types)
   expect_false(anyDuplicated(listed) > 0L)
   severity <- sub("^.*\\((error|warning)\\)$", "\\1", rows)
-  expect_true(all(severity[startsWith(listed, "label_")] == "warning"))
+  # Of the label types, only a label at another station than its own stops an
+  # export.
+  expect_identical(listed[startsWith(listed, "label_") & severity == "error"], "label_association")
   expect_true(all(severity[startsWith(listed, "edge_") | startsWith(listed, "station_")] == "error"))
   # diagnose_metro_dag() raises no size error: its `height` speaks of min_size.
   tagged <- function(x, tag) Filter(function(y) identical(attr(y, "Rd_tag"), tag), x)

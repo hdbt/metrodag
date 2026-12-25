@@ -2,10 +2,11 @@
 # message: the base pdf() and postscript() convert it to a single-byte
 # encoding, and the Cairo devices of an R without Pango (R for Windows and
 # macOS) draw a character that their font lacks as an empty box and do not
-# shape text. Figures drawn on them warn about such text. The device test,
-# and the test of which characters a font has, are replaced here so that the
-# warning can be checked on every platform, whatever its fonts; svglite draws
-# the files, as it needs no fonts for these characters to be measured without
+# shape text. Figures drawn on them warn about such text, and an export stops
+# if it is certain that a character would be lost. The device test, and the
+# test of which characters a font has, are replaced here so that the warning
+# can be checked on every platform, whatever its fonts; svglite draws the
+# files, as it needs no fonts for these characters to be measured without
 # warnings.
 
 .glyph_chain <- .test_once(function() layout_metro_dag(metrodag_examples("chain")))
@@ -143,6 +144,81 @@ test_that("each text is checked in its own font for characters that need no shap
   glyph_message(plot_metro_dag(layout, rank_labels = c("Wave \u2160", "W2", "W3", "W4"), labels = labels[1L],
     legend = FALSE, family = "Full", fontface = "italic"))
   expect_setequal(calls, c("Full 3", "Full 2"))
+})
+
+test_that("an export refuses characters that the font lacks, and writes them as drawn on request", {
+  skip_if_not_installed("svglite")
+  # The font of "Latin" has no character outside Latin-1; others are not known.
+  .without_fallback(glyphs = function(codes, family, face = 1L)
+    if (family == "Latin") rep(FALSE, length(codes)))
+  testthat::local_mocked_bindings(.metro_check_family = function(...) invisible(TRUE), .package = "metrodag")
+  figure <- function(label, family = "Latin") plot_metro_dag(.glyph_chain(), labels = c(A = label), legend = FALSE,
+    family = family)
+  file <- tempfile(fileext = ".svg")
+  on.exit(unlink(file), add = TRUE)
+  writeLines("existing", file)
+  error <- expect_error(save_metro_dag(file, figure("X\u2081"), width = 120), class = "metrodag_render_error")
+  expect_match(conditionMessage(error), paste("^The cairo_pdf\\(\\) device draws characters that its font lacks as",
+    "empty boxes: \"\u2081\" \\(U\\+2081\\)\\. Choose a `family` whose font has them"))
+  expect_identical(c(error$issues$type, error$issues$severity), c("text_glyph", "error"))
+  expect_identical(readLines(file), "existing")
+  warning <- expect_warning(save_metro_dag(file, figure("X\u2081"), width = 120, on_error = "warn"),
+    class = "metrodag_render_warning")
+  expect_match(conditionMessage(warning), paste("1 drawing problem at this size; the figure was drawn as it is",
+    "(on_error = \"warn\"). First: The cairo_pdf() device"), fixed = TRUE)
+  expect_true(any(grepl("\u2081", readLines(file, warn = FALSE, encoding = "UTF-8"), fixed = TRUE)))
+  # A character may be drawn well in a font that cannot be checked, and
+  # reversed text loses none: both are exported with a warning.
+  for (p in list(figure("X\u2081", "Other"), figure("\u05e9\u05dc\u05d5\u05dd")))
+    expect_warning(save_metro_dag(file, p, width = 120), class = "metrodag_render_warning")
+  # So is any character in a figure that is printed.
+  grDevices::pdf(NULL, width = 120 / 25.4, height = 3)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  .without_conversion_check()
+  printed <- NULL
+  withCallingHandlers(print(figure("X\u2081", "sans")), warning = function(w) {
+    if (inherits(w, "metrodag_render_warning")) printed <<- rbind(printed, w$issues)
+    invokeRestart("muffleWarning")
+  })
+  expect_identical(c(printed$type, printed$severity), c("text_glyph", "warning"))
+})
+
+test_that("an export on the base pdf() device refuses only characters that it cannot convert", {
+  .without_conversion_check()
+  testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
+  # Whether R says so depends on the platform's iconv(), which may put a
+  # similar character or a question mark in place of one that the encoding
+  # lacks without a word.
+  says <- function(text) {
+    failed <- FALSE
+    withCallingHandlers(grid::convertWidth(grid::stringWidth(text), "mm"), warning = function(w) {
+      failed <<- TRUE
+      invokeRestart("muffleWarning")
+    })
+    failed
+  }
+  old <- grDevices::pdf.options()$encoding
+  on.exit(grDevices::pdf.options(encoding = old), add = TRUE)
+  file <- tempfile(fileext = ".pdf")
+  on.exit(unlink(file), add = TRUE)
+  # A Polish letter is in the second encoding, and a Chinese one in neither.
+  for (encoding in c("ISOLatin1", "ISOLatin2")) for (label in c("\u0142", "\u4e2d")) {
+    grDevices::pdf.options(encoding = encoding)
+    grDevices::pdf(NULL)
+    lost <- says(label)
+    # Characters that the encoding has are not lost, nor is one in a font
+    # that the device does not have, as nothing can be said about it.
+    expect_identical(.metro_unconverted(utf8ToInt(label), "sans", 1L), lost, info = paste(encoding, label))
+    expect_false(.metro_unconverted(utf8ToInt("\u00e9"), "sans", 1L))
+    expect_false(.metro_unconverted(utf8ToInt(label), "No such family", 1L))
+    expect_false(.metro_unconverted(integer(), "sans", 1L))
+    grDevices::dev.off()
+    p <- plot_metro_dag(.glyph_chain(), labels = c(A = label), legend = FALSE)
+    issues <- diagnose_metro_dag(p, width = 120)$issues
+    expect_identical(issues$severity[issues$type == "text_glyph"], if (lost) "error" else "warning",
+      info = paste(encoding, label))
+    if (encoding == "ISOLatin2" && label == "\u0142") expect_false(lost)
+  }
 })
 
 test_that("the font of a text grob is read by the full names of its fields", {
@@ -542,8 +618,9 @@ test_that("a figure in a font that has its characters exports without the warnin
   on.exit(unlink(file), add = TRUE)
   chinese <- plot_metro_dag(layout, labels = c(B = "\u672a\u6765"), legend = FALSE, family = "Microsoft YaHei")
   expect_no_warning(save_metro_dag(file, chinese, width = 140))
+  # Arial lacks them, so the export stops.
   arial <- plot_metro_dag(layout, labels = c(B = "\u672a\u6765"), legend = FALSE)
-  warning <- expect_warning(save_metro_dag(file, arial, width = 140), class = "metrodag_render_warning")
-  expect_match(conditionMessage(warning), paste("The cairo_pdf() device draws characters that its font lacks as",
+  error <- expect_error(save_metro_dag(file, arial, width = 140), class = "metrodag_render_error")
+  expect_match(conditionMessage(error), paste("The cairo_pdf() device draws characters that its font lacks as",
     "empty boxes: \"\u672a\" (U+672A) and \"\u6765\" (U+6765)."), fixed = TRUE)
 })

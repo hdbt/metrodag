@@ -222,11 +222,14 @@
 #'   Text that runs off the page, such as a legend wider than a small
 #'   preview, is drawn as it is: printing only warns about it, whatever
 #'   `on_error`, and [save_metro_dag()] stops for it unless given
-#'   `on_error = "warn"`, which writes it unmarked. Printing a patchwork
+#'   `on_error = "warn"`, which writes it unmarked. The same holds for a
+#'   label nearer another station than its own, for characters that the
+#'   device loses, and for a legend over the drawing. Printing a patchwork
 #'   composition checks only the labels of its MetroDAG plots, except a
-#'   plot placed with [as_metro_grob()], which checks all its own text.
-#'   Check the composition's other text with [diagnose_metro_dag()] (see
-#'   `text_bounds` there).
+#'   plot placed with [as_metro_grob()], which checks all its own text and
+#'   its legend.
+#'   Check the composition's other text and its legends with
+#'   [diagnose_metro_dag()] (see `text_bounds` and `legend_overlap` there).
 #' @param row_spacing Vertical distance between the rows of the drawing,
 #'   relative to the default of 1, which draws routes at 45 degrees. Labels
 #'   in a narrow figure often lack room between its rows: `row_spacing = 1.5`

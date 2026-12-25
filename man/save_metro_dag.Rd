@@ -60,15 +60,18 @@ cannot be edited or searched, and a warning says so.}
 \item{path}{Optional existing directory in which to save \code{filename}.}
 
 \item{on_error}{\code{"stop"} (the default) refuses to write a figure that cannot
-fit every arrow and station, or whose text runs off the page: a title,
+fit every arrow and station; one whose text runs off the page: a title,
 subtitle, caption, legend, rank header, axis title, axis label, tag or
-label; \code{"warn"} writes what fits,
+label; and one with a label at another station than its own, with
+characters that the device loses, or with a legend over the drawing.
+\code{"warn"} writes what fits,
 marked in one corner (for example "Incomplete: 2 arrows not drawn"),
-and warns. Text that runs off the page is written as it is drawn and is
-not marked. Printing only warns about such text, and printing a
+and warns. Text, labels and legends are written as they are drawn, and a
+figure with no other problem is not marked. Printing only warns about
+them, and printing a
 patchwork composition checks only the labels of its MetroDAG plots,
 except a plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}}, which checks all its own
-text.}
+text and its legend.}
 }
 \value{
 Invisibly, the output filename.
@@ -78,7 +81,7 @@ Writes a MetroDAG plot, layout, comparison or patchwork composition to a
 PDF, SVG, EPS, PNG or TIFF file at a journal width, with an automatic
 height by default. Labels, titles and arrow clearances are fitted again on
 the export device. A figure that cannot fit every arrow and station, or
-whose text runs off the page, stops the export with an informative error
+that would mislead its readers, stops the export with an informative error
 and leaves any existing file unchanged, unless \code{on_error = "warn"}.
 }
 \details{
@@ -99,7 +102,12 @@ gives a size checked by drawing in its \code{min_size}. An export whose text
 runs off the page stops too, naming the text and the edge it crosses
 (\code{text_bounds} in \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}): any text around the panel, such
 as titles, legends, the key of \code{codes}, rank headers, axes and tags, or a
-label.
+label. So do a label that is nearer another station than its own
+(\code{label_association}), a character that the device is certain to lose, such
+as one that the font lacks (\code{text_glyph}), and a legend that covers a
+station, label or arrow, as one drawn inside the panel can
+(\code{legend_overlap}). Where several problems stop an export, the error counts
+them and gives the most serious one.
 Coordinate and scale limits must retain the complete graph.
 Fanned attachments that enter their own source or destination station are
 also rejected, with an \code{edge_endpoint} issue in \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}.

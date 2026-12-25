@@ -222,10 +222,18 @@
   format(spacing, decimal.mark = "."))
 
 # What gives crowded labels room besides a larger figure or shorter text, as
-# the middle of a list of advice: "" when nothing does.
-.metro_label_advice <- function(cfg) paste0(c(
+# the middle of a list of advice: "" when nothing does. With `codes`, also to
+# draw codes in place of the labels, where that shortens them.
+.metro_label_advice <- function(cfg, codes = FALSE) paste0(c(
   if (!is.null(cfg$fewer_columns)) paste0(.metro_columns_advice(cfg$fewer_columns), ", "),
-  if (!is.null(cfg$wider_rows)) paste0(.metro_rows_advice(cfg$wider_rows), ", ")), collapse = "")
+  if (!is.null(cfg$wider_rows)) paste0(.metro_rows_advice(cfg$wider_rows), ", "),
+  if (codes && isTRUE(cfg$shorter_codes)) "draw codes with a key (`codes = TRUE`), "), collapse = "")
+
+# Whether codes would shorten the labels of the nodes `n`: in a plot that
+# has none, that metrodag lays out with room for their key (`cfg$keyed` says
+# whether the plot has one), and with a label longer than a code.
+.metro_shorter_codes <- function(cfg, n) !is.null(cfg$keyed) && is.null(n$code) &&
+  any(nchar(n$label, allowNA = TRUE) > .metro_code_length, na.rm = TRUE)
 
 .metro_point_polyline_distance <- function(point, xy) {
   if (nrow(xy) < 2L) return(sqrt(sum((xy[1L, ] - point)^2)))
@@ -282,18 +290,19 @@
 # from its station by another arrow is reported.
 .metro_cut_off_rim <- 7
 
-# Labels that read as another station's: label i is nearer station k than its
-# own station ("nearer"), nearer station k than k's own label ("closer"), or
-# cut off from its station by the arrow from -> to ("cut off"): the stroke of
-# an arrow that neither starts nor ends at the station crosses the line from
-# the station centre to the nearest point of the label, and the label is more
-# than 7 mm from the station's rim. Readers look for a label's station on its
-# side of the lines, so a label far beyond a route reads as a stray. Placed
-# just beyond a route one lane from its station, such as a mediator's bypass,
-# a label lands in the second or third ring of slots (up to about 6 mm from
-# the rim), in line with its station, and still reads as its own; diagonal
-# slots of that ring and farther rings start at about 8.5 mm. Cut-offs need
-# the drawn `edges`. .place_labels() uses the same threshold.
+# Labels that may read as another station's: label i is nearer station k than
+# its own station ("nearer", with the nearest such station first), nearer
+# station k than k's own label ("closer"), or cut off from its station by the
+# arrow from -> to ("cut off"): the stroke of an arrow that neither starts nor
+# ends at the station crosses the line from the station centre to the nearest
+# point of the label, and the label is more than 7 mm from the station's rim.
+# Readers look for a label's station on its side of the lines, so a label far
+# beyond a route reads as a stray. Placed just beyond a route one lane from
+# its station, such as a mediator's bypass, a label lands in the second or
+# third ring of slots (up to about 6 mm from the rim), in line with its
+# station, and still reads as its own; diagonal slots of that ring and farther
+# rings start at about 8.5 mm. Cut-offs need the drawn `edges`.
+# .place_labels() uses the same threshold.
 .metro_label_ambiguity <- function(nodes, boxes, radius, tolerance = 0.5,
   edges = NULL, line_width = 0) {
   none <- data.frame(node = character(), other_node = character(), relation = character(),
@@ -310,6 +319,7 @@
       relation = relation, from = from, to = to)
   for (i in active) {
     nearer <- setdiff(which(.metro_nearer(rim[i, ], rim[i, i], tolerance)), i)
+    nearer <- nearer[order(rim[i, nearer])]
     closer <- setdiff(active[.metro_nearer(rim[i, active], rim[cbind(active, active)], tolerance)], i)
     closer <- setdiff(closer, nearer)
     if (length(nearer)) add(i, "nearer", nodes$node[nearer])
@@ -1578,6 +1588,7 @@ makeContent.metrodag_grob <- function(x)
   # (.metro_label_advice()).
   cfg$fewer_columns <- .metro_fewer_columns(cfg, c(width, height))
   cfg$wider_rows <- .metro_wider_rows(cfg, c(width, height))
+  cfg$shorter_codes <- .metro_shorter_codes(cfg, n)
   if (!is.null(cfg$diagnostic_state)) {
     state <- cfg$diagnostic_state
     state$dimensions <- stats::setNames(grDevices::dev.size("in") * 25.4, c("width", "height"))
@@ -1661,10 +1672,13 @@ makeContent.metrodag_grob <- function(x)
   runs <- rbind(.metro_text_runs(n$label, gp_text[["fontfamily"]], gp_text[["font"]]),
     if (!isTRUE(text$blank)) .metro_text_runs(x$headers$label, header_family, gp_header[["font"]]),
     cfg$figure_text)
+  # An export stops only for a character that is certainly lost.
   glyphs <- .metro_missing_glyphs(runs, cfg$diagnostic_state)
   if (!is.null(glyphs)) {
+    severity <- .metro_export_severity(cfg)
+    if (severity == "error" && !.metro_loses_glyphs(glyphs, runs)) severity <- "warning"
     glyphs <- .metro_glyph_message(glyphs)
-    report("text_glyph", "warning", glyphs$message, suggestion = glyphs$suggestion)
+    report("text_glyph", severity, glyphs$message, suggestion = glyphs$suggestion)
   }
   # Only margins from the final theme can extend the safe label area. When a
   # raw panel grob is drawn on its own, stay within that panel conservatively.
@@ -2049,7 +2063,7 @@ makeContent.metrodag_grob <- function(x)
     # The edges of the page that these labels cross say what helps them.
     crossed <- colnames(crossing)[colSums(crossing[off, , drop = FALSE] > .metro_text_tolerance) > 0L]
     advice <- .metro_text_advice("label", cfg, crossed)
-    report("text_bounds", .metro_text_severity(cfg), paste0(.metro_text_crossing(sprintf("The label of %s",
+    report("text_bounds", .metro_export_severity(cfg), paste0(.metro_text_crossing(sprintf("The label of %s",
       label_nodes[off][1L]), crossing[which(off)[1L], ]),
       if (sum(off) > 1L) sprintf("; %d labels are affected", sum(off)) else "", ". ", advice),
       node = label_nodes[off], suggestion = advice)
@@ -2069,18 +2083,29 @@ makeContent.metrodag_grob <- function(x)
       if (obscured$other_node[1L] == obscured$node[1L]) "its own station" else
         paste("station", obscured$other_node[1L])), obscured$node),
     node = obscured$node, other_node = obscured$other_node)
+  # A label nearer another station than its own names the wrong variable, and
+  # an export refuses it. One that is only nearer a station than that
+  # station's own label, or cut off from its station by an arrow, can still
+  # be read right, so it is a warning.
   ambiguous <- .metro_label_ambiguity(n, placement$boxes, radius, edges = label_edges,
     line_width = cfg$line_width)
-  if (nrow(ambiguous)) report("label_association", "warning", sprintf(
-    "The label of %s %s; readers may attach it to the wrong variable. %s, %sshorten labels, or use label_nudge.",
-    ambiguous$node[1L], switch(ambiguous$relation[1L],
-      nearer = sprintf("is nearer station %s than its own station", ambiguous$other_node[1L]),
-      closer = sprintf("is nearer station %s than that station's own label", ambiguous$other_node[1L]),
-      sprintf("is cut off from its station by arrow %s",
-        .metro_arrow_text(ambiguous$from[1L], ambiguous$to[1L]))),
-    size_advice(), room),
-    node = ambiguous$node, other_node = ambiguous$other_node,
-    from = ambiguous$from, to = ambiguous$to)
+  room <- .metro_label_advice(cfg, codes = TRUE)
+  misplaced <- ambiguous$relation == "nearer"
+  for (rows in split(ambiguous, factor(misplaced, levels = c(TRUE, FALSE)))) if (nrow(rows)) {
+    severity <- if (rows$relation[1L] == "nearer") .metro_export_severity(cfg) else "warning"
+    affected <- length(unique(rows$node))
+    report("label_association", severity, sprintf(
+      "The label of %s %s; %s to the wrong variable. %s, %sshorten labels, or use label_nudge.",
+      rows$node[1L], switch(rows$relation[1L],
+        nearer = sprintf("is nearer station %s than its own station", rows$other_node[1L]),
+        closer = sprintf("is nearer station %s than that station's own label", rows$other_node[1L]),
+        sprintf("is cut off from its station by arrow %s",
+          .metro_arrow_text(rows$from[1L], rows$to[1L]))),
+      if (affected > 1L) sprintf("%d labels are affected, and readers may attach them", affected) else
+        "readers may attach it",
+      size_advice(), room),
+      node = rows$node, other_node = rows$other_node, from = rows$from, to = rows$to)
+  }
   pairs <- .station_overlap_pairs(n, radius, stroke / 2)
   if (nrow(pairs)) {
     distance <- sqrt((n$x[pairs[, 1L]] - n$x[pairs[, 2L]])^2 + (n$y[pairs[, 1L]] - n$y[pairs[, 2L]])^2)
@@ -2139,6 +2164,18 @@ makeContent.metrodag_grob <- function(x)
     if (length(target)) cfg$diagnostic_state$min_size <-
       .metro_larger_size(cfg$diagnostic_state$min_size, target)
   }
+  # How much room a misplaced label needs shows only once it is drawn larger:
+  # `larger` is the next size for diagnose_metro_dag() to try, not an estimate.
+  if (!is.null(cfg$diagnostic_state) && any(misplaced)) {
+    target <- .metro_needed_size(cfg, c(width, height), 1.05)
+    if (length(target)) cfg$diagnostic_state$larger <-
+      .metro_larger_size(cfg$diagnostic_state$larger, target)
+  }
+  labels <- cbind(placement$centers[, 1L] - sizes[, 1L] / 2, placement$centers[, 1L] + sizes[, 1L] / 2,
+    placement$centers[, 2L] - sizes[, 2L] / 2, placement$centers[, 2L] + sizes[, 2L] / 2)
+  rownames(labels) <- n$node
+  .metro_record_drawing(cfg, n, radius, stroke / 2, label_edges, label_heads, labels[active, , drop = FALSE],
+    c(width, height))
   if (!is.null(cfg$diagnostic_state))
     cfg$diagnostic_state$routes[[cfg$diagnostic_panel]] <-
       cbind(panel = rep(as.character(cfg$diagnostic_panel), nrow(routes)), routes)

@@ -56,7 +56,9 @@ with its default \code{units = "mm"}. print() states it in the call's units,
 rounded up to a tenth of a centimetre or inch, with the millimetres
 alongside. When automatic height was limited to 220 mm and a taller
 figure would fit, min_size includes the height it needs. The estimate is
-checked by rendering at that size and grown until the figure fits; it is
+checked by rendering at that size and grown until the figure fits, by
+about a tenth at a time where only labels at the wrong station are left;
+it is
 NULL when no size up to that search fits or no estimate is available, as
 for patchwork compositions. An empty issues table means
 no conflicts were detected; it does not prove an optimal layout.
@@ -64,8 +66,9 @@ no conflicts were detected; it does not prove an optimal layout.
 \description{
 Renders a figure privately on the device that \code{\link[=save_metro_dag]{save_metro_dag()}} would use,
 at its intended size, and collects station, edge and label conflicts,
-geometry outside the visible figure or clipped panel, and text that runs off
-the page. No file is saved or replaced. This is a rendering check, not a
+geometry outside the visible figure or clipped panel, legends that cover
+the drawing, and text that runs off the page or that the device cannot
+draw. No file is saved or replaced. This is a rendering check, not a
 causal identification check.
 }
 \details{
@@ -91,7 +94,8 @@ registers normally and remains the last plot for a later \code{ggsave()}.
 \section{Issue types}{
 
 Each row of \code{issues} has one of these \code{type} values, given here with its
-severity. Errors stop \code{\link[=save_metro_dag]{save_metro_dag()}} and set \code{ok} to FALSE; warnings
+severity, or with the more serious one where a type can have both. Errors
+stop \code{\link[=save_metro_dag]{save_metro_dag()}} and set \code{ok} to FALSE; warnings
 do neither. Sizes refer to the export width and height. The \code{suggestion}
 column names the dimension that limits the figure when it is known, except
 for \code{text_bounds}, where it names the width for text off the left or right
@@ -157,52 +161,42 @@ draws, checks only the labels of its MetroDAG plots, each panel warning
 on its own, as do \code{grid.draw()} and \code{ggsave()} of a composition whose
 last plot is another plot. A plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}} is the
 exception: it checks all its own text, as it does when printed alone.
-\item \code{arrowhead_overlap} (warning): the arrowheads of \code{from} -> \code{node} and
-\code{other_node} -> \code{node} overlap, outlines included. Arrivals are spread
-up to one arrowhead width apart around a station as far as their routes
-reach without an S-shaped bend; this reports a station with more
-arrivals from one side than its rim can part, or with wide routes.
-Enlarge the station with \code{node_size} or
-\code{metro_style(station_scaling = "degree")}. Several arrivals sharing one
-direction may need a much larger station: a six-parent star clears only
-from \code{node_size = 8}. Another export size can clear the warning or
-cause it, and thinner routes or shorter arrowheads help only
-occasionally.
-\item \code{label_overlap} (warning): the labels of \code{node} and \code{other_node}
-overlap. Increase the export size, shorten labels, or move one with
-\code{label_nudge}.
-\item \code{label_route} (warning): the label of \code{node} crosses the arrow \code{from} ->
-\code{to}. Increase the export size, spread the rows with \code{row_spacing},
-shorten labels, draw \code{codes} in their place, or move it with
-\code{label_nudge}.
-\item \code{label_station} (warning): the label of \code{node} overlaps the station
-\code{other_node}, which may be its own. Increase the export size, shorten
-labels, or move it with \code{label_nudge}.
-\item \code{label_bounds} (warning): the label of \code{node} extends beyond the figure
-margin but stays on the page; a label that runs off the page is
-\code{text_bounds}. Increase the export size, shorten labels, or move it
-with \code{label_nudge}.
-\item \code{label_association} (warning): the label of \code{node} is nearer the station
-\code{other_node} than its own, or nearer than that station's own label; or
-the label is more than 7 mm from its station and the arrow \code{from} ->
-\code{to}, which neither starts nor ends at \code{node}, runs between them and
-cuts it off (\code{other_node} is then missing). A label just beyond a route
-one lane from its station, such as a mediator's bypass, still reads as
-its own and is not reported. Increase the export size, shorten labels,
-or move it with \code{label_nudge}.
-\item \code{rank_header_overlap} (warning): neighbouring rank headers overlap.
-Shorten \code{rank_labels}, break them over lines with \code{"\\n"}, or increase
-the width.
-\item \code{codes_dropped} (warning): the plot has \code{codes}, but patchwork or
-\code{ggplot2::ggplotGrob()} draws it, without the key that explains them, so
-its stations have their labels instead. Place the plot with
-\code{patchwork::wrap_elements(full = as_metro_grob(p))}.
-\item \code{text_glyph} (warning): a label, title, legend entry or rank header has
+\item \code{label_association} (error): the label of \code{node} is nearer the station
+\code{other_node} than its own, so readers may take it for that station's.
+Nothing is left out of the drawing, and \code{on_error = "warn"}, printing
+and drawing in any other way treat it as they do \code{text_bounds}. It is
+always a warning for a label that can still be read right: one nearer
+\code{other_node} than that station's own label, or one more than 7 mm from
+its station and cut off from it by the arrow \code{from} -> \code{to}, which
+neither starts nor ends at \code{node} (\code{other_node} is then missing). A
+label just beyond a route one lane from its station, such as a
+mediator's bypass, still reads as its own and is not reported. Increase
+the export size, spread the rows with \code{row_spacing}, shorten labels,
+draw \code{codes} in their place, or move it with \code{label_nudge}.
+\item \code{legend_overlap} (error): a legend covers a station or label, \code{node}, or
+the arrow \code{from} -> \code{to}, as one drawn inside the panel with
+\code{ggplot2::theme(legend.position = "inside")} can, or a label moved with
+\code{label_nudge} runs over a legend beside the panel; \code{message} names what
+the legend covers. The legend's text, its keys and its backgrounds that
+have a fill count, not the gaps between them, which an arrow can cross
+in full view. It is treated as \code{text_bounds} is: nothing is left out of
+the drawing, and a plot that is not exported reports it as a warning.
+Move the legend to free room, or draw it below the panel with
+\code{ggplot2::theme(legend.position = "bottom")}. In a patchwork composition
+that patchwork's \code{print()} method draws, and in a figure drawn from
+\code{ggplot2::ggplotGrob()}, it is checked only for a plot placed with
+\code{\link[=as_metro_grob]{as_metro_grob()}}.
+\item \code{text_glyph} (error): a label, title, legend entry or rank header has
 characters outside Latin-1, such as subscript digits or Chinese, Hebrew
-or Arabic script, that the device may draw wrongly; \code{message} names
-them and says what the device does with them. The base \code{pdf()} and
-\code{postscript()} devices convert text to a single-byte encoding and draw
-other characters as dots or similar characters: on Windows, "X"
+or Arabic script, that the device loses or may draw wrongly; \code{message}
+names them and says what the device does with them. It is an error only
+where a character is certain to be lost: one that the font lacks, where
+the font can be checked, or one that a base device says it cannot
+convert. For a character that the device may draw wrongly, for text drawn
+reversed or with its letters not joined, and in a plot that is not
+exported, it is a warning. The base \code{pdf()} and \code{postscript()} devices
+convert text to a single-byte encoding and draw other characters as dots
+or similar characters: on Windows, "X"
 followed by a subscript one becomes "X1", and R does not warn. Save with
 \code{\link[=save_metro_dag]{save_metro_dag()}}, which uses Cairo, with the limits below in R for
 Windows and macOS, or as SVG with svglite or as PNG with ragg; in R
@@ -236,6 +230,38 @@ know the theme that draws them: their characters are named whatever the
 font. A plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}}, as in
 \code{patchwork::wrap_elements(full = as_metro_grob(p))}, has its titles and
 legend entries checked too, and its rank headers in their own font.
+\item \code{arrowhead_overlap} (warning): the arrowheads of \code{from} -> \code{node} and
+\code{other_node} -> \code{node} overlap, outlines included. Arrivals are spread
+up to one arrowhead width apart around a station as far as their routes
+reach without an S-shaped bend; this reports a station with more
+arrivals from one side than its rim can part, or with wide routes.
+Enlarge the station with \code{node_size} or
+\code{metro_style(station_scaling = "degree")}. Several arrivals sharing one
+direction may need a much larger station: a six-parent star clears only
+from \code{node_size = 8}. Another export size can clear the warning or
+cause it, and thinner routes or shorter arrowheads help only
+occasionally.
+\item \code{label_overlap} (warning): the labels of \code{node} and \code{other_node}
+overlap. Increase the export size, shorten labels, or move one with
+\code{label_nudge}.
+\item \code{label_route} (warning): the label of \code{node} crosses the arrow \code{from} ->
+\code{to}. Increase the export size, spread the rows with \code{row_spacing},
+shorten labels, draw \code{codes} in their place, or move it with
+\code{label_nudge}.
+\item \code{label_station} (warning): the label of \code{node} overlaps the station
+\code{other_node}, which may be its own. Increase the export size, shorten
+labels, or move it with \code{label_nudge}.
+\item \code{label_bounds} (warning): the label of \code{node} extends beyond the figure
+margin but stays on the page; a label that runs off the page is
+\code{text_bounds}. Increase the export size, shorten labels, or move it
+with \code{label_nudge}.
+\item \code{rank_header_overlap} (warning): neighbouring rank headers overlap.
+Shorten \code{rank_labels}, break them over lines with \code{"\\n"}, or increase
+the width.
+\item \code{codes_dropped} (warning): the plot has \code{codes}, but patchwork or
+\code{ggplot2::ggplotGrob()} draws it, without the key that explains them, so
+its stations have their labels instead. Place the plot with
+\code{patchwork::wrap_elements(full = as_metro_grob(p))}.
 \item \code{render_warning} (warning): the device or ggplot2 warned while drawing;
 \code{message} gives the warning. Check the plot scales, device options and
 dimensions.

@@ -204,11 +204,11 @@ test_that("a label off the page is text_bounds, and one past the margin but on t
   expect_match(issue$message, "^The label of Y runs [0-9.]+ mm past the right edge of the page\\.")
   expect_match(issue$suggestion, "label_nudge", fixed = TRUE)
   expect_false("Y" %in% report$issues$node[report$issues$type == "label_bounds"])
-  # Over a legend beside the drawing, the label reaches past the figure
+  # Above a legend beside the drawing, the label reaches past the figure
   # margin but stays on the page.
-  over <- metro_dag(.text_causal(), exposure = "X", outcome = "Y",
-    style = metro_style(legend_position = "right"), label_nudge = list(Y = c(30, 0)))
-  report <- diagnose_metro_dag(over, width = 150)
+  above <- metro_dag(.text_causal(), exposure = "X", outcome = "Y",
+    style = metro_style(legend_position = "right"), label_nudge = list(Y = c(30, 20)))
+  report <- diagnose_metro_dag(above, width = 150)
   expect_true(report$ok)
   expect_identical(nrow(.text_issues(report)), 0L)
   expect_identical(report$issues$node[report$issues$type == "label_bounds"], "Y")

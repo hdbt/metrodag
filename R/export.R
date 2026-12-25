@@ -241,6 +241,41 @@
   c(list(device = device), found)
 }
 
+# Whether the current device loses a character of `found`, from
+# .metro_missing_glyphs() for the text runs `runs`, for certain, so that an
+# export stops: a character that the font lacks, or one that a base device
+# cannot convert to its encoding (.metro_unconverted()). It is not certain
+# for a character whose font could not be checked, nor for one that a base
+# device converts: under another encoding than Latin-1, or in a CID-keyed
+# family such as "Japan1", it draws the character itself. Text that is
+# reversed or not joined loses no character.
+.metro_loses_glyphs <- function(found, runs) length(found$lacks) > 0L ||
+  (length(found$encoding) > 0L && names(grDevices::dev.cur()) %in% c("pdf", "postscript") &&
+    any(vapply(split(runs, list(runs$family, runs$face), drop = TRUE), function(group)
+      .metro_unconverted(intersect(found$encoding, .metro_beyond_latin1(group$text)), group$family[1L],
+        group$face[1L]), logical(1))))
+
+# Whether the current device, a base pdf() or postscript(), says that it
+# cannot convert one of the characters `codes` in the font of the family
+# `family` and the face `face`. It then draws a dot in its place, and warns
+# as soon as it measures the character, or stops where R is told to
+# (_R_CHECK_MBCS_CONVERSION_FAILURE_). A font in which it does not measure
+# "M" without a warning says nothing about the characters.
+.metro_unconverted <- function(codes, family, face) {
+  if (!length(codes)) return(FALSE)
+  fails <- function(text) {
+    failed <- FALSE
+    tryCatch(withCallingHandlers(grid::convertWidth(grid::stringWidth(text), "mm"), warning = function(w) {
+      failed <<- TRUE
+      invokeRestart("muffleWarning")
+    }), error = function(e) failed <<- TRUE)
+    failed
+  }
+  grid::pushViewport(grid::viewport(gp = grid::gpar(fontfamily = family, fontface = face)))
+  on.exit(grid::popViewport())
+  !fails("M") && any(vapply(intToUtf8(codes, multiple = TRUE), fails, logical(1)))
+}
+
 # What a device without font fallback does with each kind of character of
 # .metro_missing_glyphs().
 .metro_glyph_problems <- c(
@@ -252,7 +287,7 @@
   shaped = paste("may not join or reorder letters, or place marks, as scripts such as Devanagari need, in",
     "any font"))
 
-# The warning and the suggestion for `found`, from .metro_missing_glyphs():
+# The message and the suggestion for `found`, from .metro_missing_glyphs():
 # what the device does with the characters, and what draws them correctly.
 .metro_glyph_message <- function(found) {
   kinds <- intersect(names(.metro_glyph_problems), names(found)[lengths(found) > 0L])
@@ -1272,8 +1307,9 @@
 # it draws none, and the text drawn around it, which it checks for characters
 # that the device may not draw (.metro_missing_glyphs()). Given a `record`
 # (.metro_text_record()), the titles, legends, key and rank headers are
-# measured where they are drawn (.metro_probe_table()), and the record keeps
-# the configuration of the first MetroDAG panel as `config`.
+# measured where they are drawn (.metro_probe_table()), the panels record
+# what they draw (.metro_record_drawing()), and the record keeps the
+# configuration of the first MetroDAG panel as `config`.
 .metro_configure_gtable <- function(table, plot, size = NULL, fixed = NULL, comparison = NULL,
   text = NULL, record = NULL) {
   margin <- ggplot2::calc_element("plot.margin", ggplot2::theme_get() + plot$theme)
@@ -1310,6 +1346,7 @@
       grob$config$header_text <- header_text(grob$config)
       grob$config$figure_text <- figure_text
       grob$config$keyed <- "key" %in% table$layout$name || isTRUE(comparison$keyed)
+      grob$config$figure_record <- record
       if (is.null(config)) config <<- grob$config
     }
     if (inherits(grob, "gTree"))

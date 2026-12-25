@@ -220,7 +220,7 @@ test_that("a comparison panel keeps a label off its neighbours when its own stat
   # 9 mm from D, beside H, where it reads as H's. The label must
   # go elsewhere, over no station but its own. In both panels the reflow
   # puts it on three lines below X and M, where it still reads as theirs and
-  # as I's; this test allows that.
+  # as I's, so an export is refused at this width.
   # No slot in these panels reads as D's without covering D itself, whatever
   # the other labels do. I and H stand 7.7 mm below and above D, and X as far
   # to its right, with their arrows in between. That leaves the strip between
@@ -253,12 +253,25 @@ test_that("a comparison panel keeps a label off its neighbours when its own stat
   # A panel is counted as soon as it starts to draw. An error while its
   # labels are placed is recorded as an issue and leaves no label to check.
   expect_identical(nrow(report$panels), 2L)
+  # Labels at other stations are the only errors: every arrow and station fits.
   issues <- report$issues
-  expect_identical(issues$message[issues$severity == "error"], character())
+  expect_identical(unique(issues$type[issues$severity == "error"]), "label_association")
   association <- issues[issues$type == "label_association" & issues$node == "D", ]
   expect_identical(intersect(association$other_node, c("H", "S")), character())
   station <- issues[issues$type == "label_station" & issues$node == "D", ]
   expect_identical(setdiff(station$other_node, "D"), character())
+  # An export refuses the figure, and min_size is a width at which every
+  # label reads as its own, found by drawing the figure a little wider.
+  file <- tempfile(fileext = ".pdf")
+  on.exit(unlink(file), add = TRUE)
+  error <- expect_error(suppressWarnings(save_metro_dag(file, p, width = 120)), class = "metrodag_render_error")
+  expect_match(conditionMessage(error), paste("The label of [XDM] is nearer station [A-Z] than its own station; 3",
+    "labels are affected, and readers may attach them to the wrong variable\\."))
+  expect_false(file.exists(file))
+  expect_named(report$min_size, "width")
+  expect_gt(report$min_size[["width"]], 120)
+  expect_lte(report$min_size[["width"]], 150)
+  expect_true(diagnose_metro_dag(p, width = report$min_size[["width"]], device = "pdf")$ok)
 })
 
 test_that("gallery 01's comparison at 120 mm has room for every label in one column", {
@@ -358,8 +371,9 @@ test_that("the reflow narrows one label when narrowing all of them together does
   # D, and the labels of X and M cross arrows or read as other stations'.
   # Narrowing the three labels together makes things worse, so the reflow
   # used to leave all three as they were. D's label on three lines alone
-  # lies beside D. Drawn on base pdf(), for the reason given in the
-  # comparison test above.
+  # lies beside D. Those of X and M, still at other stations, are the only
+  # errors. Drawn on base pdf(), for the reason given in the comparison test
+  # above.
   testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
   example <- .metro_gallery_examples[[1L]]
   roles <- example[intersect(names(example), c("exposure", "outcome", "adjusted", "unobserved"))]
@@ -369,7 +383,7 @@ test_that("the reflow narrows one label when narrowing all of them together does
   report <- diagnose_metro_dag(p, width = 120, device = "pdf")
   expect_identical(nrow(report$panels), 2L)
   issues <- report$issues
-  expect_identical(issues$message[issues$severity == "error"], character())
+  expect_identical(unique(issues$type[issues$severity == "error"]), "label_association")
   expect_identical(issues$message[grepl("^label_", issues$type) & issues$node %in% "D"], character())
 })
 
