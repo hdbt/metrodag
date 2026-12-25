@@ -220,8 +220,10 @@
 #' If no version is free of problems, the one with the fewest is returned with
 #' a warning. If in none of them every arrow and station fits, as in a dense
 #' DAG in a narrow column, the function stops with an error. Both name the
-#' closest version, what is wrong with it and the size that it needs. A plot
-#' made with `on_error = "warn"` is returned with a warning in either case.
+#' closest version and what is wrong with it. The size that an error gives is
+#' an estimate, as in [save_metro_dag()]; the `min_size` of
+#' [diagnose_metro_dag()] is checked by drawing. A plot made with
+#' `on_error = "warn"` is returned with a warning in either case.
 #'
 #' Whether a label fits depends on the fonts of the drawing device, so give the
 #' `device` in which the figure will be saved. For a figure that must look the

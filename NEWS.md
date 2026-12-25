@@ -153,9 +153,9 @@ These changes alter some figures that 0.3.0 drew.
   fewer columns. Of 20 labelled DAGs at 85 mm, 2 have no such problem as drawn
   and 17 have none once fitted: 5 of these need wider rows, 4 need smaller
   labels too, and 6 need codes. The other 3 have too little room for their
-  arrows at that width, so the function stops and gives the width that they
-  need. A fit takes a few seconds for most DAGs, and up to about half a minute
-  for one of 20 variables.
+  arrows at that width, so the function stops and estimates the width that
+  they need, as an export does. A fit takes a few seconds for most DAGs, and
+  up to about half a minute for one of 20 variables.
 - `metro_dag()`, `plot_metro_dag()` and `compare_metro_dags()` have a new
   argument `row_spacing`: the distance between the rows of the drawing,
   relative to the default of 1. A single-column figure often has too little
