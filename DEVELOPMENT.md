@@ -147,6 +147,50 @@ give it, with the CRAN page as the citation's URL. The package was retitled
 after 0.3.0, so `CITATION.cff` and the README cite 0.3.0 under the title that it
 has on CRAN and in the DOI record.
 
+## 2026-12-25 — settings that fit a figure to a column
+
+`row_spacing`, `label_size` and `codes` make most labelled DAGs readable at
+85 mm, but which of them a figure needs could only be found by trying.
+`fit_metro_dag()` tries them. It changes no layout and has no estimate of its
+own: every version is drawn as an export would draw it, and the checks of
+`diagnose_metro_dag()` decide. 27 DAGs of 3 to 20 variables were drawn at 85 mm
+as PDF with each of these settings:
+
+| Settings | DAGs without errors and label problems |
+|:--|--:|
+| As drawn | 6 |
+| `row_spacing` 1.5 / 2 | 9 / 11 |
+| `label_size = 2.5` | 8 |
+| `label_size = 2.5`, `row_spacing` 1.5 / 2 | 12 / 16 |
+| `codes = TRUE` | 19 |
+| `codes = TRUE`, `row_spacing` 1.5 / 2 | 23 / 23 |
+| `codes = TRUE`, `row_spacing = 1.5`, `node_size = 2` | 24 |
+
+The choices:
+
+- The order is that of what a setting costs the reader: a taller figure,
+  smaller type, then a key to look codes up in. Trying codes first would be
+  quicker and would replace labels that fit. The order reaches the same 23
+  DAGs, 16 of them with their labels at the stations, with 3.4 drawings each
+  on average.
+- Smaller stations are not tried. They helped one DAG of the 27, and their size
+  is part of a figure's style.
+- Rows are spread only in drawings that run right or left. Of 17 drawings that
+  run down, 9 had no label problem as drawn, 7 with rows 1.5 times as far
+  apart, 14 with 7 pt labels and 17 with codes.
+- Smaller labels start at the widest rows that did best and go back to the
+  closest that are as good, so that a figure is no taller than it must be.
+  Codes leave arrows as they are, so they start at the closest rows that give
+  the arrows room, which the drawings with labels have already shown.
+- Arrowheads that overlap count as a problem, because an export warns about
+  them. Only the rows can part them, so smaller labels and codes are not tried
+  for them alone.
+- The settings are changed in the finished plot, not in a new call, so that
+  titles, themes, scales and highlighted paths stay (`R/fit.R`). The result has
+  to draw what a new call would: in 102 pairs of exports, of plots and
+  comparisons with and without additions, the two SVG files were identical,
+  and `test-fit-settings.R` compares five such pairs.
+
 ## 2026-12-25 — exports that refuse misleading figures
 
 `save_metro_dag()` stopped only for figures that are visibly incomplete:

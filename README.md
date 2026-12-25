@@ -41,6 +41,8 @@ journal column width. The page runs the CRAN release of metrodag.
 - **Publication Export**: `save_metro_dag()` writes PDF, SVG, EPS, PNG and TIFF
   at journal column widths (`"single"`, `"1.5"`, `"double"`), with automatic
   height and text measured on the export device
+- **Narrow Columns**: `fit_metro_dag()` finds settings with which a figure
+  fits a column width, without changing its layout (development version)
 - **Fixed Geometry, Several Analyses**: reuse one layout across exposures,
   outcomes and adjustment sets; `compare_metro_dags()` aligns the views in
   panels of equal physical size with a single legend
@@ -167,6 +169,12 @@ Renders privately on the export device and lists station, edge and label
 conflicts, including geometry outside the visible figure. Diagnose on the
 device you export to: text is measured on that device.
 
+### `fit_metro_dag()`
+Finds settings with which a figure fits a column width (development version). It
+draws the rows further apart, then sets the labels in 7 pt type, then replaces
+them with codes and a key, and stops at the first version that exports without
+a problem. The layout stays the same.
+
 ### `check_metro_adjustment()` and `highlight_paths()`
 With the optional dagitty package, check whether the chosen set meets the
 adjustment criterion for a total effect under the assumed graph, and emphasise
@@ -241,6 +249,15 @@ The codes are the node names if these are short, and numbers otherwise; give
 your own with `codes = c(X = "PA")`. The help page `?metro_dag` describes
 `codes` and `row_spacing`.
 
+`fit_metro_dag()` finds such settings for you (development version). It draws
+the figure with one setting after another, codes last, returns the first version
+that fits, and says which settings it used:
+
+```r
+fitted <- fit_metro_dag(total, width = "single")
+save_metro_dag("fitted.pdf", fitted, width = "single")
+```
+
 ## Common Adjustments
 
 | Need | Argument / function |
@@ -266,6 +283,7 @@ your own with `codes = c(X = "PA")`. The help page `?metro_dag` describes
 | Name the ranks, such as survey waves | `rank_labels = c("Baseline", "Wave 1", "Wave 2")` |
 | Distinguish display categories | `node_groups = list("Socioeconomic factors" = "C")` |
 | Single- or double-column figure | `save_metro_dag("dag.pdf", p, width = "single")` or `"double"` |
+| Settings with which a figure fits a column (development version) | `fit_metro_dag(p, width = "single")` |
 | Room for labels in a narrow figure | `label_size = 2.5` for 7 pt text, and `row_spacing = 1.5` (development version) |
 | Short codes at the stations, with their labels in a key (development version) | `codes = TRUE`, or your own as `codes = c(X = "PA")` |
 | Vector output for a journal | `.pdf`, `.svg`, or `.eps` filename |

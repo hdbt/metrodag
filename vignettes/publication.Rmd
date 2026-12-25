@@ -377,6 +377,23 @@ Codes need little room between the rows, but arrows may need more: if the
 export stops because an arrow lacks room, add `row_spacing = 1.5` here too, and
 if it still stops, export the figure at 120 mm.
 
+`fit_metro_dag()` goes through these settings for you. It draws the figure as it
+is, then with wider rows, then with smaller labels, and only then with codes,
+and returns the first version in which every arrow fits and no label meets
+anything else. Here it starts from the same DAG with the default settings:
+
+```{r single-column-fit}
+fitted <- fit_metro_dag(metro_dag(attr(column, "metrodag_layout")),
+  width = "single")
+attr(fitted, "metrodag_fit")
+```
+
+The message gives the settings, and the table lists every version drawn, with
+the number of its problems. The layout stays as it is, and so does everything
+added to the plot, such as a title. Copy the settings into the call that draws
+the figure: text is a little wider in some fonts than in others, so on another
+computer the function may choose others.
+
 ## When a figure does not fit
 
 `save_metro_dag()` does not write a figure that cannot draw every arrow and
@@ -420,6 +437,9 @@ diagnose_metro_dag(stacked, width = "single")$ok
 save_metro_dag("analyses-column.pdf", stacked, path = figure_dir,
   width = "single")
 ```
+
+`fit_metro_dag(side_by_side, width = "single")` stacks the panels as well: for a
+comparison it tries fewer columns before any other setting.
 
 `save_metro_dag()` also refuses a figure whose text runs off the page: any
 text around the panel, such as titles, legends, the key of `codes`, rank
@@ -532,7 +552,7 @@ either); the last three rows have no issue type of their own.
 | A custom layout has a collapsed route | `edge_zero_length` | Recompute the layout from the graph |
 | Drawing stopped with an error | `render_error` | Read `message`, and check added layers, scales and device options |
 | Labels overlap | `label_overlap` | Increase the width, use concise labels, or allow automatic wrapping |
-| A label touches an arrow or a station | `label_route`, `label_station` | Spread the rows with `row_spacing`, inspect a small `label_nudge` at the final size, shorten the label, or draw `codes` with a key |
+| A label touches an arrow or a station | `label_route`, `label_station` | Let `fit_metro_dag()` find settings, or spread the rows with `row_spacing`, inspect a small `label_nudge` at the final size, shorten the label, or draw `codes` with a key |
 | An arrow cuts a label off from its station, or another station is nearer it than that station's own label | `label_association` | Shorten the label or give the figure more space; a nudge helps only where there is room |
 | A label extends beyond the figure margin | `label_bounds` | Increase the export size, shorten the label, or move it inwards with `label_nudge` |
 | Arrowheads overlap at a busy station | `arrowhead_overlap` | Enlarge the station with `node_size` or `metro_style(station_scaling = "degree")` |

@@ -81,3 +81,11 @@
 # Whether skip_on_cran() skips, by the rule of the installed testthat.
 .test_on_cran <- function()
   inherits(tryCatch(testthat::skip_on_cran(), condition = identity), "skip")
+
+# The causal example with long labels, which crowd a single column. Shared by
+# test-fit.R and test-fit-settings.R.
+.test_fit_layout <- .test_once(function() layout_metro_dag(metrodag_examples("causal")))
+.test_fit_labels <- c(U = "Childhood circumstances", C = "Educational attainment", S = "Smoking history",
+  X = "Physical activity", M = "Systolic blood pressure", Y = "Cardiovascular disease")
+.test_fit_plot <- function(..., layout = .test_fit_layout()) plot_metro_dag(layout, labels = .test_fit_labels,
+  exposure = "X", outcome = "Y", adjusted = c("C", "S"), unobserved = "U", ...)

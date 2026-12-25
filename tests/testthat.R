@@ -8,15 +8,15 @@ if (isTRUE(as.logical(Sys.getenv("NOT_CRAN")))) {
   # tidygraph objects, examples and their seeded random graphs, diagnostics,
   # analysis views, causal safety, components, styles and the checks of their
   # arguments, compositions, export (paths, units, scale and keeping an
-  # existing figure when an export fails), the half-grid route pass, stored
-  # layouts and the messages for common mistakes. Their exhaustive loops, and
-  # the full routing and rendering regression suite, run with NOT_CRAN=true in
-  # GitHub CI.
+  # existing figure when an export fails), fitting a figure to a width, the
+  # half-grid route pass, stored layouts and the messages for common
+  # mistakes. Their exhaustive loops, and the full routing and rendering
+  # regression suite, run with NOT_CRAN=true in GitHub CI.
   cran_tests <- c(
     "adjustment-views", "api-safety", "argument-checks", "causal-safety", "comparison-nudges", "components",
     "composition", "conventions", "crossing-input-regressions", "dagitty",
     "documentation-coverage",
-    "diagnostics", "examples", "export-path-scale-regressions",
+    "diagnostics", "examples", "export-path-scale-regressions", "fit",
     "ggdag-compatibility", "graph-inputs", "layout", "layout-cache", "node-groups",
     "route-resolution", "style", "tidygraph-compatibility", "user-errors",
     "waypoint-order-regressions", "wrap-generation-regressions"

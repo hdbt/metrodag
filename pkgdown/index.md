@@ -81,6 +81,8 @@ the drawing. The layout stays the same:
 <img src="views/labels-and-codes.svg" width="100%" alt="One DAG of alcohol use and coronary events drawn twice at 85 mm. Left, with labels at the stations: the label Systolic BP rise meets an arrow. Right, with codes = TRUE: one letter stands at each station, no text meets an arrow, and a key below the legend gives the label of each letter." loading="lazy" />
 
 Both drawings are 85 mm wide in print, with `row_spacing = 1.5`.
+`fit_metro_dag()` finds such settings for you: it tries wider rows, smaller
+labels and codes in turn, and returns the first version that fits the width.
 [Fit a single column](articles/publication.html#fit-a-single-column) shows the
 code and how to choose your own codes.
 

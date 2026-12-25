@@ -63,6 +63,7 @@ grid::grid.draw(g)
 Other functions to inspect and export figures: 
 \code{\link{count_crossings}()},
 \code{\link{diagnose_metro_dag}()},
+\code{\link{fit_metro_dag}()},
 \code{\link{layout_metrics}()},
 \code{\link{save_metro_dag}()}
 }

@@ -239,7 +239,7 @@
 #'   a tall figure shorter. Stations, arrowheads, labels and margins keep
 #'   their size. The stored layout does not change, so a layout reused from
 #'   a plot does not keep the spacing: give `row_spacing` again when drawing
-#'   from it.
+#'   from it. [fit_metro_dag()] finds a spacing for a given figure width.
 #' @param codes Draw a short code at each station and give the labels in a key
 #'   below the drawing. This is for dense DAGs in narrow figures, where full
 #'   labels meet arrows. TRUE uses the node names if all have at most four
@@ -263,7 +263,8 @@
 #'   stations keep their labels, with a warning. Place such a plot with
 #'   `patchwork::wrap_elements(full = as_metro_grob(p))`. A layout reused from
 #'   a plot does not keep the codes: give `codes` again when drawing from it.
-#'   FALSE, the default, or NULL draws the labels.
+#'   FALSE, the default, or NULL draws the labels. [fit_metro_dag()] draws
+#'   codes only where wider rows and smaller labels do not make a figure fit.
 #' @param ... Text options: `fontface` (`"plain"`, `"bold"`, `"italic"` or
 #'   `"bold.italic"`, or a number from 1 to 4), `lineheight` (a positive
 #'   number, default 1.05) and `colour` (or `color`; default the style's
@@ -416,40 +417,20 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   # Label room when the panel is drawn outside the MetroDAG print path, for
   # example by ggplotGrob() or patchwork: the plot's own default margins.
   config$label_margin_default <- grid::unit(rep(5, 4L), "mm")
-  # Include routing waypoints when training the panel, including excursions
-  # beyond the original node extent. Label selection happens at draw time.
-  limits <- rbind(nodes[, c("x", "y")], e[, c("x", "y")],
-    data.frame(x = e$xend, y = e$yend))
-  # Reserve label room at the ends of the causal direction, with less empty
-  # space on its sides.
-  padding <- c(5, 5)
-  side <- if (layout$direction %in% c("left", "right")) 2L else 1L
-  # Thin drawings, such as chains and single stations, have the same room on
-  # all sides. Beside a horizontal one it is fitted to the labels once the
-  # width of the figure is known (.metro_fit_padding()). A vertical one keeps
-  # it: with less room beside it, the figure would be taller.
-  thin <- diff(range(limits[[c("x", "y")[side]]])) < 4
-  if (!thin) padding[side] <- 2
-  # Rows are spread by the aspect ratio of the coordinates, so the layout, its
-  # metrics and its 45-degree grid stay as they are. Only the distances
-  # between rows change: the padding above and below them keeps its size.
-  padding[2L] <- padding[2L] / row_spacing
-  extent <- (c(diff(range(limits$x)), diff(range(limits$y))) + 2 * padding) * c(1, row_spacing)
-  expand <- lapply(padding, function(units) ggplot2::expansion(mult = 0, add = units))
-  if (thin && side == 2L)
-    attr(expand[[2L]], "metrodag_side") <- list(most = padding[2L], row_spacing = row_spacing)
+  limits <- .metro_drawing_limits(nodes, e)
+  room <- .metro_drawing_room(limits, layout$direction, row_spacing)
   config$row_spacing <- row_spacing
   # Horizontal drawings may be advised to spread their rows, if they have
   # several (.metro_wider_rows()).
-  config$rows <- side == 2L && diff(range(limits$y)) > 0
+  config$rows <- layout$direction %in% c("left", "right") && diff(range(limits$y)) > 0
   p <- ggplot2::ggplot(limits, ggplot2::aes(x = x, y = y)) +
     ggplot2::geom_blank() +
     ggplot2::layer(geom = .GeomMetroDag, stat = "identity", position = "identity",
       data = nodes, mapping = ggplot2::aes(x = x, y = y), inherit.aes = FALSE,
       params = list(nodes = nodes, edges = e, config = config,
         headers = if (is.null(headers)) NULL else headers$data)) +
-    do.call(ggplot2::scale_x_continuous, c(list(expand = expand[[1L]]), .metro_header_scale(headers, "x"))) +
-    do.call(ggplot2::scale_y_continuous, c(list(expand = expand[[2L]]), .metro_header_scale(headers, "y"))) +
+    do.call(ggplot2::scale_x_continuous, c(list(expand = room$expand[[1L]]), .metro_header_scale(headers, "x"))) +
+    do.call(ggplot2::scale_y_continuous, c(list(expand = room$expand[[2L]]), .metro_header_scale(headers, "y"))) +
     ggplot2::coord_equal(ratio = row_spacing, clip = "off") +
     ggplot2::theme_void(base_size = 9, base_family = family) +
     ggplot2::theme(plot.background = ggplot2::element_rect(fill = background, colour = NA),
@@ -478,10 +459,42 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   if (!is.null(edge_table)) attr(p, "metrodag_edge_style") <- edge_table
   if (length(layout$node_groups)) attr(p, "metrodag_node_groups") <- layout$node_groups
   if (!is.null(coded)) attr(p, "metrodag_codes") <- coded
-  attr(p, "metrodag_extent") <- extent
+  attr(p, "metrodag_extent") <- room$extent
   class(p) <- c("metrodag_plot", class(p))
   ggplot2::set_last_plot(p)
   p
+}
+
+# The points that the drawing of the stations `nodes` and the routes `edges`
+# reaches, in grid units: the panel is trained on them. They include the
+# waypoints of routes that leave the extent of the stations, but not the
+# labels, which are placed when the plot is drawn.
+.metro_drawing_limits <- function(nodes, edges) rbind(nodes[, c("x", "y")], edges[, c("x", "y")],
+  data.frame(x = edges$xend, y = edges$yend))
+
+# The room around a drawing that reaches `limits` and runs in `direction`,
+# with its rows `row_spacing` times as far apart as by default: the
+# expansions of its x and y scales (`expand`), and its width and height in
+# grid units with them (`extent`). Labels have room at the ends of the causal
+# direction, with less empty space on its sides.
+.metro_drawing_room <- function(limits, direction, row_spacing) {
+  padding <- c(5, 5)
+  side <- if (direction %in% c("left", "right")) 2L else 1L
+  # Thin drawings, such as chains and single stations, have the same room on
+  # all sides. Beside a horizontal one it is fitted to the labels once the
+  # width of the figure is known (.metro_fit_padding()). A vertical one keeps
+  # it: with less room beside it, the figure would be taller.
+  thin <- diff(range(limits[[c("x", "y")[side]]])) < 4
+  if (!thin) padding[side] <- 2
+  # Rows are spread by the aspect ratio of the coordinates, so the layout, its
+  # metrics and its 45-degree grid stay as they are. Only the distances
+  # between rows change: the padding above and below them keeps its size.
+  padding[2L] <- padding[2L] / row_spacing
+  expand <- lapply(padding, function(units) ggplot2::expansion(mult = 0, add = units))
+  if (thin && side == 2L)
+    attr(expand[[2L]], "metrodag_side") <- list(most = padding[2L], row_spacing = row_spacing)
+  list(expand = expand,
+    extent = (c(diff(range(limits$x)), diff(range(limits$y))) + 2 * padding) * c(1, row_spacing))
 }
 
 # Generic font families, which each device maps to a font of its own.

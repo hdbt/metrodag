@@ -143,6 +143,19 @@ These changes alter some figures that 0.3.0 drew.
 
 ## New features
 
+- The new function `fit_metro_dag()` finds settings with which a finished
+  figure fits a journal column, without changing its layout. It draws the
+  figure as it is, then with wider rows (`row_spacing`), then with 7 pt labels
+  (`label_size`), and only then with `codes`, each time as `save_metro_dag()`
+  would export it. It returns the first version in which every arrow fits, no
+  label meets anything else and no arrowheads overlap, and says which settings
+  to copy into the call that draws the figure. A comparison is first drawn in
+  fewer columns. Of 20 labelled DAGs at 85 mm, 2 have no such problem as drawn
+  and 17 have none once fitted: 5 of these need wider rows, 4 need smaller
+  labels too, and 6 need codes. The other 3 have too little room for their
+  arrows at that width, so the function stops and estimates the width that
+  they need, as an export does. A fit takes a few seconds for most DAGs, and
+  up to about half a minute for one of 20 variables.
 - `metro_dag()`, `plot_metro_dag()` and `compare_metro_dags()` have a new
   argument `row_spacing`: the distance between the rows of the drawing,
   relative to the default of 1. A single-column figure often has too little

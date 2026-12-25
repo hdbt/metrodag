@@ -355,7 +355,17 @@
     stop(structure(list(message = message, call = NULL,
       issues = do.call(rbind, state$issues)), class = c("metrodag_render_error", "error", "condition")))
   }
-  if (!length(state$issues)) return(invisible(result))
+  .metro_report_issues(state, limited, units, hint, nested)
+  invisible(result)
+}
+
+# Report the problems that `state` collected while a figure was drawn: those
+# that only make it harder to read as one warning, then the others as an
+# error or, if no panel with on_error = "stop" (`state$strict`) has any, as
+# another warning. `state$count` is the number of panels; for the other
+# arguments see .metro_draw_collected().
+.metro_report_issues <- function(state, limited = NULL, units = "mm", hint = "", nested = FALSE) {
+  if (!length(state$issues)) return(invisible(NULL))
   issues <- .metro_worst_first(unique(do.call(rbind, state$issues)))
   # A label near several stations, and a legend over several arrows, have a
   # row for each of them, but are one problem: the message says how many
@@ -375,7 +385,7 @@
   if (nrow(warned)) warning(structure(list(message = summary(warned, "drawing warning"),
     call = NULL, issues = warned), class = c("metrodag_render_warning", "warning", "condition")))
   errors <- issues[issues$severity == "error", , drop = FALSE]
-  if (!nrow(errors)) return(invisible(result))
+  if (!nrow(errors)) return(invisible(NULL))
   strict <- any(errors$panel %in% state$strict) || (anyNA(errors$panel) && length(state$strict) > 0L)
   stops <- strict && !nested
   # Labels, legends and other text are drawn as they are; only arrows and
@@ -402,7 +412,7 @@
     class = c(if (stops) c("metrodag_render_error", "error") else
       c("metrodag_render_warning", "warning"), "condition"))
   if (stops) stop(condition) else warning(condition)
-  invisible(result)
+  invisible(NULL)
 }
 
 # How a warning names a figure that grid draws as part of another grob, and
@@ -510,6 +520,39 @@
   "plot"
 }
 
+# Draw `plot` once, as save_metro_dag() would write it to `file` at this size
+# and with the further arguments `...`, and collect what is wrong with it
+# instead of raising it. The result is an environment with the `issues` found
+# (a list of data frames), the `dimensions` of the figure, its `panels` and
+# `routes`, the size it needs by the estimate of its panels (`min_size`),
+# and whether it would be written (`ok`).
+.metro_trial <- function(plot, file, width, height, units, dpi, ...) {
+  state <- new.env(parent = emptyenv())
+  state$issues <- list(); state$panels <- list(); state$routes <- list()
+  state$dimensions <- c(width = NA_real_, height = NA_real_)
+  diagnostic_plot <- .metro_diagnostic_plot(plot, state)
+  add_condition <- function(e, severity) {
+    issue <- .empty_metro_issues()
+    issue[1L, ] <- list(NA_character_, paste0("render_", severity), severity,
+      NA_character_, NA_character_, NA_character_, NA_character_,
+      conditionMessage(e), "Check the plot scales, device options and dimensions.")
+    state$issues[[length(state$issues) + 1L]] <- issue
+  }
+  tryCatch(withCallingHandlers(save_metro_dag(file, diagnostic_plot,
+    width = width, height = height, units = units, dpi = dpi, ...),
+    warning = function(w) { add_condition(w, "warning"); invokeRestart("muffleWarning") }),
+    error = function(e) add_condition(e, "error"))
+  state$ok <- !any(vapply(state$issues, function(i) any(i$severity == "error"), logical(1)))
+  state
+}
+
+# The `issues` of a trial (.metro_trial()) as one table without repeats.
+.metro_trial_issues <- function(state) {
+  issues <- if (length(state$issues)) unique(do.call(rbind, state$issues)) else .empty_metro_issues()
+  rownames(issues) <- NULL
+  issues
+}
+
 #' Diagnose a DAG at its intended publication size
 #'
 #' Renders a figure privately on the device that [save_metro_dag()] would use,
@@ -552,7 +595,8 @@
 #' number of columns as `ncol`. Where the width limits a left-to-right or
 #' right-to-left drawing and the figure can be taller, they also suggest a
 #' `row_spacing` for [plot_metro_dag()], as those of `edge_station` do if it
-#' clears the stations named.
+#' clears the stations named. [fit_metro_dag()] tries these and other settings
+#' in turn until a figure fits its width.
 #'
 #' * `station_overlap` (error): two stations, `node` and `other_node`,
 #'   overlap. Increase the export size or reduce `node_size`.
@@ -769,25 +813,7 @@ diagnose_metro_dag <- function(plot, width = 180, height = NULL, units = "mm",
   .metro_export_kind(plot, height)
   file <- tempfile(fileext = paste0(".", device))
   on.exit(unlink(file), add = TRUE)
-  run <- function(width, height, units) {
-    state <- new.env(parent = emptyenv())
-    state$issues <- list(); state$panels <- list(); state$routes <- list()
-    state$dimensions <- c(width = NA_real_, height = NA_real_)
-    diagnostic_plot <- .metro_diagnostic_plot(plot, state)
-    add_condition <- function(e, severity) {
-      issue <- .empty_metro_issues()
-      issue[1L, ] <- list(NA_character_, paste0("render_", severity), severity,
-        NA_character_, NA_character_, NA_character_, NA_character_,
-        conditionMessage(e), "Check the plot scales, device options and dimensions.")
-      state$issues[[length(state$issues) + 1L]] <- issue
-    }
-    tryCatch(withCallingHandlers(save_metro_dag(file, diagnostic_plot,
-      width = width, height = height, units = units, dpi = dpi, ...),
-      warning = function(w) { add_condition(w, "warning"); invokeRestart("muffleWarning") }),
-      error = function(e) add_condition(e, "error"))
-    state$ok <- !any(vapply(state$issues, function(i) any(i$severity == "error"), logical(1)))
-    state
-  }
+  run <- function(width, height, units) .metro_trial(plot, file, width, height, units, dpi, ...)
   # The size to try next for a figure that did not fit: the estimate of its
   # panels, or, when only labels at the wrong station are left, about a
   # tenth more, as nothing but a drawing shows how much room they need.
@@ -823,8 +849,7 @@ diagnose_metro_dag <- function(plot, width = 180, height = NULL, units = "mm",
     min_size <- grown[intersect(c("width", "height"), names(grown))]
     if (attempt == 4L) min_size <- NULL
   }
-  issues <- if (length(state$issues)) unique(do.call(rbind, state$issues)) else .empty_metro_issues()
-  rownames(issues) <- NULL
+  issues <- .metro_trial_issues(state)
   panels <- if (length(state$panels)) unique(do.call(rbind, state$panels)) else
     data.frame(panel = character(), width = numeric(), height = numeric())
   routes <- if (length(state$routes)) do.call(rbind, unname(state$routes)) else

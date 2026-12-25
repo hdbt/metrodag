@@ -15,7 +15,8 @@ output device so that exported figures remain legible at manuscript sizes.
 \details{
 Start with \code{\link[=metro_dag]{metro_dag()}} to draw a graph in one call, reuse its layout to
 compare analysis views with \code{\link[=compare_metro_dags]{compare_metro_dags()}}, check the figure at its
-intended size with \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}, and export it with
+intended size with \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} or fit it to a journal column with
+\code{\link[=fit_metro_dag]{fit_metro_dag()}}, and export it with
 \code{\link[=save_metro_dag]{save_metro_dag()}}. \code{\link[=metro_style]{metro_style()}} and the \code{edge_style} argument control
 appearance. The vignettes \code{vignette("metrodag")},
 \code{vignette("analysis-views")}, \code{vignette("publication")} and
@@ -42,9 +43,10 @@ kept for the R session, so trying other labels or styles is quick.
 \item Optionally check an adjustment set with \code{\link[=check_metro_adjustment]{check_metro_adjustment()}} and
 emphasise open paths with \code{\link[=highlight_paths]{highlight_paths()}} (both need dagitty).
 \item Check the figure with \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} at its final width and
-device, then export it with \code{\link[=save_metro_dag]{save_metro_dag()}}, or compose it with other
-plots through \code{\link[=as_metro_grob]{as_metro_grob()}}. \code{\link[=layout_metrics]{layout_metrics()}} and
-\code{\link[=count_crossings]{count_crossings()}} quantify the drawing.
+device. If its labels or arrows lack room there, \code{\link[=fit_metro_dag]{fit_metro_dag()}} finds
+settings with which it fits. Then export it with \code{\link[=save_metro_dag]{save_metro_dag()}}, or
+compose it with other plots through \code{\link[=as_metro_grob]{as_metro_grob()}}.
+\code{\link[=layout_metrics]{layout_metrics()}} and \code{\link[=count_crossings]{count_crossings()}} quantify the drawing.
 }
 }
 
