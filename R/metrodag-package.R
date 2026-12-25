@@ -14,6 +14,9 @@
 #' `vignette("analysis-views")`, `vignette("publication")` and
 #' `vignette("algorithm")` cover the workflow.
 #'
+#' To draw a DAG from DAGitty model code without installing R, use the web page
+#' <https://hdbt.github.io/metrodag-web/>, which runs metrodag in the browser.
+#'
 #' @section Workflow:
 #' 1. Supply a graph: an igraph or tidygraph object, a dagitty or ggdag DAG, a
 #'    two-column edge matrix, a data frame with `from` and `to` columns, or

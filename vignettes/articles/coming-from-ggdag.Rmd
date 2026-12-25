@@ -181,7 +181,9 @@ code: paste the code printed above into the Model code box of the web
 application and choose Update DAG. Its Causal effect identification and
 Testable implications panels then describe the same model, and Model > Publish
 on dagitty.net puts it online, which gives the kind of link that Tennant et al.
-mention.
+mention. To draw the figure without installing R, paste the same code into
+[metrodag in the browser](https://hdbt.github.io/metrodag-web/), which reads the
+roles written in the code and exports the figure at a journal column width.
 
 **Testable implications.** A DAG implies conditional independencies that data
 can contradict. `dagitty::impliedConditionalIndependencies()` lists them, and

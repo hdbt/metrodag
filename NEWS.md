@@ -502,6 +502,9 @@ These changes alter some figures that 0.3.0 drew.
 
 ## Documentation
 
+- The README, the documentation site, `?metrodag` and the article on coming
+  from ggdag or dagitty link to [metrodag in the browser](https://hdbt.github.io/metrodag-web/),
+  a web page that draws DAGitty model code without an R installation.
 - `?layout_metro_dag` and the algorithm vignette now say how the
   intermediate placement pass compares placements: by their routes after a
   half-grid refinement of the component, made only where
