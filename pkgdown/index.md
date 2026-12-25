@@ -71,6 +71,18 @@ labelled smoking and lung cancer diagram, explains the inputs, and checks the
 export. Install metrodag from CRAN with `install.packages("metrodag")`, or the
 development version with `remotes::install_github("hdbt/metrodag")`.
 
+## Fit long labels in a narrow column
+
+In a single journal column, long labels can run into arrows. Add `codes = TRUE`
+to draw a short code at each station instead and list the labels in a key below
+the drawing. The layout stays the same:
+
+<img src="views/labels-and-codes.svg" width="100%" alt="One DAG of alcohol use and coronary events drawn twice at 85 mm. Left, with labels at the stations: the label Systolic BP rise meets an arrow. Right, with codes = TRUE: one letter stands at each station, no text meets an arrow, and a key below the legend gives the label of each letter." loading="lazy" />
+
+Both drawings are 85 mm wide in print, with `row_spacing = 1.5`.
+[Fit a single column](articles/publication.html#fit-a-single-column) shows the
+code and how to choose your own codes.
+
 ## Gallery {#gallery}
 
 Six annotated teaching models, drawn with the default style; the
