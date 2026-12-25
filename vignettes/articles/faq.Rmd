@@ -185,6 +185,24 @@ check it at its final size with `diagnose_metro_dag()`, as the
 [publication guide](../articles/publication.html#when-a-figure-does-not-fit)
 shows, and export it without `on_error`.
 
+### Why does my drawing turn upside down when I change an arrow?
+
+A drawing and its mirror image have the same crossings, bends and lengths, so
+a single arrow can decide which of the two you get. Give the earlier plot or
+layout as `like`, and the new drawing is mirrored if that puts more of its
+variables in the order that they had. Here the arrow from socioeconomic
+background to lung cancer is left out:
+
+```{r like, fig.alt = "The smoking DAG without the arrow from socioeconomic background to lung cancer, drawn the same way up as with that arrow."}
+before <- metro_dag(fixed, labels = display_labels)
+after <- metro_dag(edges[-2, ], labels = display_labels, like = before)
+after
+```
+
+`like` only turns the drawing over. The layout is computed for the new graph,
+so stations can still move. To show several analyses of one graph, reuse its
+layout as under [Speed](#speed) instead: then nothing moves.
+
 ## Figures in R Markdown and Quarto
 
 ### Why does my figure have blank space above and below, or not fit?

@@ -402,7 +402,11 @@ passes of steps 19 and 20.
     lower price; drawings without crossings, or whose work exceeds the budget,
     are left as they are.
 21. Rotate the geometry to the requested direction. The stored geometry remains
-   monotone and preserves every original edge and its endpoints.
+   monotone and preserves every original edge and its endpoints. With `like`,
+   mirror it across the causal direction if more pairs of the nodes that it
+   shares with the earlier drawing then lie in the order that they have there;
+   if the nodes are undecided, the shared arrows decide. A mirrored layout has
+   the same crossings, bends and lengths.
 
 Refinement and metro path-cover ties use node names, and path colour indices
 follow the path-source name order. Reordering equivalent graph inputs therefore

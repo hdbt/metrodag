@@ -23,7 +23,8 @@
 #'   reused layout's groups; `list()` clears them. Put these arguments here,
 #'   rather than inside individual `views`.
 #' @param ... Layout arguments for graph input (`rank`, `layering`,
-#'   `ordering`, `sweeps`, `align`, `bidirected`; see [layout_metro_dag()]) and
+#'   `ordering`, `sweeps`, `align`, `bidirected`, `like`; see
+#'   [layout_metro_dag()]) and
 #'   shared appearance arguments for [plot_metro_dag()], including `style`,
 #'   `family`, `label_size`, `label_nudge`, `rank_labels`, `row_spacing` and
 #'   `codes`, whose key is drawn once, below the shared legend.

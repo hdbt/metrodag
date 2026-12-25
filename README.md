@@ -138,6 +138,8 @@ private waypoints before crossing reduction, routes use vertical and 45-degree
 segments that avoid unrelated nodes, and final passes remove bends and
 crossings that the arrows do not need. `rank` fixes temporal order, `align`
 keeps repeated measures on one row, and `direction` rotates the drawing.
+After you edit a graph, `like` keeps the new drawing the same way up as the
+earlier one.
 
 ### `compare_metro_dags()`
 Computes one layout and shows several analysis views of the same causal graph
@@ -216,6 +218,7 @@ check_metro_adjustment(total)
 |:---|:---|
 | Different orientation | `direction = "down"`, `"up"`, or `"left"` |
 | Mirror the drawing top to bottom, keeping its padding | `p + ggplot2::scale_y_reverse(expand = ggplot2::layer_scales(p)$y$expand)` |
+| Keep the drawing the same way up after editing the graph | `metro_dag(edited_graph, like = p)` |
 | Shorter display names | `labels = c(node_name = "Display name")` |
 | Preserve manual line breaks | `label_wrap = NULL` |
 | Black and white | `style = "monochrome"` |

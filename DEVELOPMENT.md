@@ -134,7 +134,7 @@ CRAN published 0.3.0, the first release, on 2026-12-19. Its CRAN DOI,
 after publication. `inst/CITATION`, `CITATION.cff` and the README citation
 give it, with the CRAN page as the citation's URL.
 
-## 2026-12-24 — room beside small drawings
+## 2026-12-24 — room beside small drawings, and edits that keep them upright
 
 A right or left drawing that spans fewer than four grid units had five units
 above and below it. A chain of four variables, one row of stations, was
@@ -170,6 +170,17 @@ The choices:
   legend, within the five units, because a key off the page stops the export.
   A legend inside the panel may stand in the room itself, so that drawing
   keeps five units.
+
+The search can end in either of two mirror images of a layout, and one arrow
+can decide which. In 39 removals of one arrow from five DAGs, 22 turned round
+more than half of the pairs of stations that were not level. `like` takes the
+drawing to match from the caller, so the layout of a graph still depends on
+nothing but the graph and its arguments (`R/orientation.R`). Every pair of
+nodes in both drawings counts the same, and the arrows in both decide a draw.
+No removal then turns round more than half of the pairs. The mirror image is
+made after the stored layout is fetched, so `like` is not part of its key.
+Packed components are mirrored together: a component that turns over on its
+own while the others stay upright is left as it is.
 
 ## 2026-12-23 — cheapest routes for arrows that cross
 

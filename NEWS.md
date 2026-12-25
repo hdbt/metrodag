@@ -155,6 +155,16 @@ These changes alter some figures that 0.3.0 drew.
   labels. In a drawing that runs down or up, a value below 1 makes a tall
   figure shorter. The layout and its metrics stay the same, and figures
   drawn without the argument do not change.
+- `metro_dag()`, `layout_metro_dag()` and `compare_metro_dags()` have a new
+  argument `like` for graphs that are still being edited. A layout and its
+  mirror image are equally good, so adding or removing a single arrow could
+  turn the whole drawing upside down. Give the earlier plot, comparison or
+  layout as `like`, and the new drawing is mirrored if more pairs of its
+  stations then lie in the order that they had. In 39 removals of one arrow
+  from five DAGs, 22 turned round more than half of the pairs of stations
+  that were not level; with `like` none does, and in the median removal every
+  pair keeps its order. Crossings, bends and lengths are the same with and
+  without `like`, and drawings made without it do not change.
 - Drawing a graph again with other labels, roles or styles is quick. The 20
   layouts used last are kept in memory for the rest of the R session, and
   `metro_dag()`, `compare_metro_dags()` and `layout_metro_dag()` use them when

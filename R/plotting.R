@@ -540,7 +540,8 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
 
 # Layout settings cannot change when an existing layout is drawn. Name them,
 # and any other unrecognised argument, instead of a generic message.
-.metro_layout_arguments <- c("direction", "rank", "layering", "ordering", "sweeps", "align", "bidirected")
+.metro_layout_arguments <- c("direction", "rank", "layering", "ordering", "sweeps", "align", "bidirected",
+  "like")
 
 # Names written for an argument, by the arguments they stand for, in order of
 # preference. A name is suggested only where its argument is taken.

@@ -39,7 +39,8 @@ reused layout's groups; \code{list()} clears them. Put these arguments here,
 rather than inside individual \code{views}.}
 
 \item{...}{Layout arguments for graph input (\code{rank}, \code{layering},
-\code{ordering}, \code{sweeps}, \code{align}, \code{bidirected}; see \code{\link[=layout_metro_dag]{layout_metro_dag()}}) and
+\code{ordering}, \code{sweeps}, \code{align}, \code{bidirected}, \code{like}; see
+\code{\link[=layout_metro_dag]{layout_metro_dag()}}) and
 shared appearance arguments for \code{\link[=plot_metro_dag]{plot_metro_dag()}}, including \code{style},
 \code{family}, \code{label_size}, \code{label_nudge}, \code{rank_labels}, \code{row_spacing} and
 \code{codes}, whose key is drawn once, below the shared legend.

@@ -8,7 +8,9 @@
 # Everything that can change a layout: the checked graph with its names, arrows
 # and attributes in their order (which include all that was read from a DAGitty
 # or ggdag object), the other arguments of layout_metro_dag() and the controls.
-# A new argument or option that changes layouts belongs here too.
+# A new argument or option that changes layouts belongs here too. `like` does
+# not: it mirrors a layout once it is fetched (R/orientation.R), so the layout
+# stored is the one without `like`.
 #
 # The key is a serialized copy, so that an edit by reference (as data.table
 # makes them) to a vector passed as `rank`, say, cannot reach a stored key.

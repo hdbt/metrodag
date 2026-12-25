@@ -147,8 +147,9 @@ test_that("each layout argument, and each layout control, has layouts of its own
   edges <- data.frame(from = c("A", "B"), to = c("B", "C"))
   changes <- list(direction = "down", rank = c(A = 1, B = 2, C = 3), layering = "sinks",
     ordering = "median", sweeps = 4L, align = list(c("A", "B")), bidirected = "latent")
-  # A new argument belongs in .metro_layout_key() and in this test.
-  expect_setequal(names(changes), setdiff(names(formals(layout_metro_dag)), "graph"))
+  # A new argument belongs in .metro_layout_key() and in this test. `like`
+  # mirrors a stored layout instead, as the next test checks.
+  expect_setequal(names(changes), setdiff(names(formals(layout_metro_dag)), c("graph", "like")))
   for (round in 1:2) {
     layout_metro_dag(edges)
     for (name in names(changes)) do.call(layout_metro_dag, c(list(edges), changes[name]))
@@ -164,6 +165,21 @@ test_that("each layout argument, and each layout control, has layouts of its own
   options(metrodag.control = list(stages = c(half_grid = FALSE)))
   layout_metro_dag(edges)
   expect_identical(cache$computed, 3L + length(changes))
+})
+
+test_that("`like` mirrors the stored layout and leaves the stored one as it is", {
+  old <- options(metrodag.layout_cache = TRUE)
+  on.exit(options(old), add = TRUE)
+  cache <- .count_layouts()
+  edges <- data.frame(from = c("A", "B", "A"), to = c("B", "C", "C"))
+  first <- layout_metro_dag(edges)
+  upside <- layout_metro_dag(edges, like = .mirror_layout(first))
+  expect_true(upside$parameters$mirrored)
+  expect_false(identical(upside$edges, first$edges))
+  expect_identical(layout_metro_dag(edges, like = first)$edges, first$edges)
+  again <- layout_metro_dag(edges)
+  expect_identical(again[c("nodes", "edges", "parameters")], first[c("nodes", "edges", "parameters")])
+  expect_identical(cache$computed, 1L)
 })
 
 test_that("DAGitty models are stored with their roles and bidirected arcs", {
