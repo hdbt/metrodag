@@ -503,9 +503,9 @@ for its cell is drawn without the arrows and stations that do not fit, marked
 Text is measured where the device draws it, so the text of every plot in a
 composition, and the composition's own titles, are measured against the
 whole page, and text that runs off it stops an export, as for a single
-figure. So does a legend, of any plot, that covers part of a DAG. Printing or
-knitting a composition, which patchwork draws, checks
-only the labels of its MetroDAG plots, except a plot placed with
+figure. So does a legend, of any plot, that covers part of a DAG, as one that
+is wider than its cell can. Printing or knitting a composition, which patchwork
+draws, checks only the labels of its MetroDAG plots, except a plot placed with
 `as_metro_grob()`, which checks all its own text and its legend.
 `diagnose_metro_dag()`, as above, checks all the text and legends of the
 composition.

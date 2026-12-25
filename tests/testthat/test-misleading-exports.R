@@ -195,19 +195,23 @@ test_that("a legend covers what its text, keys and filled backgrounds lie on", {
   edges <- data.frame(edge_id = 1L, from = "A", to = "B", x = 2, y = 0, xend = 37, yend = 0)
   drawing <- list(config = list(line_width = 0.4), nodes = nodes, radius = 1.5, outline = 0.2, edges = edges,
     heads = list(), labels = rbind(A = c(-3, 3, 3, 6)), size = c(45, 20), origin = c(10, 20))
-  # What a legend covers whose text has the extents `text` on the page (xmin,
-  # xmax, ymin, ymax), and each of whose `cells` has such extents, as "node"
-  # or "from -> to".
-  covered <- function(text = NULL, ..., kind = "legend") {
+  # The issues of a legend whose text has the extents `text` on the page
+  # (xmin, xmax, ymin, ymax), and whose cells have the extents in `...`.
+  report <- function(text = NULL, ..., kind = "legend") {
     record <- .metro_text_record()
     record$items <- list(list(kind = kind, config = list()))
-    row <- function(box) data.frame(xmin = box[1L], xmax = box[2L], ymin = box[3L], ymax = box[4L])
-    if (!is.null(text)) record$rows <- list(cbind(item = 1L, label = "Exposure", row(text)))
+    row <- function(box) data.frame(item = 1L, xmin = box[1L], xmax = box[2L], ymin = box[3L], ymax = box[4L])
+    if (!is.null(text)) record$rows <- list(cbind(row(text), label = "Exposure"))
     record$covers <- lapply(list(...), row)
     record$drawings <- list(drawing)
     issues <- .mislead_warned(.metro_report_legends(record))
     # The record is ready for the next drawing.
     expect_identical(c(length(record$drawings), length(record$covers)), c(0L, 0L))
+    issues
+  }
+  # What it covers, as "node" or "from -> to".
+  covered <- function(...) {
+    issues <- report(...)
     if (is.null(issues)) return(character())
     ifelse(is.na(issues$node), paste(issues$from, "->", issues$to), issues$node)
   }
@@ -231,6 +235,18 @@ test_that("a legend covers what its text, keys and filled backgrounds lie on", {
   expect_identical(covered(cell = c(5, 15, 15, 30)), c("A", "A", "A -> B"))
   # The titles have a check of their own.
   expect_identical(covered(text = c(20, 30, 18, 21), kind = "title"), character())
+  # The advice for a legend in the panel, which reaches from 10 to 55 mm and
+  # from 20 to 40 mm up the page; for one that reaches into it from the
+  # right, with a key over the arrow; and for one on its left that the label
+  # of A runs over.
+  expect_match(report(text = c(20, 30, 18, 24))$message,
+    "^The legend covers arrow A -> B\\. Move the legend to free room in the panel, or draw it below the panel")
+  expect_identical(report(text = c(48, 120, 30, 33), cell = c(42, 46, 18, 22))$message,
+    paste("The legend overlaps arrow A -> B. Make the figure larger, shorten the legend's entries, or give the",
+      "legend more room."))
+  expect_identical(report(text = c(-60, 9, 24, 26))$message,
+    paste("The legend overlaps the label of A. Make the figure larger, shorten the label, or move it off the",
+      "legend with label_nudge."))
 })
 
 test_that("the keys and the filled backgrounds of a legend cover what is under them", {
@@ -253,8 +269,8 @@ test_that("the keys and the filled backgrounds of a legend cover what is under t
       l = c(1, 2), r = c(3, 2), name = c("background", "layout"))
     record <- .metro_text_record()
     grid::grid.newpage()
-    grid::grid.draw(.metro_measure_legend(legend, record))
-    unname(as.matrix(do.call(rbind, record$covers)))
+    grid::grid.draw(.metro_measure_legend(legend, record, 1L))
+    unname(as.matrix(do.call(rbind, record$covers)[-1L]))
   }
   grDevices::pdf(NULL, width = 100 / 25.4, height = 60 / 25.4)
   on.exit(grDevices::dev.off(), add = TRUE)
@@ -281,7 +297,7 @@ test_that("a legend's keys, and the drawing under it, are recorded where they ar
     ((height - value(circles, "cy")) * mm - y)^2))
   # The keys of the exposure, the outcome and the observed variables have
   # cells of 4 by 4 mm, with a circle in the middle of each.
-  keys <- unique(round(as.matrix(do.call(rbind, seen$covers)), 6L))
+  keys <- unique(round(as.matrix(do.call(rbind, seen$covers)[-1L]), 6L))
   expect_identical(nrow(keys), 3L)
   expect_equal(unname(cbind(keys[, 2L] - keys[, 1L], keys[, 4L] - keys[, 3L])), matrix(4, 3L, 2L), tolerance = 1e-5)
   for (i in seq_len(3L)) expect_lt(nearest(mean(keys[i, 1:2]), mean(keys[i, 3:4])), 0.02)

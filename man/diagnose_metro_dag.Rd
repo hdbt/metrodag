@@ -174,16 +174,18 @@ mediator's bypass, still reads as its own and is not reported. Increase
 the export size, spread the rows with \code{row_spacing}, shorten labels,
 draw \code{codes} in their place, or move it with \code{label_nudge}.
 \item \code{legend_overlap} (error): a legend covers a station or label, \code{node}, or
-the arrow \code{from} -> \code{to}, as one drawn inside the panel with
-\code{ggplot2::theme(legend.position = "inside")} can, or a label moved with
-\code{label_nudge} runs over a legend beside the panel; \code{message} names what
-the legend covers. The legend's text, its keys and its backgrounds that
-have a fill count, not the gaps between them, which an arrow can cross
-in full view. It is treated as \code{text_bounds} is: nothing is left out of
-the drawing, and a plot that is not exported reports it as a warning.
-Move the legend to free room, or draw it below the panel with
-\code{ggplot2::theme(legend.position = "bottom")}. In a patchwork composition
-that patchwork's \code{print()} method draws, and in a figure drawn from
+the arrow \code{from} -> \code{to}; \code{message} names what it covers. One drawn
+inside the panel with \code{ggplot2::theme(legend.position = "inside")} can,
+and so can one that is wider than its cell of a composition. A label
+moved with \code{label_nudge} can run over a legend beside the panel. The
+legend's text, its keys and its backgrounds that have a fill count, not
+the gaps between them, which an arrow can cross in full view. It is
+treated as \code{text_bounds} is: nothing is left out of the drawing, and a
+plot that is not exported reports it as a warning. Move a legend inside
+the panel to free room, or draw it below the panel with
+\code{ggplot2::theme(legend.position = "bottom")}; give one beside the panel
+more room, or move the label. In a patchwork composition that patchwork's
+\code{print()} method draws, and in a figure drawn from
 \code{ggplot2::ggplotGrob()}, it is checked only for a plot placed with
 \code{\link[=as_metro_grob]{as_metro_grob()}}.
 \item \code{text_glyph} (error): a label, title, legend entry or rank header has

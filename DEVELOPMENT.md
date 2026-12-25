@@ -172,7 +172,10 @@ as before; only what is reported changed. The choices:
   refuse an arrow that passes in full view between two entries. An overlap of
   up to 0.25 mm is allowed, as for text at the edge of the page, but the
   middle of an arrow's line may not lie under a key: the keys of two rows can
-  touch, and an arrow along their common border is hidden by both.
+  touch, and an arrow along their common border is hidden by both. A legend
+  wider than its cell of a composition reaches into the DAG beside it. The
+  middle of the whole legend tells it from one placed inside the panel, which
+  needs other advice.
 - The message of a figure with several problems led with the first one found,
   often a crowded label. `.metro_worst_first()` puts arrows and stations that
   are not drawn first, then labels at wrong stations, legends, characters and

@@ -621,16 +621,18 @@
 #'   the export size, spread the rows with `row_spacing`, shorten labels,
 #'   draw `codes` in their place, or move it with `label_nudge`.
 #' * `legend_overlap` (error): a legend covers a station or label, `node`, or
-#'   the arrow `from` -> `to`, as one drawn inside the panel with
-#'   `ggplot2::theme(legend.position = "inside")` can, or a label moved with
-#'   `label_nudge` runs over a legend beside the panel; `message` names what
-#'   the legend covers. The legend's text, its keys and its backgrounds that
-#'   have a fill count, not the gaps between them, which an arrow can cross
-#'   in full view. It is treated as `text_bounds` is: nothing is left out of
-#'   the drawing, and a plot that is not exported reports it as a warning.
-#'   Move the legend to free room, or draw it below the panel with
-#'   `ggplot2::theme(legend.position = "bottom")`. In a patchwork composition
-#'   that patchwork's `print()` method draws, and in a figure drawn from
+#'   the arrow `from` -> `to`; `message` names what it covers. One drawn
+#'   inside the panel with `ggplot2::theme(legend.position = "inside")` can,
+#'   and so can one that is wider than its cell of a composition. A label
+#'   moved with `label_nudge` can run over a legend beside the panel. The
+#'   legend's text, its keys and its backgrounds that have a fill count, not
+#'   the gaps between them, which an arrow can cross in full view. It is
+#'   treated as `text_bounds` is: nothing is left out of the drawing, and a
+#'   plot that is not exported reports it as a warning. Move a legend inside
+#'   the panel to free room, or draw it below the panel with
+#'   `ggplot2::theme(legend.position = "bottom")`; give one beside the panel
+#'   more room, or move the label. In a patchwork composition that patchwork's
+#'   `print()` method draws, and in a figure drawn from
 #'   `ggplot2::ggplotGrob()`, it is checked only for a plot placed with
 #'   [as_metro_grob()].
 #' * `text_glyph` (error): a label, title, legend entry or rank header has

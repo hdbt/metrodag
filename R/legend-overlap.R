@@ -1,33 +1,35 @@
 # Legends that cover the drawing. A legend can stand in the panel, as with
 # ggplot2::theme(legend.position = "inside"), where neither the stations nor
-# their arrows and labels make room for it, and a label can be moved onto a
-# legend beside the panel. What a legend draws is measured where grid draws
-# it, as its text is (.metro_measure_text()), and compared with what each
-# MetroDAG panel of the figure drew once the figure is complete. Overlaps are
-# reported as `legend_overlap`.
+# their arrows and labels make room for it; one in a composition can be wider
+# than its cell and reach into the panel beside it; and a label can be moved
+# onto a legend beside the panel. What a legend draws is measured where grid
+# draws it, as its text is (.metro_measure_text()), and compared with what
+# each MetroDAG panel of the figure drew once the figure is complete.
+# Overlaps are reported as `legend_overlap`.
 
 # `grob`, text of the kind `kind` (.metro_text_kind()) that belongs to the
 # panel with the configuration `config`, measured as it is drawn, as an item
 # of `record`: its text, and what else a legend draws.
 .metro_measure_item <- function(grob, record, kind, config, beside = FALSE) {
-  grob <- .metro_measure_text(grob, record, .metro_text_item(record, kind, config, beside))
-  if (kind == "legend") .metro_measure_legend(grob, record) else grob
+  item <- .metro_text_item(record, kind, config, beside)
+  grob <- .metro_measure_text(grob, record, item)
+  if (kind == "legend") .metro_measure_legend(grob, record, item) else grob
 }
 
-# The legend box `grob` with its keys and its filled backgrounds measured
-# where they are drawn. ggplot2 names the cells of the keys "key-", followed
-# by their place in the table. From ggplot2 3.5.0 a key's cell has the colour
-# of the panel's background and hides an arrow under it. Before, it has no
-# fill, but an arrow through it would seem to run to the key's symbol, so the
-# whole cell counts there too.
-.metro_measure_legend <- function(grob, record) {
+# The legend box `grob`, the item `item` of `record`, with its keys and its
+# filled backgrounds measured where they are drawn. ggplot2 names the cells
+# of the keys "key-", followed by their place in the table. From ggplot2
+# 3.5.0 a key's cell has the colour of the panel's background and hides an
+# arrow under it. Before, it has no fill, but an arrow through it would seem
+# to run to the key's symbol, so the whole cell counts there too.
+.metro_measure_legend <- function(grob, record, item) {
   if (!inherits(grob, "gtable")) return(grob)
   for (i in seq_along(grob$grobs)) {
     cell <- grob$grobs[[i]]
     if (inherits(cell, "zeroGrob")) next
     grob$grobs[[i]] <- if (startsWith(grob$layout$name[i], "key-") || .metro_filled(cell))
-      grid::grobTree(cell, grid::grob(record = record, cl = "metrodag_cover_probe")) else
-      .metro_measure_legend(cell, record)
+      grid::grobTree(cell, grid::grob(record = record, item = item, cl = "metrodag_cover_probe")) else
+      .metro_measure_legend(cell, record, item)
   }
   grob
 }
@@ -48,8 +50,9 @@
 #' @export
 drawDetails.metrodag_cover_probe <- function(x, recording) {
   corners <- grid::deviceLoc(grid::unit(0:1, "npc"), grid::unit(0:1, "npc"), valueOnly = TRUE)
-  x$record$covers[[length(x$record$covers) + 1L]] <- data.frame(xmin = min(corners$x), xmax = max(corners$x),
-    ymin = min(corners$y), ymax = max(corners$y)) * 25.4
+  x$record$covers[[length(x$record$covers) + 1L]] <- data.frame(item = x$item,
+    xmin = min(corners$x) * 25.4, xmax = max(corners$x) * 25.4,
+    ymin = min(corners$y) * 25.4, ymax = max(corners$y) * 25.4)
 }
 
 # `grob`, a cell of a gtable, whose MetroDAG panels record what they draw in
@@ -84,12 +87,15 @@ drawDetails.metrodag_cover_probe <- function(x, recording) {
 
 # What helps when a legend covers the drawing: a legend `inside` the panel
 # can be moved or drawn below it. One outside is overlapped by a label that
-# reaches out of the panel. Sizes are named as in .metro_text_advice().
-.metro_legend_advice <- function(inside = TRUE, export = TRUE) if (inside)
+# reaches out of the panel or, when more than labels is covered, has less
+# room than it needs and reaches into the panel. Sizes are named as in
+# .metro_text_advice().
+.metro_legend_advice <- function(inside = TRUE, labels = FALSE, export = TRUE) if (inside)
   paste("Move the legend to free room in the panel, or draw it below the panel with",
     "ggplot2::theme(legend.position = \"bottom\").") else
   paste0(if (export) "Increase the export size" else "Make the figure larger",
-    ", shorten the label, or move it off the legend with label_nudge.")
+    if (labels) ", shorten the label, or move it off the legend with label_nudge." else
+      ", shorten the legend's entries, or give the legend more room.")
 
 # Report the stations, labels and arrows of each MetroDAG panel in `record`
 # that lie under the text, a key or a filled background of a legend by more
@@ -103,15 +109,20 @@ drawDetails.metrodag_cover_probe <- function(x, recording) {
   record$drawings <- record$covers <- list()
   legend <- vapply(record$items, function(item) item$kind == "legend", logical(1))
   text <- do.call(rbind, record$rows)
-  covers <- rbind(cells, text[legend[text$item], c("xmin", "xmax", "ymin", "ymax"), drop = FALSE])
+  covers <- rbind(cells, text[legend[text$item], c("item", "xmin", "xmax", "ymin", "ymax"), drop = FALSE])
   if (!length(drawings) || is.null(covers) || !nrow(covers)) return(invisible(NULL))
-  covers <- as.matrix(covers)
   cell <- seq_len(nrow(covers)) <= NROW(cells)
+  item <- covers$item
+  covers <- as.matrix(covers[-1L])
+  # The middle of the whole legend that each cover is a part of.
+  middle <- cbind(stats::ave(covers[, 1L], item, FUN = min) + stats::ave(covers[, 2L], item, FUN = max),
+    stats::ave(covers[, 3L], item, FUN = min) + stats::ave(covers[, 4L], item, FUN = max)) / 2
   within <- c(1, -1, 1, -1) * .metro_text_tolerance
   large <- covers[, 1L] + within[1L] < covers[, 2L] + within[2L] &
     covers[, 3L] + within[3L] < covers[, 4L] + within[4L]
   covers <- covers[large, , drop = FALSE]
   cell <- cell[large]
+  middle <- middle[large, , drop = FALSE]
   for (d in drawings) {
     boxes <- sweep(covers, 2L, d$origin[c(1L, 1L, 2L, 2L)])
     under <- lapply(seq_len(nrow(boxes)), function(i) {
@@ -134,11 +145,10 @@ drawDetails.metrodag_cover_probe <- function(x, recording) {
     what <- c(named("station", "stations", stations), named("the label of", "the labels of", labels),
       if (nrow(arrows)) named("arrow", "arrows", .metro_arrow_text(arrows$from, arrows$to)))
     if (length(what) > 1L) what <- paste0(paste(what[-length(what)], collapse = ", "), ", and ", what[length(what)])
-    # A legend is in the panel when the middle of what covers the drawing is.
-    covering <- lengths(lapply(under, unlist)) > 0L
-    middle <- cbind(boxes[, 1L] + boxes[, 2L], boxes[, 3L] + boxes[, 4L])[covering, , drop = FALSE] / 2
-    inside <- any(middle[, 1L] > 0 & middle[, 1L] < d$size[1L] & middle[, 2L] > 0 & middle[, 2L] < d$size[2L])
-    advice <- .metro_legend_advice(inside, !is.null(d$config$export))
+    # Whether a legend that covers something is in the panel: its middle is.
+    at <- sweep(middle[lengths(lapply(under, unlist)) > 0L, , drop = FALSE], 2L, d$origin)
+    inside <- any(at[, 1L] > 0 & at[, 1L] < d$size[1L] & at[, 2L] > 0 & at[, 2L] < d$size[2L])
+    advice <- .metro_legend_advice(inside, !length(stations) && !nrow(arrows), !is.null(d$config$export))
     missing <- function(k) rep(NA_character_, k)
     .metro_render_report(d$config, "legend_overlap", .metro_export_severity(d$config),
       sprintf("The legend %s %s. %s", if (inside) "covers" else "overlaps", what, advice),
