@@ -352,7 +352,7 @@ save_metro_dag("activity-column.pdf", column, path = figure_dir,
 
 Stations stay in their rows and ranks, and only the diagonals become steeper.
 Where the labels of a narrow figure are crowded and the figure can be taller,
-the warning and `diagnose_metro_dag()` suggest a `row_spacing` to try. In a
+the message and `diagnose_metro_dag()` suggest a `row_spacing` to try. In a
 drawing that runs down or up, the rows are the ranks, and a value below 1
 shortens a figure that is too tall for its page.
 
