@@ -70,6 +70,11 @@ or the development version from GitHub:
 remotes::install_github("hdbt/metrodag")
 ```
 
+This page describes the development version, which also drew the figures.
+Features marked "development version" are not in 0.3.0, the release on CRAN;
+[NEWS](https://github.com/hdbt/metrodag/blob/main/NEWS.md) lists everything that
+has changed since.
+
 ## Quick Start
 
 ```r
@@ -114,10 +119,11 @@ their outgoing arrows are dashed.
   `ggplot2::labs()` still work.
 - **Text is measured on the output device.** `ggplot2::ggsave()` works, but
   `save_metro_dag()` adds journal column widths and automatic height, and
-  refuses to write a figure that cannot fit every arrow or keep its text on
-  the page, or that has a label at the wrong station, characters that the
-  font lacks or a legend over the drawing. Check the figure with
-  `diagnose_metro_dag()` at its final width and format.
+  refuses to write a figure that cannot fit every arrow and station. The
+  development version also refuses one whose text runs off the page, or that
+  has a label at the wrong station, characters that the font lacks or a legend
+  over the drawing. Check the figure with `diagnose_metro_dag()` at its final
+  width and format.
 
 ## Main Functions
 
@@ -140,11 +146,11 @@ for trying the package and writing reproducible examples.
 ### `layout_metro_dag()` and `plot_metro_dag()`
 Compute the layout and draw it as separate steps. Long edges are expanded into
 private waypoints before crossing reduction, routes use vertical and 45-degree
-segments that avoid unrelated nodes, and final passes remove bends and
-crossings that the arrows do not need. `rank` fixes temporal order, `align`
-keeps repeated measures on one row, and `direction` rotates the drawing.
-After you edit a graph, `like` keeps the new drawing the same way up as the
-earlier one.
+segments that avoid unrelated nodes, and final passes remove bends and, in the
+development version, crossings that the arrows do not need. `rank` fixes
+temporal order, `align` keeps repeated measures on one row, and `direction`
+rotates the drawing. After you edit a graph, `like` keeps the new drawing the
+same way up as the earlier one (development version).
 
 ### `compare_metro_dags()`
 Computes one layout and shows several analysis views of the same causal graph
@@ -219,9 +225,9 @@ check_metro_adjustment(total)
 
 ## Long labels in a narrow figure
 
-In a single journal column, long labels can run into arrows. `codes = TRUE`
-draws a short code at each station instead and lists the labels in a key below
-the drawing. The layout stays the same:
+In a single journal column, long labels can run into arrows. In the development
+version, `codes = TRUE` draws a short code at each station instead and lists the
+labels in a key below the drawing. The layout stays the same:
 
 <img src="https://raw.githubusercontent.com/hdbt/metrodag/main/pkgdown/assets/views/labels-and-codes.svg" width="100%" alt="One DAG of alcohol use and coronary events drawn twice at 85 mm. Left, with labels at the stations: the label Systolic BP rise meets an arrow. Right, with codes = TRUE: one letter stands at each station, no text meets an arrow, and a key below the legend gives the label of each letter." />
 
@@ -232,8 +238,8 @@ save_metro_dag("column.pdf", narrow, width = "single")   # 85 mm
 ```
 
 The codes are the node names if these are short, and numbers otherwise; give
-your own with `codes = c(X = "PA")`. See
-[Fit a single column](https://hdbt.github.io/metrodag/articles/publication.html#fit-a-single-column).
+your own with `codes = c(X = "PA")`. The help page `?metro_dag` describes
+`codes` and `row_spacing`.
 
 ## Common Adjustments
 
@@ -241,7 +247,7 @@ your own with `codes = c(X = "PA")`. See
 |:---|:---|
 | Different orientation | `direction = "down"`, `"up"`, or `"left"` |
 | Mirror the drawing top to bottom, keeping its padding | `p + ggplot2::scale_y_reverse(expand = ggplot2::layer_scales(p)$y$expand)` |
-| Keep the drawing the same way up after editing the graph | `metro_dag(edited_graph, like = p)` |
+| Keep the drawing the same way up after editing the graph (development version) | `metro_dag(edited_graph, like = p)` |
 | Shorter display names | `labels = c(node_name = "Display name")` |
 | Preserve manual line breaks | `label_wrap = NULL` |
 | Black and white | `style = "monochrome"` |
@@ -260,8 +266,8 @@ your own with `codes = c(X = "PA")`. See
 | Name the ranks, such as survey waves | `rank_labels = c("Baseline", "Wave 1", "Wave 2")` |
 | Distinguish display categories | `node_groups = list("Socioeconomic factors" = "C")` |
 | Single- or double-column figure | `save_metro_dag("dag.pdf", p, width = "single")` or `"double"` |
-| Room for labels in a narrow figure | `row_spacing = 1.5`, and `label_size = 2.5` for 7 pt text |
-| Short codes at the stations, with their labels in a key | `codes = TRUE`, or your own as `codes = c(X = "PA")` |
+| Room for labels in a narrow figure | `label_size = 2.5` for 7 pt text, and `row_spacing = 1.5` (development version) |
+| Short codes at the stations, with their labels in a key (development version) | `codes = TRUE`, or your own as `codes = c(X = "PA")` |
 | Vector output for a journal | `.pdf`, `.svg`, or `.eps` filename |
 | Add a title or caption | `p + ggplot2::labs(title = "...", caption = "...")` |
 | Combine with other plots | `patchwork::wrap_elements(full = as_metro_grob(p))` |
@@ -275,13 +281,21 @@ size.
 ## Gallery
 
 Six annotated DAGs provide a stable evaluation set for the layout algorithm;
-their edges, labels and roles stay fixed across releases. The
-[gallery](https://hdbt.github.io/metrodag/articles/gallery.html) shows each
-with the code that draws it, and says whether the adjustment set drawn meets
-the adjustment criterion. Regenerate the images with
-`Rscript data-raw/annotated_gallery.R`.
+their edges, labels and roles stay fixed across releases:
 
-[![DAG of statin therapy and vascular events, drawn from left to right: a longer mediation chain with healthy-user confounding. Exposure: Statin therapy given. Outcome: Vascular events. Adjusted: Household income, Comorbidity profile and Age at baseline visit. Unobserved: Health consciousness.](https://raw.githubusercontent.com/hdbt/metrodag/main/inst/benchmarks/figures/annotated_04_statin_events.png)](https://hdbt.github.io/metrodag/articles/gallery.html#statin)
+1. [Alcohol and coronary heart disease](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/figures/annotated_01_alcohol_heart.png)
+2. [Air pollution and asthma attacks](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/figures/annotated_02_air_pollution.png)
+3. [Sugary drinks, body fat and HbA1c](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/figures/annotated_03_sugary_drinks.png)
+4. [Statin therapy and vascular events](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/figures/annotated_04_statin_events.png), shown below
+5. [Obesity, hospital admission and heart failure](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/figures/annotated_05_obesity_admission.png)
+6. [Blood pressure and creatinine across three waves](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/figures/annotated_06_longitudinal.png)
+
+The next release adds a gallery of them to the documentation site. Until then,
+the [source of the gallery](https://github.com/hdbt/metrodag/blob/main/vignettes/articles/gallery.Rmd)
+has the code that draws each DAG and checks its adjustment set. Regenerate the
+images with `Rscript data-raw/annotated_gallery.R`.
+
+[![DAG of statin therapy and vascular events, drawn from left to right: a longer mediation chain with healthy-user confounding. Exposure: Statin therapy given. Outcome: Vascular events. Adjusted: Household income, Comorbidity profile and Age at baseline visit. Unobserved: Health consciousness.](https://raw.githubusercontent.com/hdbt/metrodag/main/inst/benchmarks/figures/annotated_04_statin_events.png)](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/figures/annotated_04_statin_events.png)
 
 The gallery shows layouts, not recommended analyses. In DAG 4, unmeasured
 health consciousness (dashed) affects both statin therapy and arterial plaques,
@@ -300,9 +314,9 @@ The rendered guides and function reference are on the
 | [Variables and analysis views](https://hdbt.github.io/metrodag/articles/analysis-views.html) | Observability, adjustment, custom groups and research targets; compare analyses and run DAGitty checks |
 | [Publication figures](https://hdbt.github.io/metrodag/articles/publication.html) | Styles, fonts, labels, temporal ranks, alignment, and output dimensions |
 | [Recipes for common causal structures](https://hdbt.github.io/metrodag/articles/recipes.html) | Confounding and mediation, M-bias, instruments, selection bias, measurement error and treatment-confounder feedback, each with explicit roles |
-| [Gallery of annotated DAGs](https://hdbt.github.io/metrodag/articles/gallery.html) | Six larger health-research DAGs with the code that draws them, and whether each adjustment set drawn meets the adjustment criterion |
+| [Gallery of annotated DAGs](https://github.com/hdbt/metrodag/blob/main/vignettes/articles/gallery.Rmd) (source, until the next release) | Six larger health-research DAGs with the code that draws them, and whether each adjustment set drawn meets the adjustment criterion |
 | [Coming from ggdag or dagitty](https://hdbt.github.io/metrodag/articles/coming-from-ggdag.html) | Familiar ggdag and dagitty calls in metrodag, drawing each adjustment set you choose, and reporting a DAG |
-| [Frequently asked questions](https://hdbt.github.io/metrodag/articles/faq.html) | Fonts, speed, drafting with `on_error`, and sizing figures in R Markdown and Quarto |
+| [Frequently asked questions](https://github.com/hdbt/metrodag/blob/main/vignettes/articles/faq.Rmd) (source, until the next release) | Fonts, speed, drafting with `on_error`, and sizing figures in R Markdown and Quarto |
 | [Algorithm and constraints](https://hdbt.github.io/metrodag/articles/algorithm.html) | How the layout heuristic works and where it stops |
 
 Locally, install with `build_vignettes = TRUE` and run:
@@ -327,6 +341,7 @@ browseVignettes("metrodag")
 - tidygraph - for tidygraph input
 - svglite - for SVG export
 - systemfonts - for a warning when a font `family` is not installed
+  (development version)
 - patchwork - for composing figures with other plots
 - knitr, rmarkdown - for building vignettes
 - testthat (>= 3.1.7), rlang - for the test suite
@@ -359,17 +374,18 @@ file for details.
 
 ## Citation
 
-If you use this package in your research, please cite:
+If you use this package in your research, please cite the CRAN release, which
+has an earlier title:
 
 ```text
-Bulut H (2026). metrodag: Publication-Ready Causal Diagrams in a Metro-Map Style. doi:10.32614/CRAN.package.metrodag, R package version 0.3.0, https://CRAN.R-project.org/package=metrodag.
+Bulut H (2026). metrodag: Monotone Schematic Layouts for Directed Acyclic Graphs. doi:10.32614/CRAN.package.metrodag, R package version 0.3.0, https://CRAN.R-project.org/package=metrodag.
 ```
 
 A BibTeX entry for LaTeX users is:
 
 ```bibtex
 @Manual{Bulut2026metrodag,
-  title  = {metrodag: Publication-Ready Causal Diagrams in a Metro-Map Style},
+  title  = {metrodag: Monotone Schematic Layouts for Directed Acyclic Graphs},
   author = {Hamid Bulut},
   year   = {2026},
   note   = {R package version 0.3.0},

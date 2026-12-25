@@ -86,15 +86,17 @@ CRAN selection against ggplot2 3.4.4 before merging. The GitHub README and its
 benchmark figures stay in the repository. The source tarball includes the four
 built vignettes and the canonical metrics used by a regression test.
 
-The README and the guides link to articles on the documentation site, such as
-the gallery, and the site has an article only from the release that adds it.
-While `DESCRIPTION` has a development version, the weekly URL check reports a
-link to an article added since the release as not yet published, without
-failing. Before submitting, push the release commit to `main`, which
-publishes the site, then start the weekly run by hand and check that its URL
-summary lists no problems. `R CMD check --as-cran` also checks the links in
-the built vignettes, so a link to an article that the site lacks gives a NOTE
-in CRAN's incoming checks.
+The guides link to articles on the documentation site, such as the gallery, and
+the site has an article only from the release that adds it. While
+`DESCRIPTION` has a development version, the weekly URL check reports a link to
+an article added since the release as not yet published, without failing. The
+README is read on GitHub before that release, so until then it links to the
+source of such an article instead, and marks what the release on CRAN lacks
+with "development version". Before submitting, push the release commit to
+`main`, which publishes the site, then start the weekly run by hand and check
+that its URL summary lists no problems. `R CMD check --as-cran` also checks the
+links in the built vignettes, so a link to an article that the site lacks gives
+a NOTE in CRAN's incoming checks.
 
 Before submitting, verify the maintainer address and all public links, and
 update `cran-comments.md` with the results for the exact tarball. Use the
@@ -113,7 +115,11 @@ version stays 0.3.1.9000 until then, and the next release takes a higher
 version than 0.3.1.
 
 1. On the release branch, set the same version in `DESCRIPTION`, `NEWS.md`,
-   `CITATION.cff` and the README citation.
+   `CITATION.cff` and the README citation, and give both citations the title in
+   `DESCRIPTION`, since 0.3.0 has an earlier one. In the README, take out the
+   note on the development version under "Installation", every "development
+   version" mark and the words on the earlier title, and link the gallery, the
+   FAQ and "Fit a single column" to the site.
 2. Make sure the site has every article that the release links to (see
    above).
 3. Start **R-CMD-check** by hand (`gh workflow run R-CMD-check.yaml --ref
@@ -137,7 +143,9 @@ version than 0.3.1.
 CRAN published 0.3.0, the first release, on 2026-12-19. Its CRAN DOI,
 `10.32614/CRAN.package.metrodag`, resolved at doi.org from 2026-12-20, a day
 after publication. `inst/CITATION`, `CITATION.cff` and the README citation
-give it, with the CRAN page as the citation's URL.
+give it, with the CRAN page as the citation's URL. The package was retitled
+after 0.3.0, so `CITATION.cff` and the README cite 0.3.0 under the title that it
+has on CRAN and in the DOI record.
 
 ## 2026-12-25 — exports that refuse misleading figures
 
