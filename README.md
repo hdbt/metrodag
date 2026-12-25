@@ -374,17 +374,18 @@ file for details.
 
 ## Citation
 
-If you use this package in your research, please cite:
+If you use this package in your research, please cite the CRAN release, which
+has an earlier title:
 
 ```text
-Bulut H (2026). metrodag: Publication-Ready Causal Diagrams in a Metro-Map Style. doi:10.32614/CRAN.package.metrodag, R package version 0.3.0, https://CRAN.R-project.org/package=metrodag.
+Bulut H (2026). metrodag: Monotone Schematic Layouts for Directed Acyclic Graphs. doi:10.32614/CRAN.package.metrodag, R package version 0.3.0, https://CRAN.R-project.org/package=metrodag.
 ```
 
 A BibTeX entry for LaTeX users is:
 
 ```bibtex
 @Manual{Bulut2026metrodag,
-  title  = {metrodag: Publication-Ready Causal Diagrams in a Metro-Map Style},
+  title  = {metrodag: Monotone Schematic Layouts for Directed Acyclic Graphs},
   author = {Hamid Bulut},
   year   = {2026},
   note   = {R package version 0.3.0},
