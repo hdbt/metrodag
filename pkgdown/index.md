@@ -7,6 +7,7 @@ sizes every label for the width your journal prints. You don't need to place
 nodes by hand.</p>
 <div class="md-hero-actions">
 <a class="btn md-btn-primary" href="articles/metrodag.html">Get started</a>
+<a class="btn md-btn-ghost" href="https://hdbt.github.io/metrodag-web/">Draw in your browser</a>
 <a class="btn md-btn-ghost" href="#gallery">See the gallery</a>
 </div>
 <pre class="md-hero-install"><code>install.packages("metrodag")</code></pre>
@@ -107,6 +108,7 @@ meet it either; in the other four models, the set drawn meets it.
 
 | What you want to do | Read |
 |:--|:--|
+| Try metrodag without installing R | [Draw a DAG in your browser](https://hdbt.github.io/metrodag-web/) |
 | Create your first graph | [Getting started](articles/metrodag.html) |
 | Show observed and unobserved variables, adjustment, and custom groups | [Variables and analysis views](articles/analysis-views.html) |
 | Prepare a figure for a paper | [Publication figures](articles/publication.html) |

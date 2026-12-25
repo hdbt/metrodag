@@ -20,6 +20,9 @@ intended size with \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}, and 
 appearance. The vignettes \code{vignette("metrodag")},
 \code{vignette("analysis-views")}, \code{vignette("publication")} and
 \code{vignette("algorithm")} cover the workflow.
+
+To draw a DAG from DAGitty model code without installing R, use the web page
+\url{https://hdbt.github.io/metrodag-web/}, which runs metrodag in the browser.
 }
 \section{Workflow}{
 
