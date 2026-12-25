@@ -212,6 +212,24 @@ check_metro_adjustment(total)
 #> Meets DAGitty's adjustment criterion: TRUE
 ```
 
+## Long labels in a narrow figure
+
+In a single journal column, long labels can run into arrows. `codes = TRUE`
+draws a short code at each station instead and lists the labels in a key below
+the drawing. The layout stays the same:
+
+<img src="https://raw.githubusercontent.com/hdbt/metrodag/main/pkgdown/assets/views/labels-and-codes.svg" width="100%" alt="One DAG of alcohol use and coronary events drawn twice at 85 mm. Left, with labels at the stations: the label Systolic BP rise meets an arrow. Right, with codes = TRUE: one letter stands at each station, no text meets an arrow, and a key below the legend gives the label of each letter." />
+
+```r
+narrow <- metro_dag(fixed, exposure = "X", outcome = "Y", adjusted = c("C", "S"),
+  row_spacing = 1.5, codes = TRUE)
+save_metro_dag("column.pdf", narrow, width = "single")   # 85 mm
+```
+
+The codes are the node names if these are short, and numbers otherwise; give
+your own with `codes = c(X = "PA")`. See
+[Fit a single column](https://hdbt.github.io/metrodag/articles/publication.html#fit-a-single-column).
+
 ## Common Adjustments
 
 | Need | Argument / function |
