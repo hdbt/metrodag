@@ -154,6 +154,11 @@ test_that("a figure that no setting fits stops with the closest version", {
   expect_identical(ggplot2::last_plot(), fitted)
   # A width given in the wrong unit is named.
   expect_warning(fit_metro_dag(draft, width = 3.3), "asks for a figure 3.3 mm wide", fixed = TRUE)
+  # Where the figure fits, the codes that it has are kept.
+  coded <- plot_metro_dag(.test_fit_row(), codes = "letters")
+  expect_message(fitted <- fit_metro_dag(coded, width = 120), "^The figure fits as it is: 120 x ")
+  expect_identical(attr(fitted, "metrodag_fit")[c("codes", "chosen")], data.frame(codes = TRUE, chosen = TRUE))
+  expect_identical(attr(fitted, "metrodag_codes"), attr(coded, "metrodag_codes"))
   # No setting is tried for a plot that cannot be drawn.
   broken <- p + ggplot2::geom_point(data = data.frame(x = 1), ggplot2::aes(x = x, y = no_such_column))
   expect_error(fit_metro_dag(broken, width = 120), "^No drawing setting makes this figure fit\\. .*no_such_column")

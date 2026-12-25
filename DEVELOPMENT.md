@@ -187,7 +187,7 @@ The choices:
   for them alone.
 - The settings are changed in the finished plot, not in a new call, so that
   titles, themes, scales and highlighted paths stay (`R/fit.R`). The result has
-  to draw what a new call would: in 96 pairs of exports, of plots and
+  to draw what a new call would: in 102 pairs of exports, of plots and
   comparisons with and without additions, the two SVG files were identical,
   and `test-fit-settings.R` compares five such pairs.
 

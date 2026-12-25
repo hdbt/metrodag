@@ -295,8 +295,10 @@ fit_metro_dag <- function(plot, width, height = NULL, units = "mm", device = "pd
   params <- .metro_layer_params(panels[[1L]])
   config <- params$config
   labelled <- any(nzchar(params$nodes$label))
-  # Codes are of use where they are shorter than the labels.
-  coded <- if (labelled && is.null(attr(panels[[1L]], "metrodag_codes"))) .metro_plot_codes(panels[[1L]], codes)
+  # Codes are of use where they are shorter than the labels. Those that the
+  # plot has are kept.
+  has_codes <- !is.null(attr(panels[[1L]], "metrodag_codes"))
+  coded <- if (labelled && !has_codes) .metro_plot_codes(panels[[1L]], codes)
   wider <- if (isTRUE(config$rows) && all(vapply(panels, .metro_own_coordinates, logical(1))))
     sort(unique(row_spacing[row_spacing > config$row_spacing]))
   smaller <- if (labelled || !is.null(config$rank_header))
@@ -333,7 +335,7 @@ fit_metro_dag <- function(plot, width, height = NULL, units = "mm", device = "pd
   setting <- function(name) vapply(found$tried, function(drawing) drawing$settings[[name]], best$settings[[name]])
   problems <- function(name) vapply(found$tried, `[[`, integer(1), name)
   table <- data.frame(row_spacing = setting("row_spacing"), label_size = setting("label_size"),
-    codes = setting("codes"), errors = problems("errors"), labels = problems("labels"),
+    codes = has_codes | setting("codes"), errors = problems("errors"), labels = problems("labels"),
     arrowheads = problems("heads"),
     height = vapply(found$tried, function(drawing) drawing$state$dimensions[["height"]], numeric(1)),
     chosen = seq_along(found$tried) == found$chosen)
