@@ -9,7 +9,8 @@
 #' same geometry.
 #'
 #' @details
-#' Geometry is computed downward, then rotated to `direction`. Long arrows
+#' Geometry is computed downward, then rotated to `direction` and, if `like`
+#' asks for it, mirrored. Long arrows
 #' are expanded into private waypoints, one at each rank they pass, and each
 #' rank is ordered to reduce crossings. Ranks are compacted, each gap sized on
 #' its own, and arrows are routed through their waypoints with vertical and
@@ -103,9 +104,9 @@
 #' Computing the layout takes most of the time of a figure, so the 20 layouts
 #' used last stay in memory until R closes. When this function, [metro_dag()]
 #' or [compare_metro_dags()] lays out the same graph again with the same
-#' arguments, it uses the stored layout. Other labels, roles, styles or
-#' `row_spacing` values are therefore quick to try. A stored layout is
-#' identical to a newly computed one, and its warnings are given again.
+#' arguments, it uses the stored layout. Other labels, roles, styles,
+#' `row_spacing` or `like` values are therefore quick to try. A stored layout
+#' is identical to a newly computed one, and its warnings are given again.
 #' Nothing is written to disk.
 #'
 #' A graph is the same if its nodes, its arrows and all attributes are the
@@ -177,6 +178,18 @@
 #'   `"error"` (the default) rejects them; `"latent"` draws each as an
 #'   unlabelled unobserved common cause with dashed arrows into both
 #'   variables, which encodes the same assumption for adjustment checks.
+#' @param like Optional earlier drawing, given to keep the new one the same way
+#'   up: a `metrodag_layout`, a MetroDAG plot or a comparison. A layout and its
+#'   mirror image are equally good, so adding or removing a single arrow can
+#'   turn a drawing upside down. With `like`, the new layout is mirrored across
+#'   the causal direction if more pairs of the nodes in both graphs, matched by
+#'   name, then lie in the order that they have in `like`: above or below each
+#'   other in a right/left drawing, left or right of each other in a down/up
+#'   one. Where the nodes are undecided, the arrows in both graphs decide.
+#'   Nothing else changes: stations can still move, as the layout is computed
+#'   for the new graph, and it has the crossings, bends and lengths that it has
+#'   without `like`. `like` does not set `direction`, and scales added to a
+#'   plot, such as `ggplot2::scale_y_reverse()`, are not taken into account.
 #' @return A `metrodag_layout` list containing the nodes (`nodes`), routed
 #'   edge segments (`edges`, unit or half-unit octilinear steps), the graph
 #'   topology (`graph`), the `direction` and the layout `parameters`.
@@ -197,7 +210,8 @@
 #'   example rank refinement with explicit ranks, or a budgeted stage with
 #'   nothing to refine, such as the half-grid pass when every arrow is
 #'   straight) or was `"disabled"`.
-#'   Printing the layout lists the stages its work budgets skipped.
+#'   Printing the layout lists the stages its work budgets skipped. With
+#'   `like`, `parameters$mirrored` says whether the layout was mirrored.
 #' @family functions to create and draw a DAG
 #' @examples
 #' layout <- layout_metro_dag(metrodag_examples("long_edge"))
@@ -216,12 +230,20 @@
 #' panel <- layout_metro_dag(waves, rank = c(X1 = 1, Y1 = 1, X2 = 2, Y2 = 2),
 #'   align = list(c("X1", "X2"), c("Y1", "Y2")))
 #' plot_metro_dag(panel, rank_labels = c("1" = "Wave 1", "2" = "Wave 2"))
+#'
+#' # Without its arrow from C to Y, this graph would be drawn upside down.
+#' # `like` keeps the drawing the way up that it was
+#' edges <- data.frame(from = c("C", "C", "X", "M", "U", "U", "S", "S"),
+#'   to = c("X", "Y", "M", "Y", "C", "X", "Y", "X"))
+#' first <- layout_metro_dag(edges)
+#' layout_metro_dag(edges[-2, ], like = first)
 #' @export
 layout_metro_dag <- function(graph, direction = "right", rank = NULL,
   layering = "longest", ordering = "barycenter", sweeps = 8L, align = NULL,
-  bidirected = "error") {
+  bidirected = "error", like = NULL) {
   direction <- .assert_scalar_choice(direction, c("down", "right", "up", "left"), "direction")
   .assert_number(sweeps, "sweeps", minimum = 0, integer = TRUE)
+  like <- .metro_like_layout(like)
   # The graph is checked, and its warnings are given, on every call. A stored
   # layout is returned with this call's graph, as a new one would be: igraph
   # gives each graph it builds an identity of its own.
@@ -230,8 +252,9 @@ layout_metro_dag <- function(graph, direction = "right", rank = NULL,
     .metro_layout_key(graph, direction = direction, rank = rank, layering = layering,
       ordering = ordering, sweeps = sweeps, align = align, bidirected = bidirected),
     .layout_graph(graph, direction, rank, layering, ordering, sweeps, align))
-  structure(list(nodes = layout$nodes, edges = layout$edges, graph = graph,
+  layout <- structure(list(nodes = layout$nodes, edges = layout$edges, graph = graph,
     direction = direction, parameters = layout$parameters), class = "metrodag_layout")
+  if (is.null(like)) layout else .metro_match_layout(layout, like)
 }
 
 # Compute the layout of a checked graph: its nodes, routed edges and parameters.
@@ -272,5 +295,6 @@ print.metrodag_layout <- function(x, ...) {
   if (length(skipped)) cat(sprintf("Refinements skipped by work budget: %s\n",
     paste0(skipped, ifelse(grepl("^partly", stages[skipped]), " (some components)", ""),
       collapse = ", ")))
+  if (isTRUE(x$parameters$mirrored)) cat("Mirrored to match `like`\n")
   invisible(x)
 }

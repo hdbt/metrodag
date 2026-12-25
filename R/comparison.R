@@ -23,7 +23,8 @@
 #'   reused layout's groups; `list()` clears them. Put these arguments here,
 #'   rather than inside individual `views`.
 #' @param ... Layout arguments for graph input (`rank`, `layering`,
-#'   `ordering`, `sweeps`, `align`, `bidirected`; see [layout_metro_dag()]) and
+#'   `ordering`, `sweeps`, `align`, `bidirected`, `like`; see
+#'   [layout_metro_dag()]) and
 #'   shared appearance arguments for [plot_metro_dag()], including `style`,
 #'   `family`, `label_size`, `label_nudge`, `rank_labels`, `row_spacing` and
 #'   `codes`, whose key is drawn once, below the shared legend.
@@ -273,6 +274,16 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
     if (is.null(spanned)) next
     plots[[i]] <- spanned
     tables[[i]] <- ggplot2::ggplotGrob(spanned)
+  }
+  # Thin horizontal panels take the height that the page leaves, as a single
+  # plot does. They have the same labels and arrows, so they stay alike.
+  page_height <- if (is.null(height)) .metro_automatic_height(shared$height) else height
+  for (i in seq_along(plots)) {
+    filled <- .metro_fill_padding(plots[[i]], tables[[i]], max(1, cell_width - shared$fixed[1L]),
+      (page_height - shared$height) / rows)
+    if (identical(filled, plots[[i]])) next
+    plots[[i]] <- filled
+    tables[[i]] <- ggplot2::ggplotGrob(filled)
   }
   list(narrow = FALSE, plots = plots, tables = tables, widths = shared$widths,
     heights = shared$heights, legend = legend, legend_height = legend_height, key = key,

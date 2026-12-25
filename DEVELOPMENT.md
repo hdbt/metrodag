@@ -134,6 +134,54 @@ CRAN published 0.3.0, the first release, on 2026-12-19. Its CRAN DOI,
 after publication. `inst/CITATION`, `CITATION.cff` and the README citation
 give it, with the CRAN page as the citation's URL.
 
+## 2026-12-24 — room beside small drawings, and edits that keep them upright
+
+A right or left drawing that spans fewer than four grid units had five units
+above and below it. A chain of four variables, one row of stations, was
+exported 79 mm tall at 120 mm. A smaller fixed padding is no answer, because
+grid units shrink with the figure and labels do not. Of 36 exports (four DAGs
+of three to six variables, three sets of labels and stations, 60, 85 and
+120 mm wide), 24 had no drawing problem with five units; of these, 3 gained
+one with three units, 4 with two and a half and 6 with two.
+
+`.metro_fit_padding()` computes the room in millimetres instead, from the
+radius of the station, the lines of its label and the second of the distances
+at which `.place_labels()` tries a label. No figure gains a problem, those
+whose labels need five units keep their height, and the chain is 52 mm tall.
+The choices:
+
+- The lines of a label are counted, not measured, so that a figure is as tall
+  on one device as on another.
+- Down and up drawings keep five units. Their width is given, so less room
+  beside them enlarges the drawing and makes the figure taller: at two units,
+  18 of 28 exports were taller and none was shorter.
+- Where the height of the page is known, `.metro_fill_padding()` gives back
+  what the page has left, up to five units. A page that had room for them
+  draws exactly what it drew before.
+- On a page too short for the figure the height limits the drawing, and the
+  room of the labels shrinks with it. More units there would give the labels
+  little more room and a much smaller drawing, so the units stay as fitted.
+  Of 108 exports with a given height (four DAGs, three sets of labels, 85,
+  120 and 180 mm wide, at 80% and 90% of the new automatic height and halfway
+  to the former one), 46 had drawing problems with five units and 26 have
+  now. One of these is new: a label of three lines on an arrow.
+- A legend on the left or right can be taller than the drawing with its
+  labels. Where the height is automatic the panel is made as tall as the
+  legend, within the five units, because a key off the page stops the export.
+  A legend inside the panel may stand in the room itself, so that drawing
+  keeps five units.
+
+The search can end in either of two mirror images of a layout, and one arrow
+can decide which. In 39 removals of one arrow from five DAGs, 22 turned round
+more than half of the pairs of stations that were not level. `like` takes the
+drawing to match from the caller, so the layout of a graph still depends on
+nothing but the graph and its arguments (`R/orientation.R`). Every pair of
+nodes in both drawings counts the same, and the arrows in both decide a draw.
+No removal then turns round more than half of the pairs. The mirror image is
+made after the stored layout is fetched, so `like` is not part of its key.
+Packed components are mirrored together: a component that turns over on its
+own while the others stay upright is left as it is.
+
 ## 2026-12-23 — cheapest routes for arrows that cross
 
 Common shapes kept crossings that a reader would remove by hand: a cause with

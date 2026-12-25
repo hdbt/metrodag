@@ -36,9 +36,10 @@
 #'   draw them without passing `labels` again. `labels = FALSE` hides them in
 #'   this plot only.
 #' @inheritParams plot_metro_dag
-#' @param rank,layering,ordering,sweeps,align,bidirected Arguments passed to
-#'   [layout_metro_dag()]. Supplied `rank` values are kept with the layout, so
-#'   named `rank_labels` can refer to them.
+#' @param rank,layering,ordering,sweeps,align,bidirected,like Arguments passed
+#'   to [layout_metro_dag()]. Supplied `rank` values are kept with the layout,
+#'   so named `rank_labels` can refer to them. After editing a graph, give its
+#'   earlier plot as `like` to keep the new drawing the same way up.
 #' @inheritDotParams plot_metro_dag -layout -labels -exposure -outcome -adjusted -unobserved -unadjusted -estimand -legend -node_groups -node_group_colours -selected
 #' @return A ggplot. Its `metrodag_layout` attribute contains the geometry and
 #'   the display labels; `metrodag_analysis` records the selected roles,
@@ -58,7 +59,7 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
   rank = NULL, layering = "longest", ordering = "barycenter", sweeps = 8L,
   unadjusted = FALSE, estimand = NULL, legend = TRUE, align = NULL,
   node_groups = NULL, node_group_colours = NULL, selected = NULL,
-  bidirected = "error", ...) {
+  bidirected = "error", like = NULL, ...) {
   .metro_check_arguments(sys.call(), names(formals(sys.function())), "metro_dag()", parent.frame(),
     titles = FALSE)
   # Check appearance arguments here, so a mistake is reported as an argument
@@ -72,14 +73,16 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
   if (length(unknown)) .metro_unknown_arguments(unknown, "metro_dag()", c(names(formals(sys.function())), accepted))
   if (inherits(graph, "metrodag_layout")) {
     if (!missing(direction) || !missing(rank) || !missing(layering) ||
-        !missing(ordering) || !missing(sweeps) || !missing(align) || !missing(bidirected))
-      stop("When reusing a layout, omit direction, rank, layering, ordering, sweeps, align and bidirected.", call. = FALSE)
+        !missing(ordering) || !missing(sweeps) || !missing(align) || !missing(bidirected) ||
+        !missing(like))
+      stop("When reusing a layout, omit direction, rank, layering, ordering, sweeps, align, bidirected and like.",
+        call. = FALSE)
     layout <- graph
   } else {
     # layout_metro_dag() checks the graph again, and warns about its names once.
     graph <- .as_metro_input(graph, bidirected, warn_spaces = FALSE)
     layout <- layout_metro_dag(graph, direction, rank, layering, ordering, sweeps, align = align,
-      bidirected = bidirected)
+      bidirected = bidirected, like = like)
   }
   args <- c(list(layout = layout, labels = labels, exposure = exposure, outcome = outcome,
     adjusted = adjusted, unobserved = unobserved, selected = selected, unadjusted = unadjusted,

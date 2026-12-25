@@ -402,7 +402,11 @@ passes of steps 19 and 20.
     lower price; drawings without crossings, or whose work exceeds the budget,
     are left as they are.
 21. Rotate the geometry to the requested direction. The stored geometry remains
-   monotone and preserves every original edge and its endpoints.
+   monotone and preserves every original edge and its endpoints. With `like`,
+   mirror it across the causal direction if more pairs of the nodes that it
+   shares with the earlier drawing then lie in the order that they have there;
+   if the nodes are undecided, the shared arrows decide. A mirrored layout has
+   the same crossings, bends and lengths.
 
 Refinement and metro path-cover ties use node names, and path colour indices
 follow the path-source name order. Reordering equivalent graph inputs therefore
@@ -524,9 +528,11 @@ source or destination station are also rejected. Arrowheads are drawn after
 route casings to preserve their visibility at crossings. Route and station
 outline widths use physical millimetres. Automatic export height follows the
 displayed panel proportions, including fixed coordinate ratios, theme aspect
-ratios and flipped comparison panels. `save_metro_dag()` preserves an
-existing output file if rendering fails and accepts an existing output
-directory through `path`.
+ratios and flipped comparison panels. A right or left drawing that spans fewer
+than four grid units across the causal direction has the room beside it that
+its labels, and a legend on its left or right, need, and more on a page that is
+taller than that. `save_metro_dag()` preserves an existing output file if
+rendering fails and accepts an existing output directory through `path`.
 Exporting a layout and failed comparison construction preserve ggplot2's
 previous last plot. Comparisons accept `newpage` and `vp` during printing for
 composition in grid viewports. Adjustment subtitles fall back to node

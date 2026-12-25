@@ -20,6 +20,22 @@ These changes alter some figures that 0.3.0 drew.
   budget is left as it is, and printing the layout says so. The step takes a
   fraction of a second for most DAGs, and several seconds for one of 36
   nodes and 60 arrows.
+- Small drawings that run right or left have less blank space above and
+  below. A drawing that spans fewer than four grid units from top to bottom,
+  such as a chain or a triangle, had five units on both sides whatever its
+  labels, so much of its export was blank. It now has the room that its
+  labels, and a legend on its left or right, need: at least two units, as
+  beside larger drawings, and at most five. With labels of up to two lines,
+  exports of four DAGs with three to six variables are up to 22% shorter at
+  85 mm, 13% to 36% at 120 mm and 31% to 43% at 180 mm. Figures whose labels
+  need the room keep their height, and none of the 52 exports compared gained
+  a label problem. On a page of a given height, as in a plot pane or a knitr
+  chunk, the drawing is larger where five units did not fit and the same as
+  before where they did. Of 108 exports with a given height, most of them too
+  short for five units, 46 had drawing problems before and 26 have now; in
+  one of these, a label newly lies on an arrow. Drawings that run down or up,
+  and larger ones, do not change. To keep five units above and below, add
+  `ggplot2::scale_y_continuous(expand = ggplot2::expansion(add = 5))`.
 - A role legend too wide for its figure keeps more keys in a row. Above or
   below the drawing, it first breaks its longest labels onto two lines, then,
   with ggplot2 3.5.0 or later, draws its keys closer together, and only then
@@ -139,6 +155,16 @@ These changes alter some figures that 0.3.0 drew.
   labels. In a drawing that runs down or up, a value below 1 makes a tall
   figure shorter. The layout and its metrics stay the same, and figures
   drawn without the argument do not change.
+- `metro_dag()`, `layout_metro_dag()` and `compare_metro_dags()` have a new
+  argument `like` for graphs that are still being edited. A layout and its
+  mirror image are equally good, so adding or removing a single arrow could
+  turn the whole drawing upside down. Give the earlier plot, comparison or
+  layout as `like`, and the new drawing is mirrored if more pairs of its
+  stations then lie in the order that they had. In 39 removals of one arrow
+  from five DAGs, 22 turned round more than half of the pairs of stations
+  that were not level; with `like` none does, and in the median removal every
+  pair keeps its order. Crossings, bends and lengths are the same with and
+  without `like`, and drawings made without it do not change.
 - Drawing a graph again with other labels, roles or styles is quick. The 20
   layouts used last are kept in memory for the rest of the R session, and
   `metro_dag()`, `compare_metro_dags()` and `layout_metro_dag()` use them when

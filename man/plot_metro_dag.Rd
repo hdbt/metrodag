@@ -345,9 +345,16 @@ route painting order use endpoint names, keeping fanned ports and crossing
 casings stable across reordered equivalent inputs. Stored grid routes
 remain unchanged.
 
-Default padding is smaller beside the causal direction than at its ends
-when the drawing spans at least four transverse grid units. Thin chains and
-singleton drawings retain the same padding on all sides.
+The default padding is five grid units at the ends of the causal direction
+and two beside it. Drawings that span fewer than four grid units across
+that direction, such as chains, get more beside it. A down or up drawing
+of this kind has five units on all sides. A right or left one has from two
+to five beside it: what its labels, and a legend on its left or right, need
+at the width of the figure, and up to five where the page is taller than
+the figure needs or the legend is inside the panel. A position scale added
+to the plot sets its own padding: with
+\code{ggplot2::scale_y_continuous(expand = ggplot2::expansion(add = 5))}, a right
+or left drawing has five units beside it.
 
 \code{plot()} and \code{ggplot2::autoplot()} of a layout call this function with
 their other arguments; \code{plot()} also prints the plot.

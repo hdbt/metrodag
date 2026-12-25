@@ -12,7 +12,8 @@ layout_metro_dag(
   ordering = "barycenter",
   sweeps = 8L,
   align = NULL,
-  bidirected = "error"
+  bidirected = "error",
+  like = NULL
 )
 }
 \arguments{
@@ -83,6 +84,19 @@ Alignment does not change the graph or imply a causal relationship.}
 \code{"error"} (the default) rejects them; \code{"latent"} draws each as an
 unlabelled unobserved common cause with dashed arrows into both
 variables, which encodes the same assumption for adjustment checks.}
+
+\item{like}{Optional earlier drawing, given to keep the new one the same way
+up: a \code{metrodag_layout}, a MetroDAG plot or a comparison. A layout and its
+mirror image are equally good, so adding or removing a single arrow can
+turn a drawing upside down. With \code{like}, the new layout is mirrored across
+the causal direction if more pairs of the nodes in both graphs, matched by
+name, then lie in the order that they have in \code{like}: above or below each
+other in a right/left drawing, left or right of each other in a down/up
+one. Where the nodes are undecided, the arrows in both graphs decide.
+Nothing else changes: stations can still move, as the layout is computed
+for the new graph, and it has the crossings, bends and lengths that it has
+without \code{like}. \code{like} does not set \code{direction}, and scales added to a
+plot, such as \code{ggplot2::scale_y_reverse()}, are not taken into account.}
 }
 \value{
 A \code{metrodag_layout} list containing the nodes (\code{nodes}), routed
@@ -105,7 +119,8 @@ components with arrows for it to refine), was \code{"not applicable"} (for
 example rank refinement with explicit ranks, or a budgeted stage with
 nothing to refine, such as the half-grid pass when every arrow is
 straight) or was \code{"disabled"}.
-Printing the layout lists the stages its work budgets skipped.
+Printing the layout lists the stages its work budgets skipped. With
+\code{like}, \code{parameters$mirrored} says whether the layout was mirrored.
 }
 \description{
 Places the variables of a DAG in ranks along the causal direction and
@@ -117,7 +132,8 @@ with \code{\link[=plot_metro_dag]{plot_metro_dag()}}, \code{plot()} or \code{ggp
 same geometry.
 }
 \details{
-Geometry is computed downward, then rotated to \code{direction}. Long arrows
+Geometry is computed downward, then rotated to \code{direction} and, if \code{like}
+asks for it, mirrored. Long arrows
 are expanded into private waypoints, one at each rank they pass, and each
 rank is ordered to reduce crossings. Ranks are compacted, each gap sized on
 its own, and arrows are routed through their waypoints with vertical and
@@ -216,9 +232,9 @@ in these ways as \code{"not applicable"}.
 Computing the layout takes most of the time of a figure, so the 20 layouts
 used last stay in memory until R closes. When this function, \code{\link[=metro_dag]{metro_dag()}}
 or \code{\link[=compare_metro_dags]{compare_metro_dags()}} lays out the same graph again with the same
-arguments, it uses the stored layout. Other labels, roles, styles or
-\code{row_spacing} values are therefore quick to try. A stored layout is
-identical to a newly computed one, and its warnings are given again.
+arguments, it uses the stored layout. Other labels, roles, styles,
+\code{row_spacing} or \code{like} values are therefore quick to try. A stored layout
+is identical to a newly computed one, and its warnings are given again.
 Nothing is written to disk.
 
 A graph is the same if its nodes, its arrows and all attributes are the
@@ -248,6 +264,13 @@ waves <- data.frame(from = c("X1", "X1", "Y1", "Y1"),
 panel <- layout_metro_dag(waves, rank = c(X1 = 1, Y1 = 1, X2 = 2, Y2 = 2),
   align = list(c("X1", "X2"), c("Y1", "Y2")))
 plot_metro_dag(panel, rank_labels = c("1" = "Wave 1", "2" = "Wave 2"))
+
+# Without its arrow from C to Y, this graph would be drawn upside down.
+# `like` keeps the drawing the way up that it was
+edges <- data.frame(from = c("C", "C", "X", "M", "U", "U", "S", "S"),
+  to = c("X", "Y", "M", "Y", "C", "X", "Y", "X"))
+first <- layout_metro_dag(edges)
+layout_metro_dag(edges[-2, ], like = first)
 }
 \seealso{
 Other functions to create and draw a DAG: 

@@ -24,6 +24,7 @@ metro_dag(
   node_group_colours = NULL,
   selected = NULL,
   bidirected = "error",
+  like = NULL,
   ...
 )
 }
@@ -68,9 +69,10 @@ attribute should be \code{"observed"}, one of these role names in lower case,
 or NA; any other value, such as \code{"Exposure"} or \code{"latent"} (use
 \code{"unobserved"}), gives a warning, and its node is drawn as observed.}
 
-\item{rank, layering, ordering, sweeps, align, bidirected}{Arguments passed to
-\code{\link[=layout_metro_dag]{layout_metro_dag()}}. Supplied \code{rank} values are kept with the layout, so
-named \code{rank_labels} can refer to them.}
+\item{rank, layering, ordering, sweeps, align, bidirected, like}{Arguments passed
+to \code{\link[=layout_metro_dag]{layout_metro_dag()}}. Supplied \code{rank} values are kept with the layout,
+so named \code{rank_labels} can refer to them. After editing a graph, give its
+earlier plot as \code{like} to keep the new drawing the same way up.}
 
 \item{unadjusted}{TRUE explicitly selects an empty adjustment set, clearing
 inherited adjusted roles. Cannot be combined with a non-empty \code{adjusted}.}

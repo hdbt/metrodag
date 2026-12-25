@@ -478,6 +478,95 @@
   plot
 }
 
+# The room beside a thin horizontal drawing. plot_metro_dag() gives it the
+# five grid units that every drawing has at its ends, and marks that
+# expansion of the y scale (`metrodag_side`). Once the width of the figure is
+# known, .metro_fit_padding() reduces it to the room that the labels need,
+# and .metro_fill_padding() gives back what a legend beside the drawing needs
+# or a page taller than the plot has left. An automatic export height so
+# leaves little blank space beside a small drawing, a short page draws it
+# larger, and a page with room for all five units draws it with them. A y
+# scale added to the plot is left as it is, unless it takes over the marked
+# expansion, and so are a flipped drawing, which is vertical, and one with a
+# legend inside its panel, which may stand in this room.
+
+# The marked expansion of `plot`: the index of its scale, the units on each
+# side now (`add`) and at most (`most`), how far apart the rows are drawn
+# (`row_spacing`) and the units between the two sides (`span`), once
+# .metro_fit_padding() has measured them. NULL for any other plot.
+.metro_side_padding <- function(plot) {
+  if (inherits(plot$coordinates, "CoordFlip")) return(NULL)
+  index <- which(vapply(plot$scales$scales, function(s) "y" %in% s$aesthetics, logical(1)))
+  if (!length(index)) return(NULL)
+  expand <- plot$scales$scales[[index[1L]]]$expand
+  mark <- attr(expand, "metrodag_side")
+  if (is.null(mark)) return(NULL)
+  c(list(index = index[1L], add = expand[2L]), mark)
+}
+
+# `plot` with `add` units on each side in place of those in `side`
+# (.metro_side_padding()).
+.metro_pad_side <- function(plot, side, add) {
+  if (abs(add - side$add) < 1e-8) return(plot)
+  plot$scales <- plot$scales$clone()
+  plot$scales$scales[[side$index]]$expand <- structure(ggplot2::expansion(mult = 0, add = add),
+    metrodag_side = side[c("most", "row_spacing", "span")])
+  extent <- attr(plot, "metrodag_extent")
+  extent[2L] <- extent[2L] + 2 * (add - side$add) * side$row_spacing
+  attr(plot, "metrodag_extent") <- extent
+  plot
+}
+
+# The height in mm of a unit of the y scale in a panel `panel` mm wide.
+.metro_side_unit <- function(plot, table, side, panel)
+  panel * .metro_panel_aspect(plot, table) / (side$span + 2 * side$add)
+
+# `plot`, whose built form is `built` and whose gtable is `table`, with the
+# marked room fitted to its labels in a figure `width` mm wide. A label above
+# or below a station needs the radius of the station, the lines of the label,
+# its `label_nudge` and 3.6 mm, which is the second nearest distance that
+# .place_labels() tries. Every station gets the room of the one that needs
+# most: at least the two units beside other drawings, and at most the five.
+# Lines are counted rather than measured, so the height of a figure does not
+# depend on the device.
+.metro_fit_padding <- function(plot, built, table, width) {
+  side <- .metro_side_padding(plot)
+  layer <- Find(function(l) inherits(l$geom, "GeomMetroDag"), plot$layers)
+  if (is.null(side) || is.null(layer) || .metro_legend_inside(table)) return(plot)
+  n <- layer$geom_params$nodes; e <- layer$geom_params$edges; cfg <- layer$geom_params$config
+  panel <- max(1, width - grid::convertWidth(sum(table$widths), "mm", valueOnly = TRUE))
+  side$span <- abs(diff(built$layout$panel_params[[1L]]$y.range)) - 2 * side$add
+  unit <- .metro_side_unit(plot, table, side, panel)
+  if (!isTRUE(unit > 0)) return(plot)
+  # Codes are drawn at the stations in place of their labels.
+  label <- if (is.null(n$code)) n$label else ifelse(is.na(n$code), n$label, n$code)
+  if (!is.null(cfg$label_wrap)) label <- vapply(label, .metro_wrap_label, character(1),
+    width = .metro_label_characters(cfg, panel))
+  lines <- ifelse(nzchar(label), 1L + nchar(gsub("[^\n]", "", label)), 0L)
+  first <- e[!duplicated(e$edge_id), , drop = FALSE]
+  degree <- pmax(tabulate(match(first$from, n$node), nrow(n)), tabulate(match(first$to, n$node), nrow(n)))
+  need <- .metro_station_radius(degree, cfg$node_size, cfg$style$station_scaling) + 3.6 +
+    lines * cfg$label_size * cfg$text_options$lineheight + abs(cfg$label_nudge[n$node, "dy"])
+  .metro_pad_side(plot, side, min(side$most, max(2 / side$row_spacing, max(need) / unit)))
+}
+
+# Whether the gtable `table` of a plot draws a legend inside the panel, which
+# then lies in the cell of the panel.
+.metro_legend_inside <- function(table) {
+  cell <- c("t", "l", "b", "r")
+  panel <- unlist(table$layout[match("panel", table$layout$name), cell])
+  boxes <- which(grepl("^guide-box", table$layout$name) & !vapply(table$grobs, inherits, logical(1), "zeroGrob"))
+  any(vapply(boxes, function(i) identical(unlist(table$layout[i, cell]), panel), logical(1)))
+}
+
+# `plot` with `spare` mm more height, in a panel `panel` mm wide.
+.metro_fill_padding <- function(plot, table, panel, spare) {
+  side <- .metro_side_padding(plot)
+  if (is.null(side$span) || !is.finite(spare) || spare < 0.01) return(plot)
+  unit <- .metro_side_unit(plot, table, side, panel)
+  .metro_pad_side(plot, side, min(side$most, side$add + spare / (2 * unit)))
+}
+
 # Called on the actual output device: font metrics are device-specific.
 .metro_wrap_annotations <- function(plot, width) .metro_prepare_plot(plot, width, keep_table = FALSE)$plot
 
@@ -706,7 +795,8 @@
 # plot is prepared for the height at which save_metro_dag() exports it. The
 # titles are fitted to the room they have on that page (.metro_fit_titles());
 # a comparison, whose cells take their height from the whole figure, passes
-# Inf. The result also holds the widths to which the titles are wrapped
+# Inf, and shares the height that its page leaves between its panels itself.
+# The result also holds the widths to which the titles are wrapped
 # (`wrapped`). Without `key`, a plot with codes is prepared without their
 # key, as a panel of a comparison, which draws one key for all its panels.
 .metro_prepare_plot <- function(plot, width, keep_table = TRUE, below = FALSE, height = NULL, key = TRUE) {
@@ -724,7 +814,13 @@
   # that sets widths (.metro_widths_changed()). The first gtable shows on
   # which sides a legend is drawn. The key of the plot's codes is laid out
   # once, with it, and every gtable built from here on has it.
-  table <- ggplot2::ggplotGrob(plot)
+  built <- ggplot2::ggplot_build(plot)
+  table <- ggplot2::ggplot_gtable(built)
+  padded <- .metro_fit_padding(plot, built, table, width)
+  if (!identical(padded, plot)) {
+    plot <- padded
+    table <- ggplot2::ggplotGrob(plot)
+  }
   if (key) {
     plot <- .metro_prepare_key(plot, width, theme, table)
     table <- .metro_add_key(table, attr(plot, "metrodag_key"))
@@ -756,7 +852,20 @@
   # Without a role legend, the titles are fitted to the page here.
   if (is.null(fitted$table)) fitted <- .metro_fit_titles(fitted$plot, .metro_table(fitted$plot), width,
     height, titles, c(title = available, subtitle = available, caption = available))
-  list(plot = fitted$plot, table = if (keep_table) fitted$table, relative = relative, wrapped = fitted$wrapped)
+  plot <- fitted$plot; table <- fitted$table
+  panel <- max(1, width - grid::convertWidth(sum(table$widths), "mm", valueOnly = TRUE))
+  spare <- .metro_page_height(plot, width, table, height) - .metro_plot_height(plot, width, table)
+  # An automatic height follows the panel, which a legend beside it may need
+  # to be taller than the drawing does.
+  if (is.null(height) && .metro_legend_beside(table$layout, table$grobs)) spare <- max(spare,
+    grid::convertHeight(grid::grobHeight(.metro_legend_grob(table)), "mm", valueOnly = TRUE) -
+      panel * .metro_panel_aspect(plot, table))
+  filled <- .metro_fill_padding(plot, table, panel, spare)
+  if (!identical(filled, plot)) {
+    plot <- filled
+    if (keep_table) table <- .metro_table(plot)
+  }
+  list(plot = plot, table = if (keep_table) table, relative = relative, wrapped = fitted$wrapped)
 }
 
 # The widest a legend above or below the panel of `table` can be and still
