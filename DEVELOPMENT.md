@@ -160,7 +160,7 @@ convert it first. `R/dagitty-code.R` now reads the code. The choices:
   bytes, as DAGitty writes them. Of 13 models, nine of them dagitty's own
   examples, the code, the object and the version before give the same SVG file.
 - The syntax is that of dagitty 0.3-4, compared with it input by input.
-  `test-dagitty-code.R` keeps 209 short inputs, many with slips. Of 7,782 random
+  `test-dagitty-code.R` keeps 210 short inputs, many with slips. Of 7,782 random
   ones, most of them with slips of a character or two or with other text around
   the code, the reader takes 1,459. For 1,412 dagitty gives the same graph. It
   refuses 43 for a position that is not a pair of numbers, which metrodag
