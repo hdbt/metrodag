@@ -259,19 +259,25 @@ metro_dag(sel_edges[1:5, ], labels = sel_labels[c("C", "X", "M", "Y")], exposure
 
 ## Starting from DAGitty
 
-Directed DAGitty DAGs can be passed directly to `metro_dag()`. Node identifiers,
-isolated nodes, and exposure, outcome, adjusted, and latent statuses are retained.
-Positions are recomputed by metrodag.
+Pass DAGitty's model code to `metro_dag()` as text: the code that
+[dagitty.net](https://www.dagitty.net/) shows under Model code. metrodag reads
+it without the dagitty package. Node identifiers, isolated nodes, and exposure,
+outcome, adjusted, and latent statuses are retained. Positions are recomputed
+by metrodag.
 
-```{r dagitty-import, fig.cap="A directed DAGitty graph imported with its analysis roles.", fig.alt="DAGitty's X exposure, Y outcome, C adjustment marker, and latent U are retained in the metrodag drawing."}
-if (requireNamespace("dagitty", quietly = TRUE)) {
-  dag <- dagitty::dagitty("dag {
-    X [exposure]; Y [outcome]; C [adjusted]; U [latent]
-    C -> X; C -> Y; X -> M; M -> Y; X -> Y; U -> C
-  }")
-  metro_dag(dag)
-}
+```{r dagitty-import, fig.cap="DAGitty model code drawn with its analysis roles.", fig.alt="DAGitty's X exposure, Y outcome, C adjustment marker, and latent U are retained in the metrodag drawing."}
+metro_dag("dag {
+  X [exposure]; Y [outcome]; C [adjusted]; U [latent]
+  C -> X; C -> Y; X -> M; M -> Y; X -> Y; U -> C
+}")
 ```
+
+As in DAGitty, a name with spaces, hyphens, accents or symbols needs double
+quotes in the code. Write the code in single quotes in R then, as in
+`metro_dag('dag { "Body mass" -> Stroke }')`. A mistake in the code is an error
+that names its line and column. To draw code from a file, pass
+`readLines("model.txt")`. A graph that `dagitty::dagitty()` has read gives the
+same figure as its code.
 
 The imported roles must be disjoint. DAGitty `[selected]` nodes are imported
 with the `selected` role. Undirected and partially directed edges are
@@ -284,13 +290,10 @@ dashed unobserved variable with arrows into both endpoints. That expanded DAG
 encodes the same assumption for adjustment checks:
 
 ```{r dagitty-bidirected, fig.height=3, fig.cap="A bidirected arc drawn as an unlabelled unobserved common cause.", fig.alt="X and Y joined by a direct arrow and by dashed arrows from an unlabelled dashed station, with C adjusted."}
-if (requireNamespace("dagitty", quietly = TRUE)) {
-  confounded <- dagitty::dagitty("dag {
-    X [exposure]; Y [outcome]; C [adjusted]
-    C -> X; C -> Y; X -> Y; X <-> Y
-  }")
-  metro_dag(confounded, bidirected = "latent")
-}
+metro_dag("dag {
+  X [exposure]; Y [outcome]; C [adjusted]
+  C -> X; C -> Y; X -> Y; X <-> Y
+}", bidirected = "latent")
 ```
 
 ## Next steps

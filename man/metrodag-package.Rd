@@ -28,9 +28,10 @@ To draw a DAG from DAGitty model code without installing R, use the web page
 \section{Workflow}{
 
 \enumerate{
-\item Supply a graph: an igraph or tidygraph object, a dagitty or ggdag DAG, a
-two-column edge matrix, a data frame with \code{from} and \code{to} columns, or
-tables built with \code{\link[=metro_graph]{metro_graph()}} or \code{\link[=metro_graph_from_adjacency]{metro_graph_from_adjacency()}}.
+\item Supply a graph: an igraph or tidygraph object, a dagitty or ggdag DAG,
+DAGitty model code as text, a two-column edge matrix, a data frame with
+\code{from} and \code{to} columns, or tables built with \code{\link[=metro_graph]{metro_graph()}} or
+\code{\link[=metro_graph_from_adjacency]{metro_graph_from_adjacency()}}.
 \code{\link[=metrodag_examples]{metrodag_examples()}} returns small teaching graphs to try.
 \item Draw it with \code{\link[=metro_dag]{metro_dag()}}, giving roles (\code{exposure}, \code{outcome},
 \code{adjusted}, \code{unobserved}, \code{selected}) and display \code{labels}. For more

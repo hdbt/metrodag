@@ -158,6 +158,19 @@ These changes alter some figures that 0.3.0 drew.
   while the size in the error of an export is an estimate. A fit takes a few
   seconds for most DAGs, and up to about half a minute for one of 20
   variables.
+- `metro_dag()`, and every other function that takes a graph, also takes
+  DAGitty model code as text: the code that dagitty.net shows, only its
+  statements, such as `"C -> {X Y}; X -> Y"`, or the lines of a file read with
+  `readLines()`. metrodag reads the code itself, so the dagitty package need
+  not be installed, and the figure is the one drawn from the dagitty object.
+  Exposure, outcome, adjusted, latent and selected variables get their roles;
+  positions, labels and other attributes are ignored. A mistake in the code is
+  an error that names its line and column and says how to put it right. So is
+  code that DAGitty reads differently from what it seems to say, such as
+  `lung-cancer` without quotes, which is two variables there. A role that
+  DAGitty passes over, as in `X [Exposure]` or `X -> Y [outcome]`, gives a
+  warning. Such text used to be refused with the advice to call
+  `dagitty::dagitty()` first.
 - `metro_dag()`, `plot_metro_dag()` and `compare_metro_dags()` have a new
   argument `row_spacing`: the distance between the rows of the drawing,
   relative to the default of 1. A single-column figure often has too little
@@ -237,6 +250,8 @@ These changes alter some figures that 0.3.0 drew.
 
 ## Bug fixes
 
+- A `[selected]` variable of a dagitty object keeps its role when its name
+  holds a backslash. It was drawn without the role.
 - `count_crossings()` and `layout_metrics()` count a crossing at a point
   where both arrows bend in a drawing that is wide for its length. They
   read such a drawing across its causal direction and could miss it.

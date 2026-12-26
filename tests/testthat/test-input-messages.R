@@ -264,20 +264,16 @@ test_that("cycle messages ignore a `weight` edge attribute", {
 
 test_that("unsupported graph inputs list what each entry point accepts", {
   base <- paste("Supply an igraph or tidygraph graph, a dagitty or ggdag object,",
-    "a two-column edge matrix, a data frame with `from` and `to` columns")
+    "DAGitty code such as \"dag { X -> Y }\", a two-column edge matrix,",
+    "a data frame with `from` and `to` columns")
   expect_error(metro_dag(NULL), paste0("`graph` is NULL. ", base, ", or a metrodag_layout."), fixed = TRUE)
   expect_error(compare_metro_dags(NULL, list(A = list())),
     paste0("`graph` is NULL. ", base, ", or a metrodag_layout."), fixed = TRUE)
   expect_error(layout_metro_dag(NULL), paste("`graph` is NULL. Supply an igraph or tidygraph graph,",
-    "a dagitty or ggdag object, a two-column edge matrix, or a data frame with `from` and `to` columns."),
-    fixed = TRUE)
-  dagitty_hint <- "It looks like DAGitty code: pass dagitty::dagitty(text) first."
-  for (text in c("dag { A -> B }", "A -> B", "  DAG {}")) {
-    expect_error(metro_dag(text), paste0("`graph` is a character string. ", base), fixed = TRUE)
-    expect_error(metro_dag(text), dagitty_hint, fixed = TRUE)
-    expect_error(layout_metro_dag(text), dagitty_hint, fixed = TRUE)
-  }
-  expect_false(grepl("DAGitty", tryCatch(metro_dag(c("A", "B")), error = conditionMessage)))
+    "a dagitty or ggdag object, DAGitty code such as \"dag { X -> Y }\", a two-column edge matrix,",
+    "or a data frame with `from` and `to` columns."), fixed = TRUE)
+  expect_error(metro_dag("A"), paste0("`graph` is a character string. ", base), fixed = TRUE)
+  expect_error(metro_dag(c("A", "B")), paste0("`graph` is a character vector. ", base), fixed = TRUE)
   list_hint <- "To use its `from` and `to` elements, pass data.frame(from = ..., to = ...)."
   expect_error(metro_dag(list(from = "A", to = "B")), "`graph` is a list.", fixed = TRUE)
   expect_error(metro_dag(list(from = "A", to = "B")), list_hint, fixed = TRUE)
@@ -300,8 +296,6 @@ test_that("unsupported graph inputs list what each entry point accepts", {
   checked <- paste0(base, ", a metrodag_layout, or a MetroDAG plot.")
   expect_error(check_metro_adjustment(NULL, exposure = "A", outcome = "B", unadjusted = TRUE),
     paste("`graph` is NULL.", checked), fixed = TRUE)
-  expect_error(check_metro_adjustment("dag { A -> B }", exposure = "A", outcome = "B", unadjusted = TRUE),
-    dagitty_hint, fixed = TRUE)
   expect_error(check_metro_adjustment(ggplot2::ggplot(), exposure = "A", outcome = "B", unadjusted = TRUE),
     paste("`graph` is a ggplot that MetroDAG did not draw.", checked), fixed = TRUE)
   expect_true(check_metro_adjustment(p, exposure = "A", outcome = "B", unadjusted = TRUE)$valid)

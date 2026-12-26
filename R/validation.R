@@ -233,14 +233,15 @@
 # `layout` and `plot` add a metrodag_layout and a MetroDAG plot to the list.
 .metro_graph_input_error <- function(graph, argument = "graph", layout = FALSE, plot = FALSE) {
   accepted <- c("an igraph or tidygraph graph", "a dagitty or ggdag object",
+    "DAGitty code such as \"dag { X -> Y }\"",
     "a two-column edge matrix", "a data frame with `from` and `to` columns",
     if (layout) "a metrodag_layout", if (plot) "a MetroDAG plot")
   accepted <- paste0(paste(accepted[-length(accepted)], collapse = ", "), ", or ",
     accepted[length(accepted)])
   hint <- ""
-  if (is.character(graph) && length(graph) == 1L && !is.na(graph) &&
-      (grepl("^\\s*dag\\b", graph, ignore.case = TRUE) || grepl("->", graph, fixed = TRUE))) {
-    hint <- " It looks like DAGitty code: pass dagitty::dagitty(text) first."
+  if (is.character(graph) && length(graph) == 1L && !is.na(graph) && nchar(graph, "bytes") < 1000L &&
+      isTRUE(utils::file_test("-f", graph))) {
+    hint <- sprintf(" To read DAGitty code from that file, pass readLines(%s).", encodeString(graph, quote = "\""))
   } else if (is.list(graph) && !is.data.frame(graph) && all(c("from", "to") %in% names(graph))) {
     hint <- " To use its `from` and `to` elements, pass data.frame(from = ..., to = ...)."
   } else if (inherits(graph, "formula")) {
@@ -263,6 +264,8 @@
   layout = TRUE, plot = FALSE, warn_spaces = TRUE) {
   if (inherits(graph, "tidy_dagitty") || inherits(graph, "dagitty"))
     return(.as_dag(graph, bidirected, argument, warn_spaces))
+  if (.is_dagitty_code(graph))
+    return(.as_dag(.from_dagitty_code(graph, bidirected, argument), argument = argument, warn_spaces = warn_spaces))
   if (is.data.frame(graph)) {
     if (!all(c("from", "to") %in% names(graph)))
       stop(sprintf("An edge data frame must contain `from` and `to` columns; `%s` has %s.",

@@ -30,7 +30,10 @@ metro_dag(
 }
 \arguments{
 \item{graph}{A directed igraph (including \code{tidygraph::tbl_graph}), DAGitty DAG,
-\code{ggdag::tidy_dagitty}, edge matrix, \code{from}/\code{to} data frame, or \code{metrodag_layout}.
+\code{ggdag::tidy_dagitty}, edge matrix, \code{from}/\code{to} data frame, DAGitty model
+code as text, or \code{metrodag_layout}. Model code, such as
+\code{"dag { X [exposure]; X -> Y }"}, is read without the dagitty package; see
+"DAGitty model code" in \code{\link[=layout_metro_dag]{layout_metro_dag()}}.
 ggdag tidy objects require the optional ggdag package. Imported identities,
 directed edges, display labels and explicit analysis roles are retained;
 source coordinates are replaced by metrodag's layout. Inconsistent ggdag
@@ -259,10 +262,11 @@ adjustment set and target label. Its alt text gives the numbers of
 variables and arrows and the roles; see \code{\link[=plot_metro_dag]{plot_metro_dag()}}.
 }
 \description{
-Accepts an igraph (including tidygraph), DAGitty or ggdag DAG, a two-column
-edge matrix, a data frame with \code{from} and \code{to} columns, or a previously
-computed layout. \code{\link[=metro_graph]{metro_graph()}} and \code{\link[=metro_graph_from_adjacency]{metro_graph_from_adjacency()}} construct
-graphs from explicit node/edge tables and named adjacency matrices.
+Accepts an igraph (including tidygraph), DAGitty or ggdag DAG, DAGitty model
+code, a two-column edge matrix, a data frame with \code{from} and \code{to} columns, or
+a previously computed layout. \code{\link[=metro_graph]{metro_graph()}} and
+\code{\link[=metro_graph_from_adjacency]{metro_graph_from_adjacency()}} construct graphs from explicit node/edge
+tables and named adjacency matrices.
 The original graph and
 geometry are not modified by analysis annotations. Roles and estimand labels
 are supplied by the analyst, never inferred adjustment recommendations.
@@ -284,6 +288,16 @@ p <- metro_dag(g, exposure = "X", outcome = "Y", unobserved = "U",
 p
 fixed <- attr(p, "metrodag_layout")
 metro_dag(fixed, adjusted = c("C", "S"), estimand = "Total effect of X on Y")
+
+# Model code from dagitty.net, with its roles
+metro_dag('dag {
+  Age [adjusted]
+  Smoking [exposure]
+  "Lung cancer" [outcome]
+  Age -> Smoking
+  Age -> "Lung cancer"
+  Smoking -> "Lung cancer"
+}')
 }
 \seealso{
 Other functions to create and draw a DAG: 

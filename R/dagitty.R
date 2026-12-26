@@ -16,7 +16,8 @@
     attrs <- gsub('"([^"\\\\]|\\\\.)*"', '""', hit[3L], perl = TRUE)
     if (!grepl("(^|,)\\s*selected\\s*(,|$)", attrs, perl = TRUE)) next
     id <- hit[2L]
-    if (startsWith(id, '"')) id <- gsub('\\\\(.)', "\\1", substring(id, 2L, nchar(id) - 1L), perl = TRUE)
+    # DAGitty puts a backslash before a double quote in a name, and before nothing else.
+    if (startsWith(id, '"')) id <- gsub('\\"', '"', substring(id, 2L, nchar(id) - 1L), fixed = TRUE)
     selected <- c(selected, id)
   }
   selected
@@ -25,11 +26,24 @@
 .from_dagitty <- function(graph, bidirected = "error") {
   .require_dagitty()
   bidirected <- .assert_scalar_choice(bidirected, c("error", "latent"), "bidirected")
-  edges <- dagitty::edges(graph)
-  if (dagitty::graphType(graph) != "dag" || (nrow(edges) && any(!edges$e %in% c("->", "<->"))))
-    stop("MetroDAG imports DAGitty DAGs with directed edges only; undirected and partially directed edges are not supported.", call. = FALSE)
   # names() of an empty DAGitty graph is an empty list, and edges() has no columns.
-  nm <- as.character(unlist(names(graph), use.names = FALSE))
+  .metro_import_dagitty(dagitty::graphType(graph), as.character(unlist(names(graph), use.names = FALSE)),
+    dagitty::edges(graph), list(exposure = dagitty::exposures(graph), outcome = dagitty::outcomes(graph),
+      adjusted = dagitty::adjustedNodes(graph), unobserved = dagitty::latents(graph),
+      selected = .dagitty_selected(graph)), bidirected, attr(graph, "labels"))
+}
+
+# The graph that metrodag lays out for a DAGitty model, whether the dagitty
+# package read it (.from_dagitty()) or metrodag's own reader of its code did
+# (.from_dagitty_code()), so that both draw the same figure. `edges` has the
+# columns `v`, `e` and `w` of dagitty::edges(), and `roles` the names of the
+# variables in each role.
+.metro_import_dagitty <- function(type, nm, edges, roles, bidirected, labels = NULL) {
+  if (NROW(edges) && any(!edges$e %in% c("->", "<->")))
+    stop("MetroDAG imports DAGitty DAGs with directed edges only; undirected and partially directed edges are not supported.", call. = FALSE)
+  if (type != "dag")
+    stop(sprintf(paste("MetroDAG imports DAGitty graphs of type `dag`, and this one is a `%s`.",
+      "If its arrows form a DAG, begin its code with `dag` instead."), type), call. = FALSE)
   if (!length(nm)) stop("`graph` must contain at least one node.", call. = FALSE)
   pairs <- edges$e == "<->"
   if (any(pairs) && bidirected == "error")
@@ -47,17 +61,16 @@
   }
   g <- igraph::graph_from_data_frame(edge_data, directed = TRUE,
     vertices = data.frame(name = c(nm, hidden)))
-  roles <- list(exposure = dagitty::exposures(graph), outcome = dagitty::outcomes(graph),
-    adjusted = dagitty::adjustedNodes(graph), unobserved = c(dagitty::latents(graph), hidden),
-    selected = .dagitty_selected(graph))
-  if (anyDuplicated(unlist(roles, use.names = FALSE)))
-    stop("DAGitty node roles must be disjoint for MetroDAG's visual annotations.", call. = FALSE)
+  # In one order, so that an error names the same variable for both.
+  roles <- lapply(roles, function(role) nm[nm %in% role])
+  roles$unobserved <- c(roles$unobserved, hidden)
+  .metro_check_role_clash(roles, vapply(roles, function(role) TRUE, logical(1)))
   role <- rep("observed", igraph::vcount(g))
   names_all <- igraph::V(g)$name
   for (key in names(roles)) role[match(roles[[key]], names_all)] <- key
   g <- igraph::set_vertex_attr(g, "role", value = role)
   g <- igraph::set_vertex_attr(g, ".metrodag_hidden", value = names_all %in% hidden)
-  .metro_import_labels(g, attr(graph, "labels"))
+  .metro_import_labels(g, labels)
 }
 
 #' Check a total-effect adjustment set with DAGitty

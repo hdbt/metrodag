@@ -19,9 +19,10 @@
 #' <https://hdbt.github.io/metrodag-web/>, which runs metrodag in the browser.
 #'
 #' @section Workflow:
-#' 1. Supply a graph: an igraph or tidygraph object, a dagitty or ggdag DAG, a
-#'    two-column edge matrix, a data frame with `from` and `to` columns, or
-#'    tables built with [metro_graph()] or [metro_graph_from_adjacency()].
+#' 1. Supply a graph: an igraph or tidygraph object, a dagitty or ggdag DAG,
+#'    DAGitty model code as text, a two-column edge matrix, a data frame with
+#'    `from` and `to` columns, or tables built with [metro_graph()] or
+#'    [metro_graph_from_adjacency()].
 #'    [metrodag_examples()] returns small teaching graphs to try.
 #' 2. Draw it with [metro_dag()], giving roles (`exposure`, `outcome`,
 #'    `adjusted`, `unobserved`, `selected`) and display `labels`. For more

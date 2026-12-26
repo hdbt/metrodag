@@ -168,6 +168,7 @@ You can enter the same graph in several ways:
 | A named binary adjacency matrix | Construct the graph with `metro_graph_from_adjacency(adjacency)` |
 | An igraph graph | A directed, simple, acyclic `igraph` object |
 | A tidygraph graph | A directed acyclic `tbl_graph`, in either active context |
+| DAGitty model code | The text itself, such as `"dag { X [exposure]; X -> Y }"` |
 | A DAGitty model | A `dagitty` DAG with directed edges and supported node statuses |
 | A ggdag model | A `tidy_dagitty` object whose plotting data agrees with its embedded DAG |
 | A diagram you want to reuse | The `metrodag_layout` stored on an existing plot |
@@ -198,9 +199,10 @@ a two-column edge list, including a 2 by 2 matrix. In an adjacency matrix,
 row A, column B equal to 1 means `A -> B`; rows and columns must name the same
 variables, and weights other than 0 or 1 are unsupported.
 
-DAGitty and ggdag inputs require their optional packages. Their original
-coordinates are replaced with metrodag's layout. See the import example and
-supported statuses in the [analysis guide](analysis-views.html#starting-from-dagitty).
+DAGitty model code is read without any other package; dagitty and ggdag objects
+require their optional packages. The original coordinates are replaced with
+metrodag's layout. See the import example and supported statuses in the
+[analysis guide](analysis-views.html#starting-from-dagitty).
 Inconsistent ggdag plotting data and embedded graph metadata are rejected;
 converting a plotting table alone would discard causal information.
 
