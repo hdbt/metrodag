@@ -125,11 +125,14 @@ install.packages("dagitty")
 if (requireNamespace("dagitty", quietly = TRUE)) {
   print(check_metro_adjustment(crude))
   print(check_metro_adjustment(adjusted))
+  print(check_metro_adjustment(adjusted, adjusted = "M"))
 }
 ```
 
 For this graph, the empty set fails the criterion and adjusting for `C` passes.
-The returned object's `valid` field records the result. A passing result concerns
+Adjusting for `M` instead fails twice: `M` lies on a causal path, and the path
+through `C` stays open. The returned object's `valid` field records the result,
+and `forbidden` and `open_paths` give the reasons. A passing result concerns
 graphical identification by adjustment under the specified DAG; it does not
 validate the graph, measurements, positivity, or statistical estimator, and does
 not check direct or indirect effects. See
@@ -243,7 +246,7 @@ path is not a complete check: the biasing view does not show over-adjustment,
 such as adjusting for a mediator or for a descendant of a mediator or of the
 outcome. `highlight_paths()` warns when the conditioning set contains such a
 variable, and `check_metro_adjustment()` checks the whole adjustment
-criterion.
+criterion and names what breaks it.
 
 ## Mark assumptions about individual arrows
 

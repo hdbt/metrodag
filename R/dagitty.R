@@ -76,12 +76,23 @@
 #' Check a total-effect adjustment set with DAGitty
 #'
 #' Runs DAGitty's adjustment criterion on the assumed graph, separately from
-#' plotting. This checks graphical identification by covariate adjustment for
-#' a total effect; it does not validate the graph, positivity, measurement, or
-#' the statistical estimator. It does not check direct or indirect effects.
-#' Plotting never calls this function implicitly.
+#' plotting. If the set does not meet the criterion, the result says why. This
+#' checks graphical identification by covariate adjustment for a total effect;
+#' it does not validate the graph, positivity, measurement, or the statistical
+#' estimator. It does not check direct or indirect effects. Plotting never
+#' calls this function implicitly.
 #'
 #' @details
+#' A set can fail for two reasons, alone or together, and the result names the
+#' variables and paths concerned. It does not recommend another set.
+#' * The set holds a variable on a causal path from exposure to outcome, such
+#'   as a mediator, or a descendant of such a variable or of the outcome.
+#'   Adjusting for it can bias the total effect.
+#' * The set leaves a biasing path open, that is, an open path that is not
+#'   causal: a backdoor path that no variable in the set blocks, or a path that
+#'   adjusting for a collider opens. [highlight_paths()] emphasises these paths
+#'   in a figure with `paths = "biasing"`.
+#'
 #' Graphs with selected (conditioned-on) nodes are rejected: this check
 #' covers covariate adjustment only, and selection must not be ignored.
 #'
@@ -103,12 +114,29 @@
 #'   default) or `"latent"` to treat each arc as an unobserved common cause,
 #'   as in [metro_dag()].
 #' @return A `metrodag_adjustment_check` list with `valid`, `effect`, `exposure`,
-#'   `outcome`, and `adjusted`. `valid` is DAGitty's logical criterion result.
+#'   `outcome`, `adjusted`, `forbidden`, and `open_paths`. `valid` is DAGitty's
+#'   logical criterion result. The last two are data frames with the reasons
+#'   why a set is not valid, and have no rows for a valid set.
+#'
+#'   `forbidden` has a row for each adjusted variable that should not be in the
+#'   set: its name (`node`) and the `reason`, with the causal path that it lies
+#'   on or descends from.
+#'
+#'   `open_paths` has a row for each biasing path that the set leaves open, the
+#'   shortest first: its ends (`from` and `to`), the `path` as text, the
+#'   adjusted variables that open it (`opened_by`, empty if it is open without
+#'   adjustment), and whether a set that the criterion allows could close it
+#'   (`closable`), which no set can if every variable between the ends is
+#'   unobserved or a mediator, for example. At most 100 paths are given, of
+#'   which five are printed; the attribute `truncated` is `TRUE` if there may be
+#'   more.
 #' @family functions to compare analyses and check adjustment
 #' @examples
 #' if (requireNamespace("dagitty", quietly = TRUE)) {
-#'   g <- dagitty::dagitty("dag { C -> X; C -> Y; X -> Y }")
-#'   check_metro_adjustment(g, exposure = "X", outcome = "Y", adjusted = "C")
+#'   g <- dagitty::dagitty("dag { C -> X; C -> Y; X -> M; M -> Y }")
+#'   print(check_metro_adjustment(g, exposure = "X", outcome = "Y", adjusted = "C"))
+#'   # Adjusting for M instead fails for two reasons.
+#'   check_metro_adjustment(g, exposure = "X", outcome = "Y", adjusted = "M")
 #' }
 #' @export
 check_metro_adjustment <- function(graph, exposure = NULL, outcome = NULL,
@@ -138,10 +166,12 @@ check_metro_adjustment <- function(graph, exposure = NULL, outcome = NULL,
   # Private identifiers avoid quoting/parser ambiguities in arbitrary labels.
   translated <- .metro_dagitty_graph(layout$graph, analysis$unobserved)
   ids <- translated$ids; dg <- translated$dag
-  valid <- dagitty::isAdjustmentSet(dg, Z = unname(ids[analysis$adjusted]),
-    exposure = unname(ids[analysis$exposure]), outcome = unname(ids[analysis$outcome]))
-  structure(list(valid = isTRUE(valid), effect = "total", exposure = analysis$exposure,
-    outcome = analysis$outcome, adjusted = analysis$adjusted), class = "metrodag_adjustment_check")
+  valid <- isTRUE(dagitty::isAdjustmentSet(dg, Z = unname(ids[analysis$adjusted]),
+    exposure = unname(ids[analysis$exposure]), outcome = unname(ids[analysis$outcome])))
+  reasons <- .metro_adjustment_reasons(layout$graph, analysis$exposure, analysis$outcome,
+    analysis$adjusted, analysis$unobserved, valid)
+  structure(c(list(valid = valid, effect = "total", exposure = analysis$exposure,
+    outcome = analysis$outcome, adjusted = analysis$adjusted), reasons), class = "metrodag_adjustment_check")
 }
 
 #' @export
@@ -156,5 +186,16 @@ print.metrodag_adjustment_check <- function(x, ...) {
   }
   cat("Adjustment set: {", paste(x$adjusted, collapse = ", "), "}\n", sep = "")
   cat("Meets DAGitty's adjustment criterion: ", x$valid, "\n", sep = "")
+  if (NROW(x$forbidden)) cat("Should not be adjusted for:\n",
+    sprintf("  %s %s\n", x$forbidden$node, x$forbidden$reason), sep = "")
+  if (n <- NROW(x$open_paths)) {
+    shown <- x$open_paths[seq_len(min(n, 5L)), ]
+    note <- ifelse(nzchar(shown$opened_by), sprintf(" (opened by adjusting for %s)", shown$opened_by),
+      ifelse(shown$closable, "", " (no valid adjustment can close it)"))
+    cut <- isTRUE(attr(x$open_paths, "truncated"))
+    more <- if (n > 5L) sprintf("  and %s%d more\n", if (cut) "at least " else "", n - 5L) else
+      if (cut) "  and perhaps more\n"
+    cat("Open biasing paths:\n", sprintf("  %s%s\n", shown$path, note), more, sep = "")
+  }
   invisible(x)
 }

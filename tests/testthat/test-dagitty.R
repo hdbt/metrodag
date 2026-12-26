@@ -60,6 +60,175 @@ test_that("checks of several exposures or outcomes print as joint total effects"
   expect_false(check_metro_adjustment(g, exposure = "X1", outcome = "Y", adjusted = c("C", "X2"))$valid)
 })
 
+test_that("a failed check names the wrong covariates and the open biasing paths", {
+  skip_if_not_installed("dagitty")
+  check <- function(code, adjusted = character(), ...) check_metro_adjustment(code,
+    exposure = "X", outcome = "Y", adjusted = adjusted, ...)
+  # The printed lines after the exposure and outcome, the set and the verdict.
+  reasons <- function(x) utils::capture.output(print(x))[-(1:3)]
+  # The set holds the mediator M and leaves out the confounder C.
+  both <- check("C -> {X Y}; X -> M -> Y", "M")
+  expect_false(both$valid)
+  expect_identical(both$forbidden, data.frame(node = "M", reason = "lies on the causal path X -> M -> Y"))
+  expect_identical(as.list(both$open_paths)[c("from", "to", "path", "opened_by", "closable")],
+    list(from = "X", to = "Y", path = "X <- C -> Y", opened_by = "", closable = TRUE))
+  expect_false(attr(both$open_paths, "truncated"))
+  expect_identical(utils::capture.output(print(both)), c(
+    "<metrodag_adjustment_check> total effect: X -> Y", "Adjustment set: {M}",
+    "Meets DAGitty's adjustment criterion: FALSE",
+    "Should not be adjusted for:", "  M lies on the causal path X -> M -> Y",
+    "Open biasing paths:", "  X <- C -> Y"))
+  # Descendants of the outcome and of a mediator are named with the node that
+  # they descend from.
+  expect_identical(reasons(check("X -> M -> Y -> D; M -> E", c("D", "E"))), c("Should not be adjusted for:",
+    "  D descends from Y, which lies on the causal path X -> M -> Y",
+    "  E descends from M, which lies on the causal path X -> M -> Y"))
+  # Adjusting for a collider, or for a descendant of one, opens a path.
+  bias <- "U1 [latent]; U2 [latent]; U1 -> {X B}; U2 -> {B Y}; B -> D; X -> Y"
+  expect_true(check(bias)$valid)
+  expect_identical(reasons(check(bias, "B")), c("Open biasing paths:",
+    "  X <- U1 -> B <- U2 -> Y (opened by adjusting for B)"))
+  expect_identical(reasons(check(bias, c("B", "D"))), c("Open biasing paths:",
+    "  X <- U1 -> B <- U2 -> Y (opened by adjusting for B, D)"))
+  # Some paths stay open whatever is adjusted for: the only variable between
+  # the ends is unobserved or mediates the effect, or there is none.
+  never <- " (no valid adjustment can close it)"
+  expect_identical(reasons(check("U [latent]; U -> {X Y}; X -> Y")),
+    c("Open biasing paths:", paste0("  X <- U -> Y", never)))
+  expect_identical(reasons(check("U [latent]; U -> {X M}; X -> M -> Y")),
+    c("Open biasing paths:", paste0("  X <- U -> M -> Y", never)))
+  expect_identical(reasons(check("Y -> X")), c("Open biasing paths:", paste0("  X <- Y", never)))
+  # A bidirected arc is one step of a path, not a variable of its own.
+  expect_identical(reasons(check("X -> Y; X <-> Y; X <-> B; B <-> Y", "B", bidirected = "latent")),
+    c("Open biasing paths:", paste0("  X <-> Y", never), "  X <-> B <-> Y (opened by adjusting for B)"))
+  # Without a causal path nothing is forbidden, and the null effect can still
+  # be confounded.
+  expect_identical(reasons(check("C -> {X Y}; X -> M", "M")), c("Open biasing paths:", "  X <- C -> Y"))
+})
+
+test_that("a failed check of a joint effect names the paths of each exposure", {
+  skip_if_not_installed("dagitty")
+  # L1 confounds A1 and Y and mediates the effect of A0, so no set works.
+  g <- "L0 -> {A0 L1 Y}; A0 -> {L1 A1 Y}; L1 -> {A1 Y}; A1 -> Y"
+  check <- function(adjusted) check_metro_adjustment(g, exposure = c("A0", "A1"), outcome = "Y", adjusted = adjusted)
+  first <- check("L0")
+  expect_identical(nrow(first$forbidden), 0L)
+  expect_identical(first$open_paths$path, "A1 <- L1 -> Y")
+  expect_false(first$open_paths$closable)
+  both <- check(c("L0", "L1"))
+  expect_identical(both$forbidden, data.frame(node = "L1", reason = "lies on the causal path A0 -> L1 -> Y"))
+  expect_identical(nrow(both$open_paths), 0L)
+  # A path through another exposure is not biasing: setting that one closes it.
+  none <- check(character())
+  expect_setequal(none$open_paths$path, c("A0 <- L0 -> Y", "A0 <- L0 -> L1 -> Y", "A1 <- L1 -> Y", "A1 <- L1 <- L0 -> Y"))
+})
+
+test_that("the reasons are empty for a valid set, and an older result still prints", {
+  skip_if_not_installed("dagitty")
+  valid <- check_metro_adjustment("C -> {X Y}; X -> Y", exposure = "X", outcome = "Y", adjusted = "C")
+  failed <- check_metro_adjustment("C -> {X Y}; X -> Y", exposure = "X", outcome = "Y", unadjusted = TRUE)
+  expect_true(valid$valid)
+  expect_identical(c(nrow(valid$forbidden), nrow(valid$open_paths)), c(0L, 0L))
+  expect_identical(names(valid), names(failed))
+  expect_identical(lapply(valid$open_paths, class), lapply(failed$open_paths, class))
+  expect_identical(lapply(valid$forbidden, class), lapply(failed$forbidden, class))
+  # A result saved by version 0.3.0 has no reasons.
+  old <- structure(unclass(failed)[c("valid", "effect", "exposure", "outcome", "adjusted")],
+    class = "metrodag_adjustment_check")
+  expect_identical(utils::capture.output(print(old)), c("<metrodag_adjustment_check> total effect: X -> Y",
+    "Adjustment set: {}", "Meets DAGitty's adjustment criterion: FALSE"))
+})
+
+test_that("a failed check prints the five shortest open paths and counts the others", {
+  skip_if_not_installed("dagitty")
+  check <- function(n) {
+    confounders <- paste0("C", seq_len(n))
+    check_metro_adjustment(data.frame(from = c("A", "B", rep(confounders, 2)), to = c("X", "Y", rep(c("X", "Y"), each = n))),
+      exposure = "X", outcome = "Y", unadjusted = TRUE)
+  }
+  shown <- function(x) utils::capture.output(print(x))[-(1:3)]
+  expect_length(shown(check(5)), 6L)
+  expect_identical(shown(check(6)), c("Open biasing paths:", sprintf("  X <- C%d -> Y", 1:5), "  and 1 more"))
+  # The list stops at 100 paths and says so.
+  many <- check(120)
+  expect_identical(nrow(many$open_paths), 100L)
+  expect_true(attr(many$open_paths, "truncated"))
+  expect_identical(utils::tail(shown(many), 1L), "  and at least 95 more")
+  # A search that runs out of steps may have missed some.
+  graph <- igraph::graph_from_data_frame(data.frame(from = c("C", "C", "D", "D"), to = c("X", "Y", "X", "Y")))
+  search <- function(...) .metro_open_biasing_paths(.metro_causal_paths(graph, "X", "Y"),
+    collider = logical(4L), free = !logical(4L), ...)
+  expect_length(search()$paths, 2L)
+  expect_false(search()$truncated)
+  expect_true(search(work = 1L)$truncated)
+  few <- check(2)
+  attr(few$open_paths, "truncated") <- TRUE
+  expect_identical(utils::tail(shown(few), 1L), "  and perhaps more")
+  # The shortest path comes first, wherever it stands in the graph.
+  lengths <- check_metro_adjustment("X <- A -> B -> C -> Y; X <- D -> E -> Y; X <- G -> Y", exposure = "X",
+    outcome = "Y", unadjusted = TRUE)
+  expect_identical(lengths$open_paths$path, c("X <- G -> Y", "X <- D -> E -> Y", "X <- A -> B -> C -> Y"))
+  # dagitty::paths() lists closed paths as well: of its first 10,000 in this
+  # graph of 24 variables and 101 arrows none is an open biasing path.
+  gaps <- c(1L, 2L, 3L, 5L, 8L)
+  from <- unlist(lapply(gaps, function(gap) seq_len(24L - gap)))
+  dense <- check_metro_adjustment(data.frame(from = paste0("V", from),
+    to = paste0("V", from + rep(gaps, 24L - gaps))), exposure = "V10", outcome = "V20", adjusted = c("V3", "V5"))
+  expect_false(dense$valid)
+  expect_identical(dense$open_paths$path[[1L]], "V10 <- V9 -> V12 -> V20")
+})
+
+test_that("the reasons for a failed check agree with dagitty on random graphs", {
+  skip_if_not_installed("dagitty")
+  skip_on_cran()
+  set.seed(14)
+  seen <- c(valid = 0, forbidden = 0, opened = 0, never = 0)
+  for (i in seq_len(40)) {
+    nodes <- sample(LETTERS[seq_len(5L + i %% 3L)])
+    arrows <- t(utils::combn(length(nodes), 2L))
+    arrows <- arrows[stats::runif(nrow(arrows)) < 0.55, , drop = FALSE]
+    from <- nodes[arrows[, 1L]]; to <- nodes[arrows[, 2L]]
+    roles <- sample(nodes)
+    exposure <- roles[seq_len(1L + i %% 2L)]; outcome <- roles[3L]
+    others <- setdiff(nodes, c(exposure, outcome))
+    unobserved <- others[stats::runif(length(others)) < 0.2]
+    adjusted <- setdiff(others, unobserved)
+    adjusted <- adjusted[stats::runif(length(adjusted)) < 0.4]
+    graph <- igraph::graph_from_data_frame(data.frame(from, to), vertices = data.frame(name = nodes))
+    dag <- dagitty::dagitty(paste("dag {", paste(c(nodes, paste(unobserved, "[latent]", recycle0 = TRUE),
+      paste(from, "->", to)), collapse = "; "), "}"))
+    info <- sprintf("%s, {%s} on %s, adjusted for {%s}", paste(from, "->", to, collapse = "; "),
+      paste(exposure, collapse = ", "), outcome, paste(adjusted, collapse = ", "))
+    reasons <- .metro_adjustment_reasons(graph, exposure, outcome, adjusted, unobserved)
+    paths <- reasons$open_paths
+    # The set is valid exactly when there is no reason against it.
+    valid <- dagitty::isAdjustmentSet(dag, Z = adjusted, exposure = exposure, outcome = outcome)
+    expect_identical(valid, !nrow(reasons$forbidden) && !nrow(paths), info = info)
+    # Biasing paths are open, not causal, and pass no other exposure.
+    listed <- on_causal <- character()
+    for (x in exposure) {
+      all <- dagitty::paths(dag, x, outcome, Z = adjusted)
+      proper <- !Reduce(`|`, lapply(setdiff(exposure, x), grepl, all$paths, fixed = TRUE), logical(length(all$paths)))
+      causal <- !grepl("<-", all$paths, fixed = TRUE)
+      listed <- c(listed, all$paths[proper & !causal & unlist(all$open)])
+      on_causal <- c(on_causal, unlist(strsplit(all$paths[proper & causal], " -> ", fixed = TRUE)))
+    }
+    expect_identical(sort(paths$path), sort(as.character(listed)), info = info)
+    expect_false(is.unsorted(nchar(gsub("[^<>]", "", paths$path))), info = info)
+    # Forbidden are the nodes on those causal paths and their descendants.
+    on_causal <- setdiff(on_causal, exposure)
+    below <- if (length(on_causal)) dagitty::descendants(dag, on_causal) else character()
+    expect_setequal(reasons$forbidden$node, intersect(adjusted, below))
+    # Without adjustment, just the paths that adjusting opened are closed.
+    without <- .metro_adjustment_reasons(graph, exposure, outcome, character(), unobserved)$open_paths$path
+    expect_identical(nzchar(paths$opened_by), !paths$path %in% without, info = info)
+    # If a path cannot be closed, no set of observed variables is valid.
+    if (!all(paths$closable)) expect_length(dagitty::adjustmentSets(dag, exposure, outcome, type = "canonical"), 0L)
+    seen <- seen + c(valid, nrow(reasons$forbidden) > 0L, any(nzchar(paths$opened_by)), !all(paths$closable))
+  }
+  expect_true(all(seen >= 4L))
+})
+
 .dagitty_warnings <- function(expr) {
   messages <- character()
   value <- withCallingHandlers(expr, warning = function(w) {
@@ -109,13 +278,13 @@ test_that("highlight_paths() names over-adjustment that the biasing view cannot 
     c("No open biasing paths found between X and Y.",
       paste("Conditioning on D and E can bias the total effect of X on Y: D descends from Y, which lies on",
         "the causal path X -> M -> Y; E descends from M, which lies on the causal path X -> M -> Y.", advice)))
-  # A search stopped at `limit` still finds every such node, from DAGitty's
-  # proper back-door graph.
+  # A list of paths that stops at `limit` still names every such node, with
+  # its causal path.
   cut <- .dagitty_warnings(highlight_paths(view(exposure = "X", outcome = "Y", adjusted = c("C", "M", "D")),
     paths = "biasing", limit = 1))
   expect_length(cut$messages, 2L)
-  expect_match(cut$messages[2L], paste("^Conditioning on M and D can bias the total effect of X on Y:",
-    "M lies on .+; D descends from .+check_metro_adjustment\\(\\)\\.$"))
+  expect_identical(cut$messages[2L], paste("Conditioning on M and D can bias the total effect of X on Y: M lies",
+    "on the causal path X -> M -> Y; D descends from Y, which lies on the causal path X -> M -> Y.", advice))
   # A valid set gives no such warning, and the other views never do.
   valid <- view(exposure = "X", outcome = "Y", adjusted = "C")
   expect_true(check_metro_adjustment(valid)$valid)

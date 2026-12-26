@@ -171,6 +171,15 @@ These changes alter some figures that 0.3.0 drew.
   DAGitty passes over, as in `X [Exposure]` or `X -> Y [outcome]`, gives a
   warning. Such text used to be refused with the advice to call
   `dagitty::dagitty()` first.
+- `check_metro_adjustment()` says why an adjustment set fails; it used to print
+  only `FALSE`. It names each adjusted variable that should not be in the set,
+  as in "M lies on the causal path X -> M -> Y", and the biasing paths that the
+  set leaves open, as in "X <- C -> Y", the shortest first. A path that
+  adjusting for a collider opened names that variable, and a path that no valid
+  adjustment can close says so. The result has the reasons as two data frames,
+  `forbidden` and `open_paths`. The verdict still comes from dagitty, no other
+  set is recommended, and a valid set prints as before. The paths are found
+  without listing the closed ones, so they are named in dense graphs too.
 - `metro_dag()`, `plot_metro_dag()` and `compare_metro_dags()` have a new
   argument `row_spacing`: the distance between the rows of the drawing,
   relative to the default of 1. A single-column figure often has too little

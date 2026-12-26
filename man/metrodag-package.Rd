@@ -41,8 +41,9 @@ kept for the R session, so trying other labels or styles is quick.
 \item Show other analyses of the same graph on the same geometry: pass
 \code{attr(p, "metrodag_layout")} back to \code{\link[=metro_dag]{metro_dag()}}, or use
 \code{\link[=compare_metro_dags]{compare_metro_dags()}} for aligned panels.
-\item Optionally check an adjustment set with \code{\link[=check_metro_adjustment]{check_metro_adjustment()}} and
-emphasise open paths with \code{\link[=highlight_paths]{highlight_paths()}} (both need dagitty).
+\item Optionally check an adjustment set with \code{\link[=check_metro_adjustment]{check_metro_adjustment()}}, which
+also says why a set fails, and emphasise open paths with
+\code{\link[=highlight_paths]{highlight_paths()}} (both need dagitty).
 \item Check the figure with \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} at its final width and
 device. If its labels or arrows lack room there, \code{\link[=fit_metro_dag]{fit_metro_dag()}} finds
 settings with which it fits. Then export it with \code{\link[=save_metro_dag]{save_metro_dag()}}, or

@@ -32,8 +32,9 @@
 #' 3. Show other analyses of the same graph on the same geometry: pass
 #'    `attr(p, "metrodag_layout")` back to [metro_dag()], or use
 #'    [compare_metro_dags()] for aligned panels.
-#' 4. Optionally check an adjustment set with [check_metro_adjustment()] and
-#'    emphasise open paths with [highlight_paths()] (both need dagitty).
+#' 4. Optionally check an adjustment set with [check_metro_adjustment()], which
+#'    also says why a set fails, and emphasise open paths with
+#'    [highlight_paths()] (both need dagitty).
 #' 5. Check the figure with [diagnose_metro_dag()] at its final width and
 #'    device. If its labels or arrows lack room there, [fit_metro_dag()] finds
 #'    settings with which it fits. Then export it with [save_metro_dag()], or

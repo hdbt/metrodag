@@ -31,16 +31,44 @@ as in \code{\link[=metro_dag]{metro_dag()}}.}
 }
 \value{
 A \code{metrodag_adjustment_check} list with \code{valid}, \code{effect}, \code{exposure},
-\code{outcome}, and \code{adjusted}. \code{valid} is DAGitty's logical criterion result.
+\code{outcome}, \code{adjusted}, \code{forbidden}, and \code{open_paths}. \code{valid} is DAGitty's
+logical criterion result. The last two are data frames with the reasons
+why a set is not valid, and have no rows for a valid set.
+
+\code{forbidden} has a row for each adjusted variable that should not be in the
+set: its name (\code{node}) and the \code{reason}, with the causal path that it lies
+on or descends from.
+
+\code{open_paths} has a row for each biasing path that the set leaves open, the
+shortest first: its ends (\code{from} and \code{to}), the \code{path} as text, the
+adjusted variables that open it (\code{opened_by}, empty if it is open without
+adjustment), and whether a set that the criterion allows could close it
+(\code{closable}), which no set can if every variable between the ends is
+unobserved or a mediator, for example. At most 100 paths are given, of
+which five are printed; the attribute \code{truncated} is \code{TRUE} if there may be
+more.
 }
 \description{
 Runs DAGitty's adjustment criterion on the assumed graph, separately from
-plotting. This checks graphical identification by covariate adjustment for
-a total effect; it does not validate the graph, positivity, measurement, or
-the statistical estimator. It does not check direct or indirect effects.
-Plotting never calls this function implicitly.
+plotting. If the set does not meet the criterion, the result says why. This
+checks graphical identification by covariate adjustment for a total effect;
+it does not validate the graph, positivity, measurement, or the statistical
+estimator. It does not check direct or indirect effects. Plotting never
+calls this function implicitly.
 }
 \details{
+A set can fail for two reasons, alone or together, and the result names the
+variables and paths concerned. It does not recommend another set.
+\itemize{
+\item The set holds a variable on a causal path from exposure to outcome, such
+as a mediator, or a descendant of such a variable or of the outcome.
+Adjusting for it can bias the total effect.
+\item The set leaves a biasing path open, that is, an open path that is not
+causal: a backdoor path that no variable in the set blocks, or a path that
+adjusting for a collider opens. \code{\link[=highlight_paths]{highlight_paths()}} emphasises these paths
+in a figure with \code{paths = "biasing"}.
+}
+
 Graphs with selected (conditioned-on) nodes are rejected: this check
 covers covariate adjustment only, and selection must not be ignored.
 
@@ -53,8 +81,10 @@ removes that part. Check each exposure on its own for its total effect.
 }
 \examples{
 if (requireNamespace("dagitty", quietly = TRUE)) {
-  g <- dagitty::dagitty("dag { C -> X; C -> Y; X -> Y }")
-  check_metro_adjustment(g, exposure = "X", outcome = "Y", adjusted = "C")
+  g <- dagitty::dagitty("dag { C -> X; C -> Y; X -> M; M -> Y }")
+  print(check_metro_adjustment(g, exposure = "X", outcome = "Y", adjusted = "C"))
+  # Adjusting for M instead fails for two reasons.
+  check_metro_adjustment(g, exposure = "X", outcome = "Y", adjusted = "M")
 }
 }
 \seealso{

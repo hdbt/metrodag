@@ -147,6 +147,36 @@ give it, with the CRAN page as the citation's URL. The package was retitled
 after 0.3.0, so `CITATION.cff` and the README cite 0.3.0 under the title that it
 has on CRAN and in the DOI record.
 
+## 2026-12-26 — why an adjustment set fails
+
+`check_metro_adjustment()` gave a verdict without a reason. A failed check now
+names the adjusted variables that the criterion forbids and the biasing paths
+that the set leaves open. The choices:
+
+- The verdict is still that of `dagitty::isAdjustmentSet()`. The reasons come
+  from `.metro_adjustment_reasons()`, because `dagitty::paths()` lists closed
+  paths too, in an order that puts neither open nor short ones first. In a graph
+  of 24 variables and 101 arrows, its first 10,000 paths held no open biasing
+  one. The search in `.metro_open_biasing_paths()` follows open paths only. It
+  stops at 100 paths or after 20,000 steps. For 78 graphs of 20 to 100 variables
+  with 40 to 200 arrows it took 1.3 s at most.
+- The two agree. On 922 random graphs of 3 to 11 variables, with one or two
+  exposures and outcomes, there was a reason exactly when dagitty called the set
+  invalid (525 times). The 1,947 open paths were those that dagitty lists as
+  open, leaving out causal paths and paths through another exposure. A smaller
+  comparison of this kind is in `test-dagitty.R`.
+- A path is marked as one that no valid adjustment can close if it has no
+  collider and every variable between its ends is unobserved, an exposure or
+  outcome, or forbidden. Then no set of observed variables is valid. The reverse
+  does not hold: of 313 random graphs without a valid set, 7 had no such path.
+  Each path could be closed there, but not all of them by one set.
+- No set is recommended, as before; `dagitty::adjustmentSets()` lists the valid
+  ones.
+- The over-adjustment warning of `highlight_paths()` gets its reasons from the
+  same helper, so it names a causal path even if the list of paths stopped at
+  `limit`. The paths that the function draws still come from dagitty, as it can
+  also show closed ones.
+
 ## 2026-12-26 — DAGitty model code without the dagitty package
 
 metrodag took DAGitty models only as objects of the dagitty package, which

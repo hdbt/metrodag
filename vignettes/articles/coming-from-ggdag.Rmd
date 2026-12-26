@@ -211,9 +211,10 @@ check_metro_adjustment(report_plot)
 check_metro_adjustment(bowtie, adjusted = "Z3")
 ```
 
-Adjusting for `Z3` alone fails. `highlight_paths()` shows why: with
-`paths = "biasing"`, it emphasises the open paths that are not causal, here
-the one that conditioning on the collider `Z3` opens.
+Adjusting for `Z3` alone fails, and the result says why: `Z3` is a collider on
+the path `X <- Z1 -> Z3 <- Z2 -> Y`, and conditioning on it opens that path.
+`highlight_paths()` shows it in the figure: with `paths = "biasing"`, it
+emphasises the open paths that are not causal.
 
 ```{r collider-path, eval=has_dagitty, fig.height=3.8, fig.cap="Adjusting for Z3 alone leaves the path X <- Z1 -> Z3 <- Z2 -> Y open; its arrows are drawn thicker in red.", fig.alt="The bow-tie DAG with Z3 drawn as an adjusted square and the subtitle Adjusted for: Z3. The arrows from Z1 to X, Z1 to Z3, Z2 to Z3 and Z2 to Y are thicker and red; the arrows from Z3 to X, Z3 to Y and X to Y stay grey."}
 z3_only <- metro_dag(fixed, adjusted = "Z3")
