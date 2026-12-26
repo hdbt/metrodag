@@ -282,7 +282,7 @@ test_that("problems a taller figure does not fix get no automatic-height note", 
   no_note(through, c("edge_station", "station_overlap"))
 })
 
-test_that("a capped comparison gives one size, at the export width where that is enough", {
+test_that("a capped comparison names the height it needs, at the export width where that is enough", {
   skip_on_cran()
   # The epidemiological example of the audit in one column.
   edges <- data.frame(
@@ -306,9 +306,13 @@ test_that("a capped comparison gives one size, at the export width where that is
   expect_false(is.na(error))
   expect_false(grepl("width x height", error, fixed = TRUE))
   expect_false(grepl("mm wide", error, fixed = TRUE))
-  advised <- as.numeric(sub(".*Export at least about ([0-9]+) mm tall.*", "\\1", error))
-  expect_match(error, sprintf("this figure needs about %d mm. Pass `height = %d` or use more columns.",
-    advised, advised), fixed = TRUE)
+  # The problem that the error gives in full need not be the one that needs
+  # the most height: that depends on the font.
+  note <- "this figure needs about ([0-9]+) mm[.] Pass `height = \\1` or use more columns[.]"
+  expect_match(error, note)
+  advised <- as.numeric(regmatches(error, regexec(note, error))[[1L]][2L])
+  first <- as.numeric(sub(".*Export at least about ([0-9]+) mm tall.*", "\\1", error))
+  expect_lte(first, advised)
   # diagnose_metro_dag() checks the advice at the export width; a size it
   # reports is one at which the figure was found to fit.
   report <- diagnose_metro_dag(cmp, width = 180)
