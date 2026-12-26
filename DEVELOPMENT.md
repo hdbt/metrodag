@@ -147,6 +147,43 @@ give it, with the CRAN page as the citation's URL. The package was retitled
 after 0.3.0, so `CITATION.cff` and the README cite 0.3.0 under the title that it
 has on CRAN and in the DOI record.
 
+## 2026-12-26 — a width that was drawn, not estimated
+
+Where no setting makes a figure fit, `fit_metro_dag()` passed on the size that
+an export estimates. Of 27 DAGs of 3 to 20 variables, 12 do not fit 60 mm at any
+setting. For 6 of them the estimate was the narrowest width that works, in steps
+of 5 mm. For 5 it was 5 to 20 mm too wide, and one figure was told 120 mm and
+needs 160. The error now names a width at which the figure was drawn and fits.
+For all 12 it is the narrowest.
+
+- Only `fit_metro_dag()` does this. A refused export would take as many
+  drawings again, and `diagnose_metro_dag()` already checks its `min_size` by
+  drawing, though it does not look for the smallest.
+- The search goes from one estimate to the next until a width fits, then halves
+  the way back to the last that did not (`.metro_search_size()`). It was
+  compared with others on 12 DAGs drawn at every multiple of 5 mm. From 90
+  widths that were too narrow, it always found the narrowest that fits, with
+  3.1 drawings on average and 5 at most. The first estimate that fits is 4 mm
+  too wide on average.
+- The version enlarged is the closest one. At 40 to 60 mm no other version had a
+  smaller estimate, except one that saved 5 mm. A version whose automatic height
+  has reached 220 mm gains nothing from a wider page, though: a comparison of six
+  panels in one column would be sent to 350 mm of height. It then gives way to
+  the tallest version that would not reach the limit at that width, as less tall
+  ones need more width. That version has the labels of the closest.
+- For the same reason, once a comparison fills the page, wider rows are tried in
+  more columns. Three panels of a gallery DAG at 150 mm were refused, although
+  they fit there in two columns with wider rows, which the function now finds
+  with 4 drawings. At 85 mm the width named for them is 145 mm, and would have
+  been 215. Of eleven other comparisons of three or four panels at 85 mm, one
+  has a smaller width named (140 instead of 155 mm), and the others come out as
+  without this rule.
+- An error can come without an estimate, as for an arrow that enters its own
+  station. The next width is then a quarter larger.
+- In these drawings the messages of single problems leave out their estimates
+  (`size_estimates` in the settings of the layer), so that an error names one
+  size.
+
 ## 2026-12-25 — settings that fit a figure to a column
 
 `row_spacing`, `label_size` and `codes` make most labelled DAGs readable at

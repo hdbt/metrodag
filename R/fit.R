@@ -126,8 +126,9 @@
 # `draw` draws the figure once with a list of settings and returns how many
 # problems it found: `errors`, among them those of arrows and stations
 # (`arrows`), labels that meet something (`labels`), and arrowheads that
-# overlap (`heads`). The result has the drawings in order (`tried`), each with
-# its `settings`, and the number of the one to use (`chosen`).
+# overlap (`heads`). It also says whether the figure is as tall as an automatic
+# height may be (`full`). The result has the drawings in order (`tried`), each
+# with its `settings`, and the number of the one to use (`chosen`).
 #
 # The order is that of what a setting costs the reader. Fewer columns and
 # wider rows only make the figure taller. Smaller labels are harder to read,
@@ -159,11 +160,19 @@
       columns <- c(columns, attempt(with(at, ncol = ncol)))
       if (clean(max(columns))) return(max(columns))
     }
-    at <- best(columns, last = TRUE)
-    rows <- at
-    for (spacing in values$row_spacing[-1L]) {
-      rows <- c(rows, attempt(with(at, row_spacing = spacing)))
-      if (clean(max(rows))) return(max(rows))
+    # On a page that is full, wider rows only make the drawing smaller. They
+    # are then tried in more columns, which take less height.
+    rows <- integer()
+    while (length(columns)) {
+      at <- latest <- best(columns, last = TRUE)
+      rows <- c(rows, at)
+      for (spacing in values$row_spacing[-1L]) {
+        if (tried[[latest]]$full) break
+        latest <- attempt(with(at, row_spacing = spacing))
+        if (clean(latest)) return(latest)
+        rows <- c(rows, latest)
+      }
+      columns <- if (tried[[latest]]$full) columns[columns < at]
     }
     # Of equally good spacings the widest leaves the smaller labels the most
     # room. If they fit there, the rows go back to as close as they allow.
@@ -179,15 +188,123 @@
       return(small)
     }
     # Codes leave the arrows and stations as they are, so they start from the
-    # closest rows at which these have the fewest problems.
-    if (values$codes) for (i in seq.int(order(count(rows, "arrows"), count(rows, "heads"))[1L], length(rows))) {
-      coded <- attempt(with(rows[i], codes = TRUE))
-      if (readable(coded)) return(coded)
+    # closest rows at which these have the fewest problems. If they do not fit
+    # in any rows, one drawing with codes shows what is left.
+    if (values$codes) {
+      arrows <- count(rows, "arrows")
+      first <- order(arrows, count(rows, "heads"))[1L]
+      for (i in if (arrows[first] > 0) rows[first] else rows[seq_along(rows) >= first & arrows == 0]) {
+        coded <- attempt(with(i, codes = TRUE))
+        if (readable(coded)) return(coded)
+      }
     }
     best(seq_along(tried))
   }
   chosen <- search()
   list(tried = tried, chosen = chosen)
+}
+
+# Find the smallest size at which a figure fits that does not fit at `size`.
+# A size gives, in the units of the call, a `width` and, unless the height
+# follows from the width, a `height`. `drawing` is the figure at `size`, and
+# `draw` draws it at another size. Both say whether the figure `fits`, which
+# `height` it has, and which size it `needs` (a `width`, a `height` or both),
+# or NULL if a larger one would not help. What it needs is an estimate and
+# often too much, so the search goes up from one estimate to the next until a
+# size fits, and then halves the way back to the last that did not, in whole
+# multiples of `step`. It ends after `most` drawings. The result is the
+# smallest that fits or, if none does, the last one, with its `size`; it is
+# NULL if there was nothing to try.
+.metro_search_size <- function(size, drawing, draw, step, most = 6L) {
+  tried <- 0L
+  attempt <- function(size) {
+    tried <<- tried + 1L
+    c(list(size = size), draw(size))
+  }
+  multiple <- function(x, whole) round(whole(round(x / step, 6)) * step, 6)
+  # The width and height of a drawing, whether given or automatic.
+  extent <- function(drawing) {
+    result <- c(width = NA, height = drawing$height)
+    replace(result, names(drawing$size), drawing$size)
+  }
+  low <- c(list(size = size), drawing)
+  repeat {
+    needs <- low$needs
+    if (is.null(needs) || tried == most) return(if (tried) low)
+    size <- low$size
+    size[names(needs)] <- multiple(pmax(needs, extent(low)[names(needs)] + step), ceiling)
+    high <- attempt(size)
+    if (high$fits) break
+    low <- high
+  }
+  repeat {
+    size <- high$size
+    from <- extent(low)[names(size)]
+    grown <- names(size)[size > from]
+    way <- size[grown] - multiple(from[grown], floor)
+    steps <- round(max(way) / step)
+    if (steps < 2 || tried == most) return(high)
+    size[grown] <- multiple(size[grown] - way * (steps %/% 2) / steps, ceiling)
+    middle <- attempt(size)
+    if (middle$fits) high <- middle else low <- middle
+  }
+}
+
+# A size at which one version of a figure fits, where none does at `size`.
+# `states` are the trials of the versions there (.metro_trial()), `closest` is
+# the number of the one with the fewest problems, and `trial` draws the
+# version of a number at another size. Sizes are in `units`, as arguments of
+# save_metro_dag(), which draws them `scale` times as large. The result is
+# that of .metro_search_size() with the number of the `version`, the physical
+# `dimensions` in mm and the `message` of the first error.
+.metro_fitting_size <- function(size, states, closest, trial, units, scale = 1, most = 6L) {
+  mm <- .metro_unit_mm(units)
+  judge <- function(state, size) {
+    issues <- .metro_worst_first(.metro_trial_issues(state))
+    errors <- issues[issues$severity == "error", , drop = FALSE]
+    needs <- NULL
+    # Stations drawn at one point overlap at any size.
+    if (nrow(errors) && !isTRUE(state$coincident) && all(errors$type %in% .metro_size_issue_types)) {
+      needs <- .metro_add_limited_height(.metro_next_size(state), state)
+      # An automatic height grows with the width unless it was limited.
+      if (is.null(state$limited) && !"height" %in% names(size) && "width" %in% names(needs)) needs <- needs["width"]
+      # Not every problem tells how much room it lacks.
+      needs <- if (is.null(needs)) 1.25 * size else needs / mm
+    }
+    list(fits = !nrow(errors), needs = needs, height = state$dimensions[["height"]] / mm / scale,
+      dimensions = state$dimensions, message = errors$message[1L],
+      # The height that it would take without the limit of 220 mm, and whether
+      # it needs one of its own in place of the automatic one.
+      natural = if (is.null(state$limited)) state$dimensions[["height"]] else state$limited$height,
+      tall = "height" %in% setdiff(names(needs), names(size)))
+  }
+  drawings <- lapply(states, judge, size)
+  drawn <- 0L
+  enlarge <- function(version, tall) {
+    # Without `tall`, the search ends where the version needs its own height.
+    end <- function(drawing) if (drawing$tall && !tall) utils::modifyList(drawing, list(needs = NULL)) else drawing
+    found <- .metro_search_size(size, end(drawings[[version]]), function(size) {
+      drawn <<- drawn + 1L
+      end(judge(trial(version, size), size))
+    }, step = switch(units, mm = 5, cm = 0.5, `in` = 0.2), most = most - drawn)
+    if (!is.null(found)) c(list(version = version), found)
+  }
+  # A wider page does not help a version whose automatic height is limited to
+  # 220 mm, there or here. The closest version then gives way to the tallest of
+  # those that would not reach the limit at that width, as a version less tall
+  # needs more width. Only if none is left is the closest drawn in a height of
+  # its own.
+  result <- NULL
+  natural <- vapply(drawings, `[[`, numeric(1), "natural")
+  usable <- vapply(drawings, function(drawing) !drawing$tall && !is.null(drawing$needs), logical(1))
+  versions <- intersect(c(closest, order(natural, decreasing = TRUE)), which(usable))
+  while (length(versions) && drawn < most) {
+    result <- enlarge(versions[1L], tall = FALSE)
+    if (!result$tall) return(result)
+    versions <- versions[natural[versions] * result$natural / natural[versions[1L]] <= 220]
+  }
+  own <- enlarge(closest, tall = TRUE)
+  if (is.null(own)) result else own
 }
 
 #' Fit a DAG to the width of a journal column
@@ -206,7 +323,9 @@
 #' 3. Rows further apart (`row_spacing`), so that the figure is taller at the
 #'    same width. A drawing that runs down or up keeps its rows, as wider rows
 #'    leave its labels no more room across the page. So does a plot to which
-#'    other coordinates were added.
+#'    other coordinates were added. Where the automatic height has reached its
+#'    limit of 220 mm, wider rows would only make the drawing smaller. A
+#'    comparison then has them tried in more columns.
 #' 4. Smaller labels (`label_size`), with the rows no further apart than these
 #'    labels need.
 #' 5. Codes at the stations, with a key below the drawing (`codes`). The codes
@@ -220,10 +339,18 @@
 #' If no version is free of problems, the one with the fewest is returned with
 #' a warning. If in none of them every arrow and station fits, as in a dense
 #' DAG in a narrow column, the function stops with an error. Both name the
-#' closest version and what is wrong with it. The size that an error gives is
-#' an estimate, as in [save_metro_dag()]; the `min_size` of
-#' [diagnose_metro_dag()] is checked by drawing. A plot made with
+#' closest version and what is wrong with it. A plot made with
 #' `on_error = "warn"` is returned with a warning in either case.
+#'
+#' The error also names a width at which the closest version does fit. The
+#' function has drawn it there, while the size in an error of
+#' [save_metro_dag()] is an estimate. It tries whole multiples of 5 mm, 0.5 cm
+#' or 0.2 in, and names the narrowest that it finds. Call it again with that
+#' width: a version with less changed may fit there too. If the closest version
+#' has reached the limit of the height, a wider page does not help it, and
+#' another is named, such as a comparison in more columns. A height is named as
+#' well if one was given, or if every version has reached the limit. No size is
+#' named where a larger figure does not help.
 #'
 #' Whether a label fits depends on the fonts of the drawing device, so give the
 #' `device` in which the figure will be saved. For a figure that must look the
@@ -232,7 +359,8 @@
 #'
 #' Each version is drawn once: at most seven for a single plot with the default
 #' settings. That takes a few seconds for most graphs, and up to about half a
-#' minute for a dense graph of 20 variables.
+#' minute for a dense graph of 20 variables. To find a width for a figure that
+#' does not fit, the function draws it up to six more times.
 #'
 #' @param plot A MetroDAG plot, `metrodag_layout` or result of
 #'   [compare_metro_dags()]. Fit the plots of a patchwork composition one by
@@ -257,11 +385,11 @@
 #' @return `plot` with the settings found, as [plot_metro_dag()] or
 #'   [compare_metro_dags()] draws it when called with them. A message gives
 #'   these settings and the size of the figure. The attribute `metrodag_fit`
-#'   is a data frame with a row for each version drawn, in order: its settings
-#'   (with `ncol` for a comparison), the numbers of problems by kind, the
-#'   `height` of the figure in millimetres, and whether it was `chosen`.
-#'   `errors` stop an export, `labels` are labels or rank headers that meet
-#'   something, and `arrowheads` are pairs that overlap.
+#'   is a data frame with a row for each version drawn at this `width`, in
+#'   order: its settings (with `ncol` for a comparison), the numbers of
+#'   problems by kind, the `height` of the figure in millimetres, and whether
+#'   it was `chosen`. `errors` stop an export, `labels` are labels or rank
+#'   headers that meet something, and `arrowheads` are pairs that overlap.
 #'   [diagnose_metro_dag()] lists the problems of a figure in full.
 #' @family functions to inspect and export figures
 #' @examples
@@ -317,8 +445,13 @@ fit_metro_dag <- function(plot, width, height = NULL, units = "mm", device = "pd
   hint <- .metro_units_hint(width, units)
   file <- tempfile(fileext = paste0(".", device))
   on.exit(unlink(file), add = TRUE)
+  # A figure that does not fit names a size that was drawn, not an estimate.
+  trial <- function(settings, size) .metro_trial(.metro_with_config(.metro_change_settings(plot, changed(settings)),
+    list(size_estimates = FALSE)), file, size[["width"]], if ("height" %in% names(size)) size[["height"]],
+    units, dpi, ...)
+  size <- c(width = width, height = height)
   draw <- function(settings) {
-    state <- .metro_trial(.metro_change_settings(plot, changed(settings)), file, width, height, units, dpi, ...)
+    state <- trial(settings, size)
     issues <- .metro_fit_problems(.metro_worst_first(.metro_trial_issues(state)))
     failed <- issues$severity == "error"
     # Another setting does not help a plot that cannot be drawn, a route
@@ -328,7 +461,8 @@ fit_metro_dag <- function(plot, width, height = NULL, units = "mm", device = "pd
       call. = FALSE)
     heads <- issues$type == "arrowhead_overlap"
     list(errors = sum(failed), labels = sum(!failed & !heads), heads = sum(heads),
-      arrows = sum(issues$type %in% .metro_arrow_issue_types), issues = issues, state = state)
+      arrows = sum(issues$type %in% .metro_arrow_issue_types), full = !is.null(state$limited),
+      issues = issues, state = state)
   }
   found <- .metro_search_settings(values, draw)
   best <- found$tried[[found$chosen]]
@@ -343,23 +477,45 @@ fit_metro_dag <- function(plot, width, height = NULL, units = "mm", device = "pd
     chosen = seq_along(found$tried) == found$chosen)
   if (comparison) table <- cbind(ncol = setting("ncol"), table)
   attr(result, "metrodag_fit") <- table
-  text <- if (length(settings)) sprintf("`%s`", .metro_settings_text(settings))
-  size <- .metro_size_text(best$state$dimensions, units)
-  failed <- best$issues$severity == "error"
-  if (!nrow(best$issues)) message(if (is.null(text)) "The figure fits as it is" else paste("Fitted with", text),
-    ": ", size, ".") else {
+  # A version of the figure as messages name it.
+  version <- function(settings) {
+    settings <- changed(settings)
+    if (length(settings)) sprintf("`%s`", .metro_settings_text(settings)) else "the figure as it is"
+  }
+  drawn <- .metro_size_text(best$state$dimensions, units)
+  if (!nrow(best$issues)) message(if (length(settings)) paste("Fitted with", version(best$settings)) else
+    "The figure fits as it is", ": ", drawn, ".") else {
     # What is left is said as an export of this version says it.
-    state <- best$state
+    failed <- best$issues$severity == "error"
+    state <- new.env(parent = emptyenv())
     state$issues <- list(if (any(failed)) best$issues[failed, , drop = FALSE] else best$issues)
     state$count <- length(panels)
     state$strict <- if (!identical(config$on_error, "warn")) as.character(seq_along(panels))
+    # Where no setting helps, a larger size may, unless the width was given in
+    # the wrong unit. The figure can be drawn there in the columns and rows of
+    # each version tried, but always with the labels of the closest.
+    larger <- ""
+    if (any(failed) && !nzchar(hint)) {
+      arranged <- paste(setting("ncol"), setting("row_spacing"))
+      first <- which(!duplicated(arranged))
+      closest <- match(arranged[found$chosen], arranged[first])
+      versions <- lapply(found$tried[first], function(drawing)
+        utils::modifyList(drawing$settings, best$settings[c("label_size", "codes")]))
+      states <- lapply(found$tried[replace(first, closest, found$chosen)], `[[`, "state")
+      at <- .metro_fitting_size(size, states, closest, function(i, size) trial(versions[[i]], size), units,
+        if (is.null(list(...)$scale)) 1 else list(...)$scale)
+      if (!is.null(at)) larger <- sprintf(" At `%s`, %s %s", .metro_settings_text(as.list(at$size)),
+        if (at$version == closest) "this version" else version(versions[[at$version]]),
+        if (at$fits) sprintf("fits: %s.", .metro_size_text(at$dimensions, units)) else
+          paste("does not fit either:", at$message))
+    }
     introduce <- function(condition) {
-      condition$message <- sprintf("No setting tried %s. The closest is %s, %s: %s",
-        if (any(failed)) "makes the figure fit" else "clears every problem",
-        if (is.null(text)) "the figure as it is" else text, size, conditionMessage(condition))
+      condition$message <- sprintf("No setting tried %s. The closest is %s, %s: %s%s",
+        if (any(failed)) "makes the figure fit" else "clears every problem", version(best$settings), drawn,
+        conditionMessage(condition), larger)
       condition
     }
-    tryCatch(.metro_report_issues(state, state$limited, units, hint),
+    tryCatch(.metro_report_issues(state, hint = hint),
       metrodag_render_error = function(e) stop(introduce(e)),
       metrodag_render_warning = function(w) warning(introduce(w)))
   }

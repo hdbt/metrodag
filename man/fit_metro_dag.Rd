@@ -52,11 +52,11 @@ keeps the labels at the stations.}
 \code{plot} with the settings found, as \code{\link[=plot_metro_dag]{plot_metro_dag()}} or
 \code{\link[=compare_metro_dags]{compare_metro_dags()}} draws it when called with them. A message gives
 these settings and the size of the figure. The attribute \code{metrodag_fit}
-is a data frame with a row for each version drawn, in order: its settings
-(with \code{ncol} for a comparison), the numbers of problems by kind, the
-\code{height} of the figure in millimetres, and whether it was \code{chosen}.
-\code{errors} stop an export, \code{labels} are labels or rank headers that meet
-something, and \code{arrowheads} are pairs that overlap.
+is a data frame with a row for each version drawn at this \code{width}, in
+order: its settings (with \code{ncol} for a comparison), the numbers of
+problems by kind, the \code{height} of the figure in millimetres, and whether
+it was \code{chosen}. \code{errors} stop an export, \code{labels} are labels or rank
+headers that meet something, and \code{arrowheads} are pairs that overlap.
 \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} lists the problems of a figure in full.
 }
 \description{
@@ -74,7 +74,9 @@ The versions come in the order of what they cost the reader:
 \item Rows further apart (\code{row_spacing}), so that the figure is taller at the
 same width. A drawing that runs down or up keeps its rows, as wider rows
 leave its labels no more room across the page. So does a plot to which
-other coordinates were added.
+other coordinates were added. Where the automatic height has reached its
+limit of 220 mm, wider rows would only make the drawing smaller. A
+comparison then has them tried in more columns.
 \item Smaller labels (\code{label_size}), with the rows no further apart than these
 labels need.
 \item Codes at the stations, with a key below the drawing (\code{codes}). The codes
@@ -89,10 +91,18 @@ stay as they are. The size of stations and arrows, the text of the labels,
 If no version is free of problems, the one with the fewest is returned with
 a warning. If in none of them every arrow and station fits, as in a dense
 DAG in a narrow column, the function stops with an error. Both name the
-closest version and what is wrong with it. The size that an error gives is
-an estimate, as in \code{\link[=save_metro_dag]{save_metro_dag()}}; the \code{min_size} of
-\code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} is checked by drawing. A plot made with
+closest version and what is wrong with it. A plot made with
 \code{on_error = "warn"} is returned with a warning in either case.
+
+The error also names a width at which the closest version does fit. The
+function has drawn it there, while the size in an error of
+\code{\link[=save_metro_dag]{save_metro_dag()}} is an estimate. It tries whole multiples of 5 mm, 0.5 cm
+or 0.2 in, and names the narrowest that it finds. Call it again with that
+width: a version with less changed may fit there too. If the closest version
+has reached the limit of the height, a wider page does not help it, and
+another is named, such as a comparison in more columns. A height is named as
+well if one was given, or if every version has reached the limit. No size is
+named where a larger figure does not help.
 
 Whether a label fits depends on the fonts of the drawing device, so give the
 \code{device} in which the figure will be saved. For a figure that must look the
@@ -101,7 +111,8 @@ message into the call that draws the plot.
 
 Each version is drawn once: at most seven for a single plot with the default
 settings. That takes a few seconds for most graphs, and up to about half a
-minute for a dense graph of 20 variables.
+minute for a dense graph of 20 variables. To find a width for a figure that
+does not fit, the function draws it up to six more times.
 }
 \examples{
 p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y",

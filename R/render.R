@@ -1617,7 +1617,8 @@ makeContent.metrodag_grob <- function(x)
   size_advice <- function(scale = NA_real_) {
     limiting <- if (is.null(cfg$limiting)) "" else cfg$limiting
     if (is.finite(scale) && scale > 1) needed_scale <<- max(needed_scale, scale)
-    target <- .metro_needed_size(cfg, c(width, height), scale)
+    # fit_metro_dag() names a size at which it has drawn the figure instead.
+    target <- if (!isFALSE(cfg$size_estimates)) .metro_needed_size(cfg, c(width, height), scale)
     if (length(target)) return(paste("Export at least about",
       .metro_size_text(target, export_units, c(width = "wide", height = "tall"))))
     switch(limiting, width = "Increase the export width", height = "Increase the export height",
