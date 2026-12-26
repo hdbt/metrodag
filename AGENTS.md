@@ -38,9 +38,9 @@ new test file there only if it is fast and covers a public workflow.
   never runs dagitty checks implicitly.
 - **Fail loudly on export.** `save_metro_dag()` refuses to write a figure that
   cannot fit every arrow and station, whose text runs off the page, or that
-  has a label nearer another station than its own, characters that the device
-  is certain to lose, or a legend over the drawing, unless
-  `on_error = "warn"`.
+  has a label nearer another station than its own, an arrow that touches a
+  station it does not belong to, characters that the device is certain to
+  lose, or a legend over the drawing, unless `on_error = "warn"`.
 - **ggplot2 >= 3.4.0 is supported.** Run the CRAN selection against ggplot2
   3.4.4 before merging (see `CONTRIBUTING.md`).
 - **Layout tests assert invariants** (crossings, bends, clearances,

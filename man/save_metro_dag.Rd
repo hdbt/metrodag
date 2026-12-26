@@ -62,16 +62,16 @@ cannot be edited or searched, and a warning says so.}
 \item{on_error}{\code{"stop"} (the default) refuses to write a figure that cannot
 fit every arrow and station; one whose text runs off the page: a title,
 subtitle, caption, legend, rank header, axis title, axis label, tag or
-label; and one with a label at another station than its own, with
-characters that the device loses, or with a legend over the drawing.
+label; and one with a label at another station than its own, with an arrow
+that touches a station it does not belong to, with characters that the
+device loses, or with a legend over the drawing.
 \code{"warn"} writes what fits,
 marked in one corner (for example "Incomplete: 2 arrows not drawn"),
-and warns. Text, labels and legends are written as they are drawn, and a
-figure with no other problem is not marked. Printing only warns about
-them, and printing a
-patchwork composition checks only the labels of its MetroDAG plots,
-except a plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}}, which checks all its own
-text and its legend.}
+and warns. Text, labels, legends and touching arrows are written as they
+are drawn, and a figure with no other problem is not marked. Printing only
+warns about them, and printing a patchwork composition checks only the
+arrows and labels of its MetroDAG plots, except a plot placed with
+\code{\link[=as_metro_grob]{as_metro_grob()}}, which checks all its own text and its legend.}
 }
 \value{
 Invisibly, the output filename.
@@ -104,11 +104,12 @@ whose text runs off the page stops too, naming the text and the edge it
 crosses (\code{text_bounds} in \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}): any text around the
 panel, such as titles, legends, the key of \code{codes}, rank headers, axes and
 tags, or a label. So do a label that is nearer another station than its own
-(\code{label_association}), a character that the device is certain to lose, such
-as one that the font lacks (\code{text_glyph}), and a legend that covers a
-station, label or arrow, as one drawn inside the panel can
-(\code{legend_overlap}). Where several problems stop an export, the error counts
-them and gives the most serious one.
+(\code{label_association}), an arrow so close to an unrelated station that it
+seems to start or end there (\code{edge_touch}), a character that the device is
+certain to lose, such as one that the font lacks (\code{text_glyph}), and a
+legend that covers a station, label or arrow, as one drawn inside the panel
+can (\code{legend_overlap}). Where several problems stop an export, the error
+counts them and gives the most serious one.
 Coordinate and scale limits must retain the complete graph.
 Fanned attachments that enter their own source or destination station are
 also rejected, with an \code{edge_endpoint} issue in \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}}.

@@ -91,8 +91,9 @@ test_that("exported compositions keep every panel and stay strict", {
 })
 
 # Draw on an svglite page of `width` x `height` mm written to `file`, and
-# return the warnings. patchwork's print() drops an error raised while it
-# draws, and R 4.6.0 to 4.6.2 leave the device locked after one, so a
+# return the warnings, except the one about arrows that touch a station, which
+# these small drawings have as well. patchwork's print() drops an error raised
+# while it draws, and R 4.6.0 to 4.6.2 leave the device locked after one, so a
 # MetroDAG panel too small for its cell warns instead, and closing the
 # device never warns.
 .composition_warned <- function(file, draw, width = 80, height = 40) {
@@ -100,7 +101,7 @@ test_that("exported compositions keep every panel and stay strict", {
   device <- grDevices::dev.cur()
   on.exit(if (device %in% grDevices::dev.list()) grDevices::dev.off(device))
   warnings <- list()
-  withCallingHandlers(draw(), warning = function(w) {
+  withCallingHandlers(.test_quiet_touching(draw()), warning = function(w) {
     warnings[[length(warnings) + 1L]] <<- w
     invokeRestart("muffleWarning")
   })
@@ -244,7 +245,8 @@ test_that("on_error = 'warn' draws what fits while exports stay strict", {
   sub("^<text .*>(.*)</text>$", "\\1", .svg_primitives(file, "text"))), collapse = " ")
 
 # Export `plot` to `file` with on_error = "warn" and count what its warning
-# reports: the arrows not drawn and the stations that overlap.
+# reports: the arrows not drawn (those that touch a station are drawn) and the
+# stations that overlap.
 .composition_tolerant <- function(file, plot, width, height) {
   errors <- .empty_metro_issues()
   withCallingHandlers(save_metro_dag(file, plot, width = width, height = height, on_error = "warn"),
@@ -253,7 +255,8 @@ test_that("on_error = 'warn' draws what fits while exports stay strict", {
       invokeRestart("muffleWarning")
     })
   overlap <- errors[errors$type == "station_overlap", , drop = FALSE]
-  c(arrows = nrow(unique(errors[startsWith(errors$type, "edge_"), c("from", "to")])),
+  missing <- startsWith(errors$type, "edge_") & errors$type != "edge_touch"
+  c(arrows = nrow(unique(errors[missing, c("from", "to")])),
     stations = length(unique(c(overlap$node, overlap$other_node))))
 }
 
@@ -303,7 +306,7 @@ test_that("tolerant previews are marked as exports are, and the mark moves nothi
     svglite::svglite(file, width = 40 / 25.4, height = 40 / 25.4)
     device <- grDevices::dev.cur()
     on.exit(grDevices::dev.off(device))
-    print(plot)
+    .test_quiet_touching(print(plot))
   }
   expect_error(draw(p), "drawing problems", class = "metrodag_render_error")
   strict <- .svg_primitives(file)

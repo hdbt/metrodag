@@ -116,7 +116,7 @@
   grepl("^label_|^rank_header_overlap$|^arrowhead_overlap$", issues$type), , drop = FALSE]
 
 # The errors of arrows and stations that need more room.
-.metro_arrow_issue_types <- c("station_overlap", "station_bounds", "edge_short", "edge_station",
+.metro_arrow_issue_types <- c("station_overlap", "station_bounds", "edge_short", "edge_station", "edge_touch",
   "edge_endpoint", "edge_bounds")
 
 # Draw a figure with one version of its settings after another until a

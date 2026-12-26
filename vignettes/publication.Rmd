@@ -471,7 +471,7 @@ dotted <- metro_dag(fixed, labels = display_labels,
 diagnose_metro_dag(dotted, width = "single")$ok
 ```
 
-Three more problems stop an export, because a figure that has them can look
+Four more problems stop an export, because a figure that has them can look
 finished and still mislead its readers:
 
 - a label nearer another station than its own, which names the wrong variable
@@ -479,6 +479,11 @@ finished and still mislead its readers:
   at a larger width, such as the `min_size` that `diagnose_metro_dag()`
   gives, spread the rows with `row_spacing`, shorten the label, or draw
   `codes`.
+- an arrow that passes within 0.4 mm, about the width of its line, of a
+  station that it neither leaves nor enters, so that it seems to start or end
+  there (`edge_touch`). It happens in figures that are small for their DAG.
+  Spread the rows with `row_spacing`, export at a larger width, or reduce
+  `node_size`.
 - a character that the device is certain to lose, such as one that the font
   lacks (`text_glyph`; see "Export at the intended dimensions" above).
 - a legend that covers a station, label or arrow (`legend_overlap`). metrodag
@@ -487,16 +492,16 @@ finished and still mislead its readers:
   it to free room, or draw it below the panel with
   `ggplot2::theme(legend.position = "bottom")`.
 
-Printing only warns about text off the page and about these three, so that a
+Printing only warns about text off the page and about these four, so that a
 small preview pane still shows the figure. While drafting in a small preview
 pane, `on_error = "warn"` draws what fits and reports the problems once instead
 of stopping. `save_metro_dag()` still refuses to write such a figure unless it
 is also given `on_error = "warn"`.
 Either way, a figure that leaves out arrows, or draws stations overlapping or
 cut off, is then marked in one corner, for example "Incomplete: 2 arrows not
-drawn", so that it cannot pass for the complete one; text, labels and legends
-are written as they are drawn, without a mark. Use it for drafts only, and
-export the final figure without it.
+drawn", so that it cannot pass for the complete one; text, labels, legends and
+arrows that touch a station are written as they are drawn, without a mark. Use
+it for drafts only, and export the final figure without it.
 
 ## Combine figures
 
@@ -529,8 +534,8 @@ composition, and the composition's own titles, are measured against the
 whole page, and text that runs off it stops an export, as for a single
 figure. So does a legend, of any plot, that covers part of a DAG, as one that
 is wider than its cell can. Printing or knitting a composition, which patchwork
-draws, checks only the labels of its MetroDAG plots, except a plot placed with
-`as_metro_grob()`, which checks all its own text and its legend.
+draws, checks only the arrows and labels of its MetroDAG plots, except a plot
+placed with `as_metro_grob()`, which checks all its own text and its legend.
 `diagnose_metro_dag()`, as above, checks all the text and legends of the
 composition.
 
@@ -540,13 +545,14 @@ composition.
 `issues` table identifies affected nodes or arrows and, for comparisons, panel
 numbers. Use the same width, height, font, and format as the final export.
 Each issue has a `type`, which `?diagnose_metro_dag` describes in full. The
-types in the first nine rows below are errors, which stop an export, and those
+types in the first ten rows below are errors, which stop an export, and those
 in the next nine are warnings (`label_association` and `text_glyph` can be
 either); the last three rows have no issue type of their own.
 
 | Symptom | Issue type | First response |
 |:--|:--|:--|
 | Arrows or stations lack room | `edge_short`, `edge_station`, `edge_endpoint`, `station_overlap` | Give the complete graph more physical space: export at `report$min_size`, stack comparison panels, spread the rows with `row_spacing`, or reduce `node_size` |
+| An arrow touches a station that it does not belong to | `edge_touch` | Spread the rows with `row_spacing`, export at `report$min_size`, or reduce `node_size` |
 | An arrow or station lies outside the figure | `edge_bounds`, `station_bounds` | Expand coordinate or scale limits, or increase the export size |
 | Comparison panels are too narrow to draw | `comparison_narrow` | Increase the width, or use fewer columns with `ncol` |
 | A legend, rank header, title or label runs off the page | `text_bounds` | Widen the figure for text off the left or right edge, or make it taller for text off the top or bottom (an automatic height grows with the width, up to 220 mm); shorten the text; or, with an automatic height, move a side legend below the drawing |

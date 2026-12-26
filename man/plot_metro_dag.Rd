@@ -231,11 +231,11 @@ Text that runs off the page, such as a legend wider than a small
 preview, is drawn as it is: printing only warns about it, whatever
 \code{on_error}, and \code{\link[=save_metro_dag]{save_metro_dag()}} stops for it unless given
 \code{on_error = "warn"}, which writes it unmarked. The same holds for a
-label nearer another station than its own, for characters that the
-device loses, and for a legend over the drawing. Printing a patchwork
-composition checks only the labels of its MetroDAG plots, except a
-plot placed with \code{\link[=as_metro_grob]{as_metro_grob()}}, which checks all its own text and
-its legend.
+label nearer another station than its own, for an arrow that touches a
+station it does not belong to, for characters that the device loses, and
+for a legend over the drawing. Printing a patchwork composition checks
+only the arrows and labels of its MetroDAG plots, except a plot placed
+with \code{\link[=as_metro_grob]{as_metro_grob()}}, which checks all its own text and its legend.
 Check the composition's other text and its legends with
 \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} (see \code{text_bounds} and \code{legend_overlap} there).}
 

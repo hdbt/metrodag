@@ -141,12 +141,13 @@
 
 # The severity of a problem that leaves nothing out of the drawing but makes
 # the figure wrong or unreadable: text off the page, a label at another
-# station than its own, a character that the device cannot draw, or a legend
-# over the drawing (.metro_drawn_issue_types). It is an error when the figure
-# is exported (save_metro_dag() and diagnose_metro_dag() give every panel
-# `export`) and its problems are collected, so that the export stops; a
-# warning when it is printed or drawn in any other way, so that a small
-# preview window does not stop print().
+# station than its own, an arrow that touches a station it does not belong
+# to, a character that the device cannot draw, or a legend over the drawing
+# (.metro_drawn_issue_types). It is an error when the figure is exported
+# (save_metro_dag() and diagnose_metro_dag() give every panel `export`) and
+# its problems are collected, so that the export stops; a warning when it is
+# printed or drawn in any other way, so that a small preview window does not
+# stop print().
 .metro_export_severity <- function(config)
   if (!is.null(config$export) && !is.null(config$diagnostic_state)) "error" else "warning"
 

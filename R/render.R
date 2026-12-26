@@ -126,7 +126,9 @@
 # except that an automatic export height follows the width up to 220 mm.
 # A comparison panel's figure size is its cell; the figure repeats the cell
 # in its columns and rows, with gaps between them and the legend below.
-.metro_needed_size <- function(cfg, panel, scale) {
+# `scale` allows for what an estimate cannot foresee; `least` is what the
+# drawing has to grow by at any rate, where that is known.
+.metro_needed_size <- function(cfg, panel, scale, least = 1) {
   if (is.null(cfg$figure_size) || is.null(cfg$available) || !is.finite(scale) || scale <= 1)
     return(NULL)
   needed <- panel * 1.05 * scale
@@ -136,9 +138,11 @@
   # Automatic heights fit the panel, so a panel limited by an automatic
   # height was limited to 220 mm. A taller figure alone lets it grow until it
   # fills the available width, at the height automatic sizing would have
-  # chosen. Advise that first, at the current width; diagnose_metro_dag()
-  # checks it and grows the width only if the figure still does not fit.
-  if (automatic && identical(cfg$limiting, "height") && panel[1L] > 0) {
+  # chosen. Advise that first, at the current width, unless it would not let
+  # the drawing grow enough; diagnose_metro_dag() checks it and grows the
+  # width only if the figure still does not fit.
+  if (automatic && identical(cfg$limiting, "height") && panel[1L] > 0 &&
+    panel[1L] * least <= cfg$available[1L]) {
     needed[2L] <- min(needed[2L], cfg$available[1L] * panel[2L] / panel[1L])
     grow <- c(FALSE, needed[2L] > cfg$available[2L] + 0.5)
   }
@@ -235,13 +239,24 @@
 .metro_shorter_codes <- function(cfg, n) !is.null(cfg$keyed) && is.null(n$code) &&
   any(nchar(n$label, allowNA = TRUE) > .metro_code_length, na.rm = TRUE)
 
-.metro_point_polyline_distance <- function(point, xy) {
-  if (nrow(xy) < 2L) return(sqrt(sum((xy[1L, ] - point)^2)))
+# How far (mm) the line `xy` passes from the centres of the stations `ids`
+# (`distance`), and how far it has to for `room` mm between it and the shapes
+# of these stations (`needed`), both at the segment that lacks the most. A
+# square reaches further towards a line past its corner than towards one along
+# its side.
+.metro_station_distances <- function(xy, nodes, radius, ids, room) {
   a <- xy[-nrow(xy), , drop = FALSE]; d <- xy[-1L, , drop = FALSE] - a
-  length2 <- rowSums(d^2)
-  t <- pmin(1, pmax(0, ((point[1L] - a[, 1L]) * d[, 1L] + (point[2L] - a[, 2L]) * d[, 2L]) /
-    pmax(length2, 1e-12)))
-  min(sqrt((a[, 1L] + t * d[, 1L] - point[1L])^2 + (a[, 2L] + t * d[, 2L] - point[2L])^2))
+  length2 <- pmax(rowSums(d^2), 1e-12)
+  found <- vapply(ids, function(k) {
+    t <- pmin(1, pmax(0, ((nodes$x[k] - a[, 1L]) * d[, 1L] + (nodes$y[k] - a[, 2L]) * d[, 2L]) / length2))
+    dx <- abs(a[, 1L] + t * d[, 1L] - nodes$x[k]); dy <- abs(a[, 2L] + t * d[, 2L] - nodes$y[k])
+    distance <- sqrt(dx^2 + dy^2)
+    reach <- if (nodes$shape[k] == 22L) (dx + dy) / pmax(distance, 1e-6) else rep(1, length(distance))
+    needed <- radius[k] * reach + room
+    tightest <- which.max(needed / pmax(distance, 1e-6))
+    c(distance[tightest], needed[tightest])
+  }, numeric(2))
+  list(distance = found[1L, ], needed = found[2L, ])
 }
 
 # Station radii in mm: half of `node_size`, or more where the style lets a
@@ -848,13 +863,13 @@
 # The lengths that the heads of the wide arrows `wide` (.metro_grob_content)
 # are drawn with, in their order. Each head grows from its regular length
 # towards .metro_wide_head_limit(), only as far as it stays in the figure
-# (`bounds`), clear of other stations and out of its own (`nodes`, `radius`
-# and the stations' `outline`), and the part it adds behind the regular
-# head's base meets nothing: no label box in `boxes`, and it keeps 0.1 mm
-# more than the strokes need from every other route in `paths` (each drawn
-# arrow's route up to its tip, `width` wide) and every other head in `heads`
-# (outlined at its `width`), at any station. Other heads count with their
-# maximal triangles: the longest head that a wide arrow may be drawn with,
+# (`bounds`), .metro_touch_gap from other stations and out of its own
+# (`nodes`, `radius` and the stations' `outline`), and the part it adds behind
+# the regular head's base meets nothing: no label box in `boxes`, and it keeps
+# 0.1 mm more than the strokes need from every other route in `paths` (each
+# drawn arrow's route up to its tip, `width` wide) and every other head in
+# `heads` (outlined at its `width`), at any station. Other heads count with
+# their maximal triangles: the longest head that a wide arrow may be drawn with,
 # and the regular head of any other arrow. So no length depends on another,
 # and the lengths are the same in any order; a longer head meets only the
 # labels and the routes and heads of other arrows that its regular head
@@ -909,8 +924,8 @@
       # regular head the trapezoid between their bases, here two triangles.
       added <- list(rbind(base, candidate[3L, ]), rbind(base[1L, ], candidate[3:2, ]))
       !any(.metro_outside_bounds(candidate[, 1L], candidate[, 2L], arrow$width / 2, bounds)) &&
-        !length(.route_station_collisions(tip, nodes, radius, own, arrow$width,
-          triangle = candidate, outline = outline)) &&
+        !length(.route_station_collisions(tip, nodes, radius, own, regular$width,
+          triangle = candidate, outline = outline + .metro_touch_gap)) &&
         !length(.route_station_collisions(tip, nodes, radius, setdiff(seq_len(nrow(nodes)), own), 0,
           triangle = candidate)) &&
         all(vapply(others, function(j) min(vapply(added, .metro_triangle_gap, numeric(1),
@@ -989,6 +1004,13 @@
   }
   pairs
 }
+
+# The least gap (mm) in view between an arrow and a station that it neither
+# leaves nor enters. An arrow ends 0.35 mm from the outlines of its own
+# stations, measured from the middle of its line, which leaves 0.125 mm in
+# view at the default width. One that passes another station about as closely
+# seems to start or end there. 0.4 mm is about as wide as the line itself.
+.metro_touch_gap <- 0.4
 
 # Test the actual trimmed, fanned route, not the centre-to-centre layout.
 # Include the visible route stroke and closed arrowhead as well as node rims.
@@ -1605,6 +1627,12 @@ makeContent.metrodag_grob <- function(x)
     cfg$warn_collector <- new.env(parent = emptyenv())
     cfg$warn_collector$issues <- list()
   }
+  # A crowded figure can have many arrows that touch a station. Without a
+  # state they are collected too, for one warning after the last arrow.
+  if (is.null(cfg$diagnostic_state)) {
+    cfg$touching <- new.env(parent = emptyenv())
+    cfg$touching$issues <- list()
+  }
   report <- function(type, severity, message, ...)
     .metro_render_report(cfg, type, severity, message, ...)
   # Size advice. Geometry scales with the panel while stations, strokes and
@@ -1612,13 +1640,17 @@ makeContent.metrodag_grob <- function(x)
   # `need` mm requires the drawing to grow by about need / d. A single plot
   # knows its figure size and which dimension limits the panel. An export
   # states the size in the units of its arguments, with millimetres alongside.
-  needed_scale <- 1
+  # `least` is the growth without which the problem stays, where it is known.
+  needed_scale <- 1; least_scale <- 1
   export_units <- if (is.null(cfg$export$units)) "mm" else cfg$export$units
-  size_advice <- function(scale = NA_real_) {
+  size_advice <- function(scale = NA_real_, least = 1) {
     limiting <- if (is.null(cfg$limiting)) "" else cfg$limiting
-    if (is.finite(scale) && scale > 1) needed_scale <<- max(needed_scale, scale)
+    if (is.finite(scale) && scale > 1) {
+      needed_scale <<- max(needed_scale, scale)
+      least_scale <<- max(least_scale, least)
+    }
     # fit_metro_dag() names a size at which it has drawn the figure instead.
-    target <- if (!isFALSE(cfg$size_estimates)) .metro_needed_size(cfg, c(width, height), scale)
+    target <- if (!isFALSE(cfg$size_estimates)) .metro_needed_size(cfg, c(width, height), scale, least)
     if (length(target)) return(paste("Export at least about",
       .metro_size_text(target, export_units, c(width = "wide", height = "tall"))))
     switch(limiting, width = "Increase the export width", height = "Increase the export height",
@@ -1642,6 +1674,30 @@ makeContent.metrodag_grob <- function(x)
   gp_text <- grid::gpar(fontsize = cfg$label_size * 72.27 / 25.4,
     fontfamily = cfg$family, fontface = cfg$text_options$fontface,
     lineheight = cfg$text_options$lineheight, col = cfg$text_options$colour)
+  # What gives an arrow, drawn along `xy` with the head `triangle`, room beside
+  # unrelated `stations`: a larger figure, or wider rows where they clear these
+  # stations, as the `message` of a condition and the `suggestion` of an issue
+  # say it. The distance between a line and a station grows with the figure;
+  # that between a head and a station grows faster, as heads keep their size.
+  station_advice <- function(xy, triangle, line_width, stations) {
+    room <- stroke / 2 + line_width / 2 + .metro_touch_gap
+    arrow <- rbind(xy, triangle[c(2L, 3L, 1L), ])
+    growth <- function(line) {
+      at <- .metro_station_distances(line, n, radius, stations, room)
+      max(at$needed / pmax(at$distance, 1e-6))
+    }
+    scale <- growth(arrow)
+    rows <- if (!is.null(cfg$wider_rows)) {
+      spread <- cfg$wider_rows / cfg$row_spacing
+      nodes <- n; nodes$y <- nodes$y * spread
+      wider <- .metro_station_distances(cbind(arrow[, 1L], arrow[, 2L] * spread), nodes, radius, stations, room)
+      if (all(wider$distance >= wider$needed)) .metro_rows_advice(cfg$wider_rows)
+    }
+    list(message = paste0(if (is.finite(scale) && scale <= 10) size_advice(scale, growth(xy)) else size_advice(),
+      if (!is.null(rows)) paste0(", ", rows, ","), " or reduce `node_size`."),
+      suggestion = if (!is.null(rows)) sprintf("Increase %s, %s, or reduce node_size.",
+        .metro_export_dimension(cfg), rows))
+  }
   # Rank headers are drawn by ggplot2 as axis labels outside the panel, with
   # the text element of the final theme when it is known.
   text <- cfg$header_text
@@ -1798,6 +1854,8 @@ makeContent.metrodag_grob <- function(x)
   ports <- if (cfg$arrows) .station_ports(n, e, radius, stroke / 2 + 0.35, arrow_lengths,
     style$arrow_angle, arrival_shape) else .station_ports(n, e, radius, stroke / 2 + 0.35)
   drawn_edges <- 0L; drawn_routes <- list(); drawn_paths <- list(); wide <- list()
+  # Stations that overlap, reported once the arrows and labels are placed.
+  pairs <- .station_overlap_pairs(n, radius, stroke / 2)
   for (id in edge_ids) {
     key <- as.character(id)
     if (is.null(routes[[key]])) {
@@ -1864,27 +1922,14 @@ makeContent.metrodag_grob <- function(x)
     conflicts <- .route_station_collisions(xy, n, radius, c(from, to),
       edge_width, triangle = triangle, outline = stroke / 2)
     if (length(conflicts)) {
-      gaps <- vapply(conflicts, function(k)
-        .metro_point_polyline_distance(c(n$x[k], n$y[k]), xy), numeric(1))
-      needed <- radius[conflicts] + stroke / 2 + edge_width / 2 + 0.2
-      clear <- needed / pmax(gaps, 1e-6)
       # A route through a station's centre stays there at any size.
-      if (any(gaps < 1e-6) && !is.null(cfg$diagnostic_state)) cfg$diagnostic_state$coincident <- TRUE
-      # Wider rows are advised only where they clear these stations.
-      rows <- if (!is.null(cfg$wider_rows)) {
-        spread <- c(1, cfg$wider_rows / cfg$row_spacing)
-        wider <- vapply(conflicts, function(k) .metro_point_polyline_distance(
-          c(n$x[k], n$y[k]) * spread, sweep(xy, 2L, spread, "*")), numeric(1))
-        if (all(wider >= needed)) .metro_rows_advice(cfg$wider_rows)
-      }
+      if (!is.null(cfg$diagnostic_state) && any(.metro_station_distances(xy, n, radius,
+        conflicts, 0)$distance < 1e-6)) cfg$diagnostic_state$coincident <- TRUE
+      advice <- station_advice(xy, triangle, edge_width, conflicts)
       report("edge_station", "error", sprintf(
-      "Figure is too small to keep edge %s -> %s clear of unrelated station %s. %s%s or reduce `node_size`.",
-        z$from[1L], z$to[1L], paste(n$node[conflicts], collapse = ", "),
-        size_advice(if (all(is.finite(clear)) && max(clear) <= 10) max(clear) else NA_real_),
-        if (is.null(rows)) "" else paste0(", ", rows, ",")),
-        node = n$node[conflicts], from = z$from[1L], to = z$to[1L],
-        suggestion = if (!is.null(rows)) sprintf("Increase %s, %s, or reduce node_size.",
-          .metro_export_dimension(cfg), rows))
+        "Figure is too small to keep edge %s -> %s clear of unrelated station %s. %s",
+        z$from[1L], z$to[1L], paste(n$node[conflicts], collapse = ", "), advice$message),
+        node = n$node[conflicts], from = z$from[1L], to = z$to[1L], suggestion = advice$suggestion)
       next
     }
     # Fanning a port after trimming can turn the attachment back through its
@@ -1899,13 +1944,30 @@ makeContent.metrodag_grob <- function(x)
         node = n$node[endpoints], from = z$from[1L], to = z$to[1L])
       next
     }
+    # Heads are outlined at most at the figure's line width.
+    head_width <- min(edge_width, cfg$line_width)
+    # An arrow that all but touches another station is drawn, but an export
+    # refuses it: it reads as an arrow from or to that station. One that
+    # overlaps the arrow's own station is reported as such.
+    own <- c(from, to)
+    own <- c(own, pairs[pairs[, 1L] %in% own, 2L], pairs[pairs[, 2L] %in% own, 1L])
+    beside <- function(line, width, head) .route_station_collisions(line, n, radius, own,
+      width, triangle = head, outline = stroke / 2 + .metro_touch_gap)
+    touched <- sort(union(beside(xy, edge_width, NULL),
+      beside(xy[nrow(xy), , drop = FALSE], head_width, triangle)))
+    if (length(touched)) {
+      advice <- station_advice(xy, triangle, edge_width, touched)
+      report("edge_touch", .metro_export_severity(cfg), sprintf(
+        "Edge %s -> %s passes within %s mm of unrelated station%s %s; readers may take it to start or end there. %s",
+        z$from[1L], z$to[1L], format(.metro_touch_gap, decimal.mark = "."),
+        if (length(touched) == 1L) "" else "s", .metro_quote_list(n$node[touched], quote = ""), advice$message),
+        node = n$node[touched], from = z$from[1L], to = z$to[1L], suggestion = advice$suggestion)
+    }
     segments <- function(points) data.frame(edge_id = id, from = z$from[1L], to = z$to[1L],
       x = head(points[, 1L], -1L), y = head(points[, 2L], -1L),
       xend = tail(points[, 1L], -1L), yend = tail(points[, 2L], -1L))
     label_routes[[length(label_routes) + 1L]] <- segments(xy)
     drawn_paths[[length(drawn_paths) + 1L]] <- list(xy = xy, width = edge_width)
-    # Heads are outlined at most at the figure's line width.
-    head_width <- min(edge_width, cfg$line_width)
     if (!is.null(triangle)) {
       label_routes[[length(label_routes) + 1L]] <- segments(rbind(triangle, triangle[1L, ]))
       label_heads[[length(label_heads) + 1L]] <- list(edge_id = id, triangle = triangle,
@@ -1942,6 +2004,7 @@ makeContent.metrodag_grob <- function(x)
     drawn_routes[[length(drawn_routes) + 1L]] <- data.frame(from = z$from[1L], to = z$to[1L],
       point = seq_len(nrow(xy)), x = xy[, 1L], y = xy[, 2L])
   }
+  if (length(cfg$touching$issues)) .metro_warn_issues(do.call(rbind, cfg$touching$issues))
   label_edges <- if (length(label_routes)) do.call(rbind, label_routes) else e[0L, ]
   # Reserve the complete station footprint, including its outline stroke.
   placement <- .place_labels(n, label_edges, sizes, radius + stroke / 2, bounds,
@@ -2107,7 +2170,6 @@ makeContent.metrodag_grob <- function(x)
       size_advice(), room),
       node = rows$node, other_node = rows$other_node, from = rows$from, to = rows$to)
   }
-  pairs <- .station_overlap_pairs(n, radius, stroke / 2)
   if (nrow(pairs)) {
     distance <- sqrt((n$x[pairs[, 1L]] - n$x[pairs[, 2L]])^2 + (n$y[pairs[, 1L]] - n$y[pairs[, 2L]])^2)
     apart <- (radius[pairs[, 1L]] + radius[pairs[, 2L]] + stroke + 0.2) / pmax(distance, 1e-6)
@@ -2161,7 +2223,7 @@ makeContent.metrodag_grob <- function(x)
   routes <- if (length(drawn_routes)) do.call(rbind, drawn_routes) else
     data.frame(from = character(), to = character(), point = integer(), x = numeric(), y = numeric())
   if (!is.null(cfg$diagnostic_state) && needed_scale > 1) {
-    target <- .metro_needed_size(cfg, c(width, height), needed_scale)
+    target <- .metro_needed_size(cfg, c(width, height), needed_scale, least_scale)
     if (length(target)) cfg$diagnostic_state$min_size <-
       .metro_larger_size(cfg$diagnostic_state$min_size, target)
   }

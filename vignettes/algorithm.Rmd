@@ -525,7 +525,8 @@ Titles, subtitles and captions are measured and wrapped on the drawing device,
 including ordinary printing and `ggplot2::ggsave()`. If station and arrow
 clearance would consume an edge or a route would overlap an unrelated station,
 rendering stops and identifies the conflict. Attachments entering their own
-source or destination station are also rejected. Arrowheads are drawn after
+source or destination station are also rejected. A route within 0.4 mm of an
+unrelated station is drawn, but an export refuses it. Arrowheads are drawn after
 route casings to preserve their visibility at crossings. Route and station
 outline widths use physical millimetres. Automatic export height follows the
 displayed panel proportions, including fixed coordinate ratios, theme aspect

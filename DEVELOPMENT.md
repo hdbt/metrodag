@@ -147,6 +147,45 @@ give it, with the CRAN page as the citation's URL. The package was retitled
 after 0.3.0, so `CITATION.cff` and the README cite 0.3.0 under the title that it
 has on CRAN and in the DOI record.
 
+## 2026-12-26 — arrows that touch unrelated stations
+
+An arrow drawn over a station that it does not belong to stopped an export
+(`edge_station`), but one that all but touched it passed without a word. Arrows
+end 0.35 mm from their own stations, measured from the middle of the line, which
+leaves 0.125 mm in view. One that passes another station as closely reads as an
+arrow from or to that variable, which is a different DAG. An export now refuses
+such a figure, and a printed plot warns (`edge_touch`). The choices:
+
+- The least gap is 0.4 mm in view, about the width of a line
+  (`.metro_touch_gap`). In default drawings of 27 DAGs at 85, 120 and 180 mm,
+  69 of 81 had no arrow through a station. In 6 of these, 7 arrows passed a
+  station within 0.27 mm. No gap lay between 0.27 and 0.42 mm, so the limit
+  separates two groups of figures.
+- It is a type of its own. `edge_station` leaves the arrow out and marks the
+  figure as incomplete; a touching arrow is drawn, and the figure is complete.
+- Nothing is drawn differently. Routes are still chosen as if arrows might
+  touch stations, since asking for the gap there would move arrows in figures
+  that had no problem. Only the longer heads of highlighted arrows, which are
+  for drawing alone, now stop 0.4 mm from other stations.
+- The line and the head are each measured at the width with which they are
+  drawn, as the head of a wide arrow has a thinner outline than its line.
+- Nothing collects the problems of a plot that patchwork draws, so each such
+  arrow would raise a warning of its own, and of more than ten warnings R
+  prints only the number. They share one.
+- A station that overlaps one of the arrow's own does not count. That overlap is
+  reported already, and where two stations are drawn at one point no size parts
+  the arrow from the other.
+- Estimates of the size ask for this gap and no more, also past the corner of a
+  square, which reaches 1.4 times as far as its sides. So they can tell when a
+  figure limited to 220 mm of height would lack room at the same width however
+  tall it is, and the error then names both dimensions. Of five comparisons
+  that reached the limit, two needed that.
+
+Of 60 exports of 20 labelled DAGs at 85, 120 and 180 mm, four that were written
+are refused now: three at 85 mm, where `row_spacing = 1.5` clears them, and a
+DAG of 20 variables at 180 mm. `fit_metro_dag()` still fits 17 of the 20 to
+85 mm. None of the figures in the documentation and the benchmarks changes.
+
 ## 2026-12-26 — a width that was drawn, not estimated
 
 Where no setting makes a figure fit, `fit_metro_dag()` passed on the size that

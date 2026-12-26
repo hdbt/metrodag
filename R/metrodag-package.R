@@ -54,8 +54,8 @@
 #'   [save_metro_dag()] adds journal column widths (`"single"`, `"1.5"`,
 #'   `"double"`) and automatic height, and refuses to write a figure that
 #'   cannot fit every arrow or keep its text on the page, or that has a label
-#'   at the wrong station, characters that the font lacks or a legend over the
-#'   drawing.
+#'   or an arrow at the wrong station, characters that the font lacks or a
+#'   legend over the drawing.
 #'
 #' @seealso [metro_dag()], [layout_metro_dag()], [plot_metro_dag()],
 #'   [save_metro_dag()], [metro_style()]

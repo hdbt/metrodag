@@ -1,8 +1,9 @@
 # Figures that look finished but mislead their readers: a label at another
-# station than its own, a character that the device loses, and a legend over
-# the drawing. An export refuses them, as it does text off the page (see
-# test-text-bounds.R), and writes them as drawn with on_error = "warn"; a
-# printed plot only warns. The characters are tested in test-text-glyphs.R.
+# station than its own, an arrow that touches a station it does not belong
+# to, a character that the device loses, and a legend over the drawing. An
+# export refuses them, as it does text off the page (see test-text-bounds.R),
+# and writes them as drawn with on_error = "warn"; a printed plot only warns.
+# The characters are tested in test-text-glyphs.R.
 
 .mislead_chain <- .test_once(function() layout_metro_dag(metrodag_examples("chain")))
 
@@ -25,12 +26,56 @@
   if (utils::packageVersion("ggplot2") < "3.5.0") ggplot2::theme(legend.position = c(0.5, y)) else
     ggplot2::theme(legend.position = "inside", legend.position.inside = c(0.5, y))
 
+# An arrow from A to B, eight steps long, on the layout of a graph with the
+# further stations C, D, ... at `x` and `y`, in steps from A.
+.mislead_arrow_layout <- .test_once(function() {
+  graph <- igraph::graph_from_data_frame(data.frame(from = "A", to = "B"), vertices = LETTERS[1:4])
+  layout <- layout_metro_dag(graph)
+  layout$edges <- layout$edges[1L, , drop = FALSE]
+  layout$edges$segment <- 1L
+  layout$edges$bend <- FALSE
+  layout
+})
+.mislead_arrow <- function(x, y, to = c(8, 0), ...) {
+  layout <- .mislead_arrow_layout()
+  layout$nodes <- layout$nodes[seq_len(2L + length(x)), , drop = FALSE]
+  layout$graph <- igraph::induced_subgraph(layout$graph, layout$nodes$node)
+  layout$edges[c("x", "y", "xend", "yend")] <- list(0, 0, to[1L], to[2L])
+  layout$nodes$x <- layout$nodes$label_x <- c(0, to[1L], x)
+  layout$nodes$y <- layout$nodes$label_y <- c(0, to[2L], y)
+  metro_dag(layout, labels = FALSE, legend = FALSE, ...)
+}
+# The length (mm) of a step in an export of it 40 mm wide, and in one of an
+# arrow that rises six steps to B at 45 degrees.
+.mislead_arrow_steps <- .test_once(function() {
+  units <- function(to) diff(ggplot2::ggplot_build(.mislead_arrow(4, 2, to = to))$layout$panel_params[[1L]]$x.range)
+  diagnose_metro_dag(.mislead_arrow(4, 2), width = 40)$panels$width / c(level = units(c(8, 0)), rising = units(c(6, 6)))
+})
+# How far (mm) the middle of its line is from the centre of a station that it
+# passes with `gap` mm in view: the station's reach towards the line (its
+# radius, if it is round), half its outline and half the line.
+.mislead_arrow_apart <- function(gap, reach = 1.5) reach + 0.18 + 0.225 + gap
+# The level arrow with C above its middle, and the rising one past the corner
+# of C, which is drawn as a square because it is adjusted for.
+.mislead_arrow_beside <- function(gap)
+  .mislead_arrow(4, .mislead_arrow_apart(gap) / .mislead_arrow_steps()[["level"]])
+.mislead_arrow_past <- function(gap) {
+  apart <- .mislead_arrow_apart(gap, 1.5 * sqrt(2)) / .mislead_arrow_steps()[["rising"]] / sqrt(2)
+  .mislead_arrow(3 + apart, 3 - apart, to = c(6, 6), adjusted = "C")
+}
+
 # The error of a PDF export of `p` 120 mm wide. Without Cairo there is a
 # warning too.
-.mislead_error <- function(p) {
+.mislead_error <- function(p, width = 120) {
   file <- tempfile(fileext = ".pdf")
   on.exit(unlink(file), add = TRUE)
-  suppressWarnings(tryCatch(save_metro_dag(file, p, width = 120), error = function(e) e))
+  suppressWarnings(tryCatch(save_metro_dag(file, p, width = width), error = function(e) e))
+}
+
+# The types of the errors that stop an export of `p` 40 mm wide.
+.mislead_types <- function(p) {
+  error <- .mislead_error(p, width = 40)
+  if (inherits(error, "error")) unique(error$issues$type) else character()
 }
 
 # The issues of the warnings given while `code` runs, with their messages.
@@ -59,7 +104,7 @@
     invokeRestart("muffleWarning")
   })
   testthat::expect_true(any(startsWith(warnings, paste("1 drawing problem at this size; the figure was drawn",
-    "as it is (on_error = \"warn\"). First: The ")) & endsWith(warnings, conditionMessage(error))))
+    "as it is (on_error = \"warn\"). First: ")) & endsWith(warnings, conditionMessage(error))))
   drawn <- readLines(file, warn = FALSE)
   testthat::expect_true(any(grepl("<svg ", drawn, fixed = TRUE)))
   testthat::expect_false(any(grepl("Incomplete", drawn, fixed = TRUE)))
@@ -127,12 +172,125 @@ test_that("a label only cut off, or near another station's label, does not stop 
     "2 labels are affected, and readers may attach them"))
 })
 
+test_that("an export refuses an arrow that touches an unrelated station", {
+  skip_if_not_installed("svglite")
+  touching <- .mislead_arrow_beside(0.2)
+  error <- .mislead_refused(touching, width = 40)
+  expect_match(conditionMessage(error), paste("^Edge A -> B passes within 0\\.4 mm of unrelated station C;",
+    "readers may take it to start or end there\\. Export at least about 45 mm wide,",
+    "spread the rows \\(`row_spacing = 1\\.5`\\), or reduce `node_size`\\.$"))
+  expect_identical(unlist(error$issues[c("type", "severity", "node", "from", "to")], use.names = FALSE),
+    c("edge_touch", "error", "C", "A", "B"))
+  expect_identical(error$issues$suggestion,
+    "Increase the export width, spread the rows (`row_spacing = 1.5`), or reduce node_size.")
+  # Printing only warns.
+  grDevices::pdf(NULL, width = 40 / 25.4, height = 45 / 25.4)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  printed <- .mislead_warned(print(touching))
+  expect_identical(unlist(printed[c("type", "severity", "node")], use.names = FALSE), c("edge_touch", "warning", "C"))
+  # The arrow is drawn, and the width that the error names clears it.
+  report <- diagnose_metro_dag(touching, width = 40)
+  expect_identical(unique(report$routes$from), "A")
+  expect_identical(report$min_size[["width"]], 45)
+})
+
+test_that("an arrow needs 0.4 mm in view beside another station, round or square", {
+  expect_identical(.mislead_types(.mislead_arrow_beside(-0.02)), "edge_station")
+  expect_identical(.mislead_types(.mislead_arrow_beside(0.02)), "edge_touch")
+  expect_identical(.mislead_types(.mislead_arrow_beside(0.38)), "edge_touch")
+  expect_identical(.mislead_types(.mislead_arrow_beside(0.42)), character())
+  # A square reaches further at its corners than along its sides.
+  expect_identical(.mislead_types(.mislead_arrow_past(-0.02)), "edge_station")
+  expect_identical(.mislead_types(.mislead_arrow_past(0.38)), "edge_touch")
+  expect_identical(.mislead_types(.mislead_arrow_past(0.42)), character())
+})
+
+test_that("an arrowhead needs that gap too, and its own stations need none", {
+  # C stands beside the corner of the head at B, 3.84 mm before the centre of
+  # B and 0.85 mm above the line.
+  step <- .mislead_arrow_steps()[["level"]]
+  beside <- function(gap, ...)
+    .mislead_types(.mislead_arrow(8 - 3.84 / step, (.mislead_arrow_apart(gap) + 0.85) / step, ...))
+  expect_identical(beside(0.3), "edge_touch")
+  expect_identical(beside(0.3, arrows = FALSE), character())
+  expect_identical(beside(0.5), character())
+  # An arrow drawn as a plain line needs it as well.
+  expect_identical(.mislead_types(.mislead_arrow(4, .mislead_arrow_apart(0.2) / step, arrows = FALSE)), "edge_touch")
+  # The line ends 0.125 mm from the outlines of A and B, and as near to a
+  # station that overlaps one of them, which is a problem of its own.
+  expect_identical(.mislead_types(.mislead_arrow(numeric(), numeric())), character())
+  expect_identical(.mislead_types(.mislead_arrow(8, 0.5)), "station_overlap")
+})
+
+test_that("an arrow that touches two stations is one problem", {
+  apart <- .mislead_arrow_apart(0.2) / .mislead_arrow_steps()[["level"]]
+  error <- .mislead_error(.mislead_arrow(c(3, 4), c(apart, -apart)), width = 40)
+  expect_match(conditionMessage(error), "^Edge A -> B passes within 0.4 mm of unrelated stations C and D; readers")
+  expect_false(grepl("Altogether", conditionMessage(error), fixed = TRUE))
+  expect_identical(error$issues$node, c("C", "D"))
+})
+
+test_that("a plot that something else draws counts its touching arrows in one warning", {
+  dense <- metro_dag(metrodag_examples("dense"), labels = FALSE, legend = FALSE)
+  # The warnings about touching arrows of a drawing on a page 40 mm square,
+  # where other arrows do not fit and are left out.
+  touching <- function(draw) {
+    grDevices::pdf(NULL, width = 40 / 25.4, height = 40 / 25.4)
+    on.exit(grDevices::dev.off())
+    warnings <- list()
+    withCallingHandlers(tryCatch(draw(), metrodag_render_error = function(e) NULL), warning = function(w) {
+      if ("edge_touch" %in% w$issues$type) warnings[[length(warnings) + 1L]] <<- w
+      invokeRestart("muffleWarning")
+    })
+    warnings
+  }
+  printed <- touching(function() print(dense))
+  # patchwork, cowplot and gridExtra draw the plot from its gtable.
+  placed <- touching(function() grid::grid.draw(ggplot2::ggplotGrob(dense)))
+  expect_length(printed, 1L)
+  expect_length(placed, 1L)
+  arrows <- function(warning) unlist(warning$issues[c("type", "node", "from", "to")], use.names = FALSE)
+  expect_identical(arrows(placed[[1L]]), arrows(printed[[1L]]))
+  count <- nrow(unique(placed[[1L]]$issues[c("from", "to")]))
+  expect_gt(count, 1L)
+  expect_match(conditionMessage(placed[[1L]]), paste0("^", count, " drawing warnings at this size\\. First: ",
+    "Edge [A-H] -> [A-H] passes within 0\\.4 mm of unrelated station"))
+})
+
+test_that("the size named for an arrow past the corner of a square clears it", {
+  # From the radius alone this arrow would seem to have room enough.
+  report <- diagnose_metro_dag(.mislead_arrow_past(0.2), width = 40)
+  expect_identical(report$issues$type, "edge_touch")
+  expect_match(report$issues$message, "Export at least about 45 mm wide", fixed = TRUE)
+  expect_identical(report$min_size[["width"]], 45)
+  nodes <- data.frame(x = 0, y = 0, shape = c(21L, 22L))
+  side <- .metro_station_distances(rbind(c(-9, 3), c(9, 3)), nodes, c(2, 2), 1:2, 0.5)
+  expect_equal(side, list(distance = c(3, 3), needed = c(2.5, 2.5)))
+  corner <- .metro_station_distances(rbind(c(-5, 9), c(9, -5)), nodes, c(2, 2), 1:2, 0.5)
+  expect_equal(corner, list(distance = rep(2 * sqrt(2), 2L), needed = c(2.5, 2 * sqrt(2) + 0.5)))
+  # A line that runs 2.4 mm beside the centre and then turns to pass the
+  # corner 2.6 mm from it leaves a round station the least room beside it, and
+  # a square one at the corner.
+  bent <- .metro_station_distances(rbind(c(-2.4, -6), c(-2.4, 2.6 * sqrt(2) - 2.4), c(3, 2.6 * sqrt(2) + 3)),
+    nodes, c(2, 2), 1:2, 0.5)
+  expect_equal(bent, list(distance = c(2.4, 2.6), needed = c(2.5, 2 * sqrt(2) + 0.5)))
+})
+
+test_that("fitting moves on to wider rows for an arrow that touches a station", {
+  expect_message(fitted <- fit_metro_dag(.mislead_arrow_beside(0.2), width = 40),
+    "Fitted with `row_spacing = 1.5`", fixed = TRUE)
+  expect_identical(attr(fitted, "metrodag_fit")[c("row_spacing", "errors", "chosen")],
+    data.frame(row_spacing = c(1, 1.5), errors = 1:0, chosen = c(FALSE, TRUE)))
+  expect_identical(.mislead_types(fitted), character())
+})
+
 test_that("a condition gives the most serious problem first", {
   types <- c("label_route", "text_bounds", "text_glyph", "legend_overlap", "label_association", "edge_short",
-    "station_overlap", "label_association")
-  issues <- data.frame(type = types, severity = c("warning", rep("error", 6L), "warning"), row = seq_along(types))
+    "station_overlap", "label_association", "edge_touch")
+  issues <- data.frame(type = types, severity = c("warning", rep("error", 6L), "warning", "error"),
+    row = seq_along(types))
   # Arrows and stations keep the order in which they were found.
-  expect_identical(.metro_worst_first(issues)$row, c(6L, 7L, 5L, 8L, 4L, 3L, 2L, 1L))
+  expect_identical(.metro_worst_first(issues)$row, c(6L, 7L, 5L, 8L, 9L, 4L, 3L, 2L, 1L))
   expect_true(all(.metro_drawn_issue_types %in% .metro_issue_types))
   p <- metro_dag(.mislead_chain(), legend = FALSE)
   collected <- function(types, on_error = "stop") {
@@ -159,6 +317,7 @@ test_that("a taller figure is still asked for when labels are at other stations 
   # Labels alone ask for no size: only a drawing shows what they need.
   expect_false(.metro_height_helps(issues("label_association"), state))
   expect_true(.metro_height_helps(issues("label_association", "edge_short"), state))
+  expect_true(.metro_height_helps(issues("edge_touch"), state))
   # No size gives a font a character, or moves a legend off the drawing.
   state$min_size <- c(height = 300)
   expect_false(.metro_height_helps(issues("text_glyph", "edge_short"), state))
