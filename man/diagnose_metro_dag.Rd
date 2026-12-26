@@ -104,9 +104,9 @@ panels would be at least 10\% wider in fewer columns, at the same export
 width, the message and \code{suggestion} of the \code{label_} types also give that
 number of columns as \code{ncol}. Where the width limits a left-to-right or
 right-to-left drawing and the figure can be taller, they also suggest a
-\code{row_spacing} for \code{\link[=plot_metro_dag]{plot_metro_dag()}}, as those of \code{edge_station} do if it
-clears the stations named. \code{\link[=fit_metro_dag]{fit_metro_dag()}} tries these and other settings
-in turn until a figure fits its width.
+\code{row_spacing} for \code{\link[=plot_metro_dag]{plot_metro_dag()}}, as those of \code{edge_station} and
+\code{edge_touch} do if it clears the stations named. \code{\link[=fit_metro_dag]{fit_metro_dag()}} tries
+these and other settings in turn until a figure fits its width.
 \itemize{
 \item \code{station_overlap} (error): two stations, \code{node} and \code{other_node},
 overlap. Increase the export size or reduce \code{node_size}.
@@ -122,6 +122,12 @@ station and arrowhead clearance. Increase the export size or reduce
 \item \code{edge_station} (error): the arrow \code{from} -> \code{to} passes through an
 unrelated station, \code{node}. Increase the export size, spread the rows
 with \code{row_spacing}, or reduce \code{node_size}.
+\item \code{edge_touch} (error): the arrow \code{from} -> \code{to} passes within 0.4 mm of an
+unrelated station, \code{node}, so that it seems to start or end there: arrows
+are drawn almost as close to their own stations. Nothing is left out of
+the drawing, and \code{on_error = "warn"}, printing and drawing in any other
+way treat it as they do \code{text_bounds}. Increase the export size, spread
+the rows with \code{row_spacing}, or reduce \code{node_size}.
 \item \code{edge_endpoint} (error): after fanning, the arrow \code{from} -> \code{to} enters
 its own source or destination station, \code{node}. Increase the export size
 or reduce \code{node_size}.

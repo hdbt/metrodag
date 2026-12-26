@@ -253,9 +253,10 @@ test_that("a comparison panel keeps a label off its neighbours when its own stat
   # A panel is counted as soon as it starts to draw. An error while its
   # labels are placed is recorded as an issue and leaves no label to check.
   expect_identical(nrow(report$panels), 2L)
-  # Labels at other stations are the only errors: every arrow and station fits.
+  # Every arrow and station is drawn. Apart from arrows that touch a station,
+  # labels at other stations are the only errors.
   issues <- report$issues
-  expect_identical(unique(issues$type[issues$severity == "error"]), "label_association")
+  expect_identical(setdiff(issues$type[issues$severity == "error"], "edge_touch"), "label_association")
   association <- issues[issues$type == "label_association" & issues$node == "D", ]
   expect_identical(intersect(association$other_node, c("H", "S")), character())
   station <- issues[issues$type == "label_station" & issues$node == "D", ]
@@ -371,9 +372,9 @@ test_that("the reflow narrows one label when narrowing all of them together does
   # D, and the labels of X and M cross arrows or read as other stations'.
   # Narrowing the three labels together makes things worse, so the reflow
   # used to leave all three as they were. D's label on three lines alone
-  # lies beside D. Those of X and M, still at other stations, are the only
-  # errors. Drawn on base pdf(), for the reason given in the comparison test
-  # above.
+  # lies beside D. Those of X and M, still at other stations, and an arrow
+  # that touches a station are the only errors. Drawn on base pdf(), for the
+  # reason given in the comparison test above.
   testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
   example <- .metro_gallery_examples[[1L]]
   roles <- example[intersect(names(example), c("exposure", "outcome", "adjusted", "unobserved"))]
@@ -383,7 +384,7 @@ test_that("the reflow narrows one label when narrowing all of them together does
   report <- diagnose_metro_dag(p, width = 120, device = "pdf")
   expect_identical(nrow(report$panels), 2L)
   issues <- report$issues
-  expect_identical(unique(issues$type[issues$severity == "error"]), "label_association")
+  expect_identical(setdiff(issues$type[issues$severity == "error"], "edge_touch"), "label_association")
   expect_identical(issues$message[grepl("^label_", issues$type) & issues$node %in% "D"], character())
 })
 
@@ -397,8 +398,9 @@ test_that("label placement judges a slot's nearness to other stations as the rep
   # 85 mm the gaps were 1.13 mm to I and 0.65 mm to N for the placement, and
   # 1.39 mm and 0.83 mm for the report. That happened at 80, 85, 95 and
   # 100 mm on its own and at 160 to 180 mm in the comparison; now no label
-  # reads as another station's at any of those widths. Drawn on base pdf(),
-  # for the reason given in the comparison test above.
+  # reads as another station's at any of those widths, and the only errors are
+  # arrows that touch a station. Drawn on base pdf(), for the reason given in
+  # the comparison test above.
   testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
   example <- .metro_gallery_examples[[2L]]
   roles <- example[intersect(names(example), c("exposure", "outcome", "adjusted", "unobserved"))]
@@ -407,7 +409,7 @@ test_that("label placement judges a slot's nearness to other stations as the rep
     Crude = list(exposure = example$exposure, outcome = example$outcome)), labels = example$labels)
   for (case in list(list(single, 85), list(single, 100), list(comparison, 170), list(comparison, 180))) {
     issues <- diagnose_metro_dag(case[[1L]], width = case[[2L]], device = "pdf")$issues
-    expect_identical(issues$message[issues$severity == "error"], character())
+    expect_identical(issues$message[issues$severity == "error" & issues$type != "edge_touch"], character())
     expect_identical(issues$message[issues$type == "label_association"], character(),
       label = paste("label_association issues at", case[[2L]], "mm"))
   }

@@ -2,7 +2,7 @@
 # and attached to drawing conditions. Each is documented in the "Issue types"
 # section of ?diagnose_metro_dag, which a test checks.
 .metro_issue_types <- c(
-  "station_overlap", "station_bounds", "edge_zero_length", "edge_short", "edge_station",
+  "station_overlap", "station_bounds", "edge_zero_length", "edge_short", "edge_station", "edge_touch",
   "edge_endpoint", "edge_bounds", "comparison_narrow", "render_error", "arrowhead_overlap",
   "label_overlap", "label_route", "label_station", "label_bounds", "label_association",
   "legend_overlap", "rank_header_overlap", "codes_dropped", "text_bounds", "text_glyph", "render_warning")
@@ -10,13 +10,13 @@
 # The error types that a larger figure can clear, as their suggestions say.
 # Text off the page clears in a wider figure where it runs off the left or
 # right edge, and in a taller one where it runs off the top or bottom.
-.metro_size_issue_types <- c("station_overlap", "station_bounds", "edge_short", "edge_station",
+.metro_size_issue_types <- c("station_overlap", "station_bounds", "edge_short", "edge_station", "edge_touch",
   "edge_endpoint", "edge_bounds", "comparison_narrow", "text_bounds", "label_association", "legend_overlap")
 
 # The error types of a drawing that leaves nothing out: with
 # on_error = "warn" the figure is drawn as it is, and is not marked. They
 # are in the order in which a condition names them (.metro_worst_first()).
-.metro_drawn_issue_types <- c("label_association", "legend_overlap", "text_glyph", "text_bounds")
+.metro_drawn_issue_types <- c("label_association", "edge_touch", "legend_overlap", "text_glyph", "text_bounds")
 
 # `issues` with the worst problems first, as the message of a condition gives
 # the first one in full: arrows and stations that are left out or merged and
@@ -70,6 +70,12 @@
   state <- config$diagnostic_state
   if (!is.null(state)) {
     state$issues[[length(state$issues) + 1L]] <- issues
+    return(invisible(NULL))
+  }
+  # Without a state, as in a patchwork composition, each problem raises its
+  # own condition, but the arrows that touch a station share a warning.
+  if (type == "edge_touch" && !is.null(config$touching)) {
+    config$touching$issues[[length(config$touching$issues) + 1L]] <- issues
     return(invisible(NULL))
   }
   condition <- structure(list(message = message, call = NULL, issues = issues),
@@ -359,6 +365,34 @@
   invisible(result)
 }
 
+# The number of problems among the `issues` of a figure. A label near several
+# stations, an arrow that touches several, and a legend over several arrows
+# have a row for each of them, but are one problem: the message says how many
+# labels it affects, which stations the arrow touches, or what the legend
+# covers.
+.metro_count_problems <- function(issues) {
+  once <- issues$type %in% c("label_association", "edge_touch", "legend_overlap")
+  sum(!once) + nrow(unique(issues[once, c("panel", "message")]))
+}
+
+# The message of one condition for all `issues`: that of the first, after how
+# many there are, of `what`, and in which of the figure's `count` panels. The
+# shared legend of a comparison belongs to no panel (NA).
+.metro_issue_summary <- function(issues, what, note = "", count = 1L) {
+  problems <- .metro_count_problems(issues)
+  if (problems == 1L && !nzchar(note)) return(issues$message[1L])
+  panels <- unique(issues$panel[!is.na(issues$panel)])
+  where <- if (count > 1L && length(panels)) sprintf(" in panel%s %s",
+    if (length(panels) == 1L) "" else "s", paste(panels, collapse = ", ")) else " at this size"
+  sprintf("%d %s%s%s%s. First: %s", problems, what, if (problems == 1L) "" else "s",
+    where, note, issues$message[1L])
+}
+
+# Warn once about all `issues`.
+.metro_warn_issues <- function(issues, count = 1L)
+  warning(structure(list(message = .metro_issue_summary(issues, "drawing warning", count = count),
+    call = NULL, issues = issues), class = c("metrodag_render_warning", "warning", "condition")))
+
 # Report the problems that `state` collected while a figure was drawn: those
 # that only make it harder to read as one warning, then the others as an
 # error or, if no panel with on_error = "stop" (`state$strict`) has any, as
@@ -367,44 +401,30 @@
 .metro_report_issues <- function(state, limited = NULL, units = "mm", hint = "", nested = FALSE) {
   if (!length(state$issues)) return(invisible(NULL))
   issues <- .metro_worst_first(unique(do.call(rbind, state$issues)))
-  # A label near several stations, and a legend over several arrows, have a
-  # row for each of them, but are one problem: the message says how many
-  # labels it affects, or what the legend covers.
-  # The shared legend of a comparison belongs to no panel (NA).
-  summary <- function(rows, what, note = "") {
-    once <- rows$type %in% c("label_association", "legend_overlap")
-    count <- sum(!once) + nrow(unique(rows[once, c("panel", "message")]))
-    if (count == 1L && !nzchar(note)) return(rows$message[1L])
-    panels <- unique(rows$panel[!is.na(rows$panel)])
-    where <- if (state$count > 1L && length(panels)) sprintf(" in panel%s %s",
-      if (length(panels) == 1L) "" else "s", paste(panels, collapse = ", ")) else " at this size"
-    sprintf("%d %s%s%s%s. First: %s", count, what, if (count == 1L) "" else "s",
-      where, note, rows$message[1L])
-  }
   warned <- issues[issues$severity != "error", , drop = FALSE]
-  if (nrow(warned)) warning(structure(list(message = summary(warned, "drawing warning"),
-    call = NULL, issues = warned), class = c("metrodag_render_warning", "warning", "condition")))
+  if (nrow(warned)) .metro_warn_issues(warned, state$count)
   errors <- issues[issues$severity == "error", , drop = FALSE]
   if (!nrow(errors)) return(invisible(NULL))
   strict <- any(errors$panel %in% state$strict) || (anyNA(errors$panel) && length(state$strict) > 0L)
   stops <- strict && !nested
-  # Labels, legends and other text are drawn as they are; only arrows and
-  # stations are left out.
+  # Labels, legends and other text are drawn as they are, and so is an arrow
+  # that touches a station; only other arrows, and stations, are left out.
   drawn <- errors$type %in% .metro_drawn_issue_types
   text <- all(errors$type[drawn] == "text_bounds")
-  message <- summary(errors, "drawing problem", if (stops) "" else paste0("; the figure was drawn ",
+  message <- .metro_issue_summary(errors, "drawing problem", if (stops) "" else paste0("; the figure was drawn ",
     if (all(drawn)) { if (text) "with that text off the page" else "as it is" } else
     if (!any(drawn)) "without the affected elements" else
     if (text) "without the affected elements, and with the text off the page" else
     "without the affected arrows and stations, and otherwise as it is",
-    if (!strict) " (on_error = \"warn\")"))
+    if (!strict) " (on_error = \"warn\")"), state$count)
   if (strict && nested) message <- paste0(.metro_nested_figure, " is incomplete: ", message)
   # The note on a limited automatic height gives the whole figure's need.
   # The panels estimate the size that their arrows and stations need, which
   # need not clear problems of labels, legends and other text.
   note <- !is.null(limited) && .metro_height_helps(errors, state)
-  if (!note && !is.null(state$min_size) && nrow(errors) > 1L) message <- paste0(message,
-    if (any(drawn)) " Altogether its arrows and stations need about " else " Altogether the figure needs about ",
+  if (!note && !is.null(state$min_size) && .metro_count_problems(errors) > 1L) message <- paste0(message,
+    if (any(drawn & errors$type != "edge_touch")) " Altogether its arrows and stations need about " else
+      " Altogether the figure needs about ",
     .metro_size_text(state$min_size, units), " at these sizes.")
   if (note) message <- paste(message, .metro_height_note(limited, state$min_size))
   if (any(errors$type %in% .metro_size_issue_types)) message <- paste0(message, hint)
@@ -434,7 +454,7 @@
   errors <- setdiff(issues$type[issues$severity == "error"], "label_association")
   if (any(c("text_bounds", "text_glyph", "legend_overlap") %in% errors)) return(FALSE)
   "height" %in% names(state$min_size) || (length(errors) > 0L && !isTRUE(state$coincident) &&
-    all(errors %in% c("edge_short", "edge_station", "edge_endpoint", "station_overlap")))
+    all(errors %in% c("edge_short", "edge_station", "edge_touch", "edge_endpoint", "station_overlap")))
 }
 
 # The physical height (mm) a figure needs when its automatic height was
@@ -612,9 +632,9 @@
 #' width, the message and `suggestion` of the `label_` types also give that
 #' number of columns as `ncol`. Where the width limits a left-to-right or
 #' right-to-left drawing and the figure can be taller, they also suggest a
-#' `row_spacing` for [plot_metro_dag()], as those of `edge_station` do if it
-#' clears the stations named. [fit_metro_dag()] tries these and other settings
-#' in turn until a figure fits its width.
+#' `row_spacing` for [plot_metro_dag()], as those of `edge_station` and
+#' `edge_touch` do if it clears the stations named. [fit_metro_dag()] tries
+#' these and other settings in turn until a figure fits its width.
 #'
 #' * `station_overlap` (error): two stations, `node` and `other_node`,
 #'   overlap. Increase the export size or reduce `node_size`.
@@ -630,6 +650,12 @@
 #' * `edge_station` (error): the arrow `from` -> `to` passes through an
 #'   unrelated station, `node`. Increase the export size, spread the rows
 #'   with `row_spacing`, or reduce `node_size`.
+#' * `edge_touch` (error): the arrow `from` -> `to` passes within 0.4 mm of an
+#'   unrelated station, `node`, so that it seems to start or end there: arrows
+#'   are drawn almost as close to their own stations. Nothing is left out of
+#'   the drawing, and `on_error = "warn"`, printing and drawing in any other
+#'   way treat it as they do `text_bounds`. Increase the export size, spread
+#'   the rows with `row_spacing`, or reduce `node_size`.
 #' * `edge_endpoint` (error): after fanning, the arrow `from` -> `to` enters
 #'   its own source or destination station, `node`. Increase the export size
 #'   or reduce `node_size`.

@@ -123,9 +123,9 @@ their outgoing arrows are dashed.
   `save_metro_dag()` adds journal column widths and automatic height, and
   refuses to write a figure that cannot fit every arrow and station. The
   development version also refuses one whose text runs off the page, or that
-  has a label at the wrong station, characters that the font lacks or a legend
-  over the drawing. Check the figure with `diagnose_metro_dag()` at its final
-  width and format.
+  has a label or an arrow at the wrong station, characters that the font lacks
+  or a legend over the drawing. Check the figure with `diagnose_metro_dag()` at
+  its final width and format.
 
 ## Main Functions
 

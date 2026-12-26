@@ -13,8 +13,8 @@ These changes alter some figures that 0.3.0 drew.
   crossings do not change, and no station moves: of the six gallery DAGs,
   the fifth and the sixth lose one crossing each and the other four are
   drawn as before. A rerouted arrow can take the room of a label in a narrow
-  figure: of the 20 labelled DAGs counted under `row_spacing` below, 11
-  instead of 10 export at 85 mm by default, and 2 instead of 3 do so without
+  figure: of the 20 labelled DAGs counted under `row_spacing` below, 8
+  instead of 7 export at 85 mm by default, and 2 instead of 3 do so without
   a label problem, because in the fifth gallery DAG an arrow now lies
   between a label and its station. A drawing too large for the step's work
   budget is left as it is, and printing the layout says so. The step takes a
@@ -130,16 +130,16 @@ These changes alter some figures that 0.3.0 drew.
   is room, the head is drawn longer, up to three times as long as the arrow
   is wide and at most about two and a half times as wide at its base (longer
   at a narrow `arrow_angle`, so that it covers the shaft): as far as the
-  arrow's last straight stretch allows and the length it adds meets no
-  station or label and no other arrow's route or head. Its length does not
-  depend on the order in which the arrows are drawn. Where even the head as
-  drawn cannot cover the round end of the shaft, the shaft and its casing end
-  flat at the head's base, square to the head; in a translucent colour, a
-  darker half disc shows where that flat end joins the rest of the shaft.
-  Routes, labels and every check keep the regular head, so the longer head
-  moves no arrow and does not change whether a figure fits or what it
-  reports. Highlighted figures report fewer overlapping heads. Arrows no
-  wider than `line_width` are drawn as before.
+  arrow's last straight stretch allows and the length it adds keeps 0.4 mm
+  from other stations and meets no label and no other arrow's route or head.
+  Its length does not depend on the order in which the arrows are drawn.
+  Where even the head as drawn cannot cover the round end of the shaft, the
+  shaft and its casing end flat at the head's base, square to the head; in a
+  translucent colour, a darker half disc shows where that flat end joins the
+  rest of the shaft. Routes, labels and every check keep the regular head, so
+  the longer head moves no arrow and does not change whether a figure fits or
+  what it reports. Highlighted figures report fewer overlapping heads. Arrows
+  no wider than `line_width` are drawn as before.
 
 ## New features
 
@@ -154,18 +154,19 @@ These changes alter some figures that 0.3.0 drew.
   and 17 have none once fitted: 5 of these need wider rows, 4 need smaller
   labels too, and 6 need codes. The other 3 have too little room for their
   arrows at that width, so the function stops and names a width at which they
-  fit: 90, 100 and 115 mm. It has drawn them at that width, while the size in
-  the error of an export is an estimate. A fit takes a few seconds for most
-  DAGs, and up to about half a minute for one of 20 variables.
+  fit: 105 mm for one and 115 mm for two. It has drawn them at that width,
+  while the size in the error of an export is an estimate. A fit takes a few
+  seconds for most DAGs, and up to about half a minute for one of 20
+  variables.
 - `metro_dag()`, `plot_metro_dag()` and `compare_metro_dags()` have a new
   argument `row_spacing`: the distance between the rows of the drawing,
   relative to the default of 1. A single-column figure often has too little
   room between its rows for labels. With `row_spacing = 1.5` its rows are
   1.5 times as far apart, so the figure is taller at the same width and its
   diagonals are steeper. Of 20 labelled DAGs at 85 mm, `save_metro_dag()`
-  refuses 9 by default, 5 with `row_spacing = 1.5`, and 3 if the labels are
-  also set in 7 pt type (`label_size = 2.5`). In the 10 that export at each
-  of these settings, label problems fall from 33 to 21, and to 10 with 7 pt
+  refuses 12 by default, 5 with `row_spacing = 1.5`, and 3 if the labels are
+  also set in 7 pt type (`label_size = 2.5`). In the 7 that export at each
+  of these settings, label problems fall from 14 to 8, and to 4 with 7 pt
   labels. In a drawing that runs down or up, a value below 1 makes a tall
   figure shorter. The layout and its metrics stay the same, and figures
   drawn without the argument do not change.
@@ -401,7 +402,7 @@ These changes alter some figures that 0.3.0 drew.
   `ggplot2::ggsave()` of one whose last plot is a MetroDAG plot. A label
   that reaches past the margin but stays on the page is still a
   `label_bounds` warning.
-- `save_metro_dag()` also refuses three kinds of figure that look finished
+- `save_metro_dag()` also refuses four kinds of figure that look finished
   but mislead their readers. A label nearer another station than its own,
   which reads as the name of that variable, used to be exported with a
   warning; `label_association` is now an error for it. It stays a warning for
@@ -409,16 +410,26 @@ These changes alter some figures that 0.3.0 drew.
   station by an arrow, or nearer another station than that station's own
   label. A character that the device is certain to lose, as a subscript digit
   in Arial is in a PDF from R for Windows, is an error too (`text_glyph`, see
-  below). So is a legend that covers a station, a label or an arrow, as one
-  drawn inside the panel with `ggplot2::theme(legend.position = "inside")`
-  can: it was exported without a word, and is reported as a new issue type,
-  `legend_overlap`, that names what is covered. Labels are placed as before,
-  so most figures export as they did: of 60 exports of 20 labelled DAGs at
-  85, 120 and 180 mm, one is newly refused. The error says what helps, which
-  for a label now includes `codes = TRUE`, and `diagnose_metro_dag()` looks
-  for a larger size at which no label is nearer another station (`min_size`).
+  below). An arrow that passes within 0.4 mm of a station that it does not
+  belong to seems to start or end there, because arrows are drawn almost as
+  close to their own stations. It is an error of a new issue type,
+  `edge_touch`; only an arrow drawn over another station used to stop an
+  export. A legend that covers a station, a label or an arrow, as one drawn
+  inside the panel with `ggplot2::theme(legend.position = "inside")` can, was
+  exported without a word. It is an error of another new type,
+  `legend_overlap`, that names what is covered. Labels and arrows are placed
+  as before, so most figures export as they did: of 60 exports of 20 labelled
+  DAGs at 85, 120 and 180 mm, five are newly refused, four of them for an
+  arrow. The error says what helps, which for an arrow is a larger figure or
+  wider rows (`row_spacing`), and for a label now includes `codes = TRUE`.
+  `diagnose_metro_dag()` looks for a larger size at which no label is nearer
+  another station (`min_size`).
   `on_error = "warn"` writes the figure as it is drawn, without the
   "Incomplete" mark, and a printed plot only warns.
+- Where the automatic height of a figure is limited to 220 mm and a taller
+  page alone would not give its arrows enough room, the error names a width
+  as well as a height. It named a height at which the export could be refused
+  again.
 - When a figure has several problems, errors and warnings now give the most
   serious one after "First:", such as an arrow that is not drawn before a
   crowded label. They gave the one that was found first.

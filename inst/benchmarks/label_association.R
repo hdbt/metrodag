@@ -22,8 +22,9 @@
 # column existed have NA in it.
 #
 # `ok` says whether the figure fits: whether it has no error of another type
-# than label_association. A label nearer another station than its own is an
-# error in versions after 0.3.0, and a figure that has one still counts.
+# than label_association and edge_touch. A label nearer another station than
+# its own, and an arrow that touches a station it does not belong to, are
+# errors in versions after 0.3.0, and a figure that has one still counts.
 args <- commandArgs(trailingOnly = TRUE)
 label <- if (length(args) >= 1L) args[[1L]] else "current"
 library_path <- if (length(args) >= 2L) normalizePath(args[[2L]], mustWork = TRUE) else NULL
@@ -84,8 +85,9 @@ for (name in names(figures)) for (width in widths) {
   count <- function(rows) if (is.null(found)) NA_integer_ else length(unique(found$node[rows]))
   issues <- report$issues
   association <- issues$type == "label_association"
+  drawn <- association | issues$type == "edge_touch"
   rows[[length(rows) + 1L]] <- data.frame(label = label, figure = name, width = width,
-    device = sprintf("%s %d dpi", device, dpi), ok = !any(issues$severity == "error" & !association),
+    device = sprintf("%s %d dpi", device, dpi), ok = !any(issues$severity == "error" & !drawn),
     nodes = nrow(nodes),
     labels = labelled, label_association = count(found$relation != "cut off"),
     reported_association = length(unique(issues$node[association & !is.na(issues$other_node)])),

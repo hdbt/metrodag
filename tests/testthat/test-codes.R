@@ -441,8 +441,9 @@ test_that("functions that take a plot or a layout keep its codes", {
 test_that("codes let a dense DAG fit a single column", {
   skip_on_cran()
   testthat::local_mocked_bindings(.metro_cairo_available = function() FALSE, .package = "metrodag")
-  # With its full labels, four of them lie on arrows at 85 mm.
-  report <- diagnose_metro_dag(.test_gallery_plot(4, codes = TRUE), width = 85, device = "pdf")
+  # At 85 mm the arrows need rows further apart. With its full labels, four of
+  # them would still lie on arrows.
+  report <- diagnose_metro_dag(.test_gallery_plot(4, codes = TRUE, row_spacing = 1.5), width = 85, device = "pdf")
   expect_true(report$ok)
   # Only the stand-in for a missing Cairo is reported.
   expect_identical(setdiff(report$issues$type, "render_warning"), character())

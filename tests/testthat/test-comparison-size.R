@@ -122,6 +122,10 @@ test_that("a panel limited by automatic height is first advised to grow taller",
   # An estimate beyond that fill does not grow the width at once:
   # diagnose_metro_dag() checks the taller figure first.
   expect_equal(.metro_needed_size(config, c(125.9, 75), 1.488), c(height = 280))
+  # Nor does a drawing that has to grow by 1.3 at any rate, but one that has
+  # to grow by 1.4 would not fit the taller figure.
+  expect_equal(.metro_needed_size(config, c(125.9, 75), 1.488, least = 1.3), c(height = 280))
+  expect_equal(.metro_needed_size(config, c(125.9, 75), 1.488, least = 1.4), c(width = 210, height = 310))
   # With an explicit height, both dimensions grow as before.
   config$export$automatic_height <- FALSE
   expect_equal(.metro_needed_size(config, c(125.9, 75), 1.488), c(width = 210, height = 310))
@@ -278,10 +282,9 @@ test_that("problems a taller figure does not fix get no automatic-height note", 
   no_note(through, c("edge_station", "station_overlap"))
 })
 
-test_that("a capped comparison gives one size, at the export width", {
+test_that("a capped comparison gives one size, at the export width where that is enough", {
   skip_on_cran()
-  # The epidemiological example of the audit in one column: its panels'
-  # estimate asks for more than a taller figure gives, yet that figure fits.
+  # The epidemiological example of the audit in one column.
   edges <- data.frame(
     from = c("A", "A", "A", "A", "A", "G", "G", "S", "S", "S", "S", "K", "K", "L", "P", "B", "B",
       "H", "H", "D", "D", "X", "U", "U", "U", "X", "Y"),
@@ -296,7 +299,7 @@ test_that("a capped comparison gives one size, at the export width", {
     adjusted = c("A", "G", "S", "H", "D"), unobserved = "U", selected = "R"), "metrodag_layout")
   views <- list(Crude = list(exposure = "X", outcome = "Y", unadjusted = TRUE),
     Adjusted = list(exposure = "X", outcome = "Y", adjusted = c("A", "G", "S", "H", "D")))
-  cmp <- compare_metro_dags(fixed, labels = labels, ncol = 1, views)
+  cmp <- compare_metro_dags(fixed, labels = labels, ncol = 1, views, node_size = 2.2)
   file <- tempfile(fileext = ".pdf")
   on.exit(unlink(file), add = TRUE)
   error <- .test_size_error(save_metro_dag(file, cmp, width = 180))
@@ -312,6 +315,15 @@ test_that("a capped comparison gives one size, at the export width", {
   expect_identical(names(report$min_size), "height")
   expect_gt(report$min_size[["height"]], 220)
   expect_lte(report$min_size[["height"]], advised)
+  # With larger stations D -> Y would touch X in a taller figure too, so the
+  # error names both dimensions at once.
+  cmp <- compare_metro_dags(fixed, labels = labels, ncol = 1, views)
+  error <- .test_size_error(save_metro_dag(file, cmp, width = 180))
+  note <- "this figure needs about ([0-9]+) x ([0-9]+) mm [(]width x height[)]. Pass `width = \\1, height = \\2`"
+  expect_match(error, note)
+  advised <- as.numeric(regmatches(error, regexec(note, error))[[1L]][-1L])
+  report <- diagnose_metro_dag(cmp, width = 180)
+  expect_equal(report$min_size, c(width = advised[1L], height = advised[2L]))
 })
 
 test_that("sizes are written in the caller's units, with millimetres alongside", {

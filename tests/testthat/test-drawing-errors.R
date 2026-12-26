@@ -302,7 +302,8 @@ test_that("a grob from as_metro_grob() drawn inside another grob warns and marks
   tolerant <- metro_dag(.test_dense(), labels = FALSE, legend = FALSE, on_error = "warn")
   file <- tempfile(fileext = ".svg")
   on.exit(unlink(file), add = TRUE)
-  # Draw `grob` on a page 40 mm square and return the conditions it raises.
+  # Draw `grob` on a page 40 mm square and return the conditions it raises,
+  # except the warning about arrows that touch a station.
   # No error is raised while another grob draws, which R 4.6.0 to 4.6.2
   # answer with a locked device, so closing the device never warns.
   drawn <- function(grob, ...) {
@@ -311,7 +312,7 @@ test_that("a grob from as_metro_grob() drawn inside another grob warns and marks
     on.exit(if (device %in% grDevices::dev.list()) grDevices::dev.off(device))
     conditions <- list()
     keep <- function(condition) conditions[[length(conditions) + 1L]] <<- condition
-    withCallingHandlers(tryCatch(grid::grid.draw(grob, ...), error = keep),
+    withCallingHandlers(tryCatch(.test_quiet_touching(grid::grid.draw(grob, ...)), error = keep),
       warning = function(w) { keep(w); invokeRestart("muffleWarning") })
     expect_no_warning(grDevices::dev.off(device))
     conditions
@@ -491,19 +492,18 @@ test_that("grid redraws a figure in place without reporting its problems again",
   tolerant <- metro_dag(.test_dense(), labels = FALSE, legend = FALSE, on_error = "warn")
   opened <- .test_open_pdf(2.4, 1.8)
   grDevices::dev.control("enable")
-  expect_error(print(dense), class = "metrodag_render_error")
+  expect_error(.test_quiet_touching(print(dense)), class = "metrodag_render_error")
   grid::grid.text("note", name = "note", x = 0.1, y = 0.95)
   # grid.grab(), grid.edit() and grid.refresh() redraw the page in place.
   expect_s3_class(grid::grid.grab(), "gTree")
   expect_no_error(grid::grid.edit("note", label = "edited"))
   expect_no_error(grid::grid.refresh())
   grid::grid.newpage()
-  warnings <- 0L
-  withCallingHandlers({
+  warnings <- .test_warnings(.test_quiet_touching({
     print(tolerant)
     grid::grid.grab()
-  }, warning = function(w) { warnings <<- warnings + 1L; invokeRestart("muffleWarning") })
-  expect_identical(warnings, 1L)
+  }))
+  expect_length(warnings, 1L)
   .test_close_quietly(opened)
 })
 

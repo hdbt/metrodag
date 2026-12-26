@@ -176,14 +176,19 @@ test_that("rendered routes clear rounded square corners without losing real coll
     panel <- ggplot2::ggplot_build(probe)$layout$panel_params[[1L]]
     step <- report$panels$width[1L] / diff(panel$x.range)
     clearance <- max(0.32, line_width * 0.8) / 2 + line_width / 2
-    for (overlap in c(FALSE, TRUE)) {
-      # The diagonal route x+y=2 passes the square's upper-right corner.
-      gap <- (if (overlap) 0.6 else 0.9) * clearance
+    for (view in c(-0.06, 0.1, 0.45)) {
+      # The diagonal route x+y=2 passes the square's upper-right corner with
+      # `view` mm in view: they overlap, touch, or are apart. Were its
+      # corners not rounded, the last two would be reported as nearer.
+      gap <- (clearance + view) / sqrt(2)
       plot <- metro_dag(layout, adjusted = "C", labels = FALSE, legend = FALSE,
         line_width = line_width, arrows = arrows, node_size = 2 * (step - gap))
       expect_no_warning(report <- diagnose_metro_dag(plot, width = 85,
         height = 85, device = "svg"))
-      if (overlap) {
+      if (view == 0.1) {
+        expect_identical(report$issues$type, "edge_touch")
+        expect_identical(report$issues$node, "C")
+      } else if (view < 0) {
         expect_false(report$ok)
         expect_identical(report$issues$type, "edge_station")
         expect_identical(report$issues$node, "C")

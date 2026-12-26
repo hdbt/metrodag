@@ -223,11 +223,11 @@
 #'   preview, is drawn as it is: printing only warns about it, whatever
 #'   `on_error`, and [save_metro_dag()] stops for it unless given
 #'   `on_error = "warn"`, which writes it unmarked. The same holds for a
-#'   label nearer another station than its own, for characters that the
-#'   device loses, and for a legend over the drawing. Printing a patchwork
-#'   composition checks only the labels of its MetroDAG plots, except a
-#'   plot placed with [as_metro_grob()], which checks all its own text and
-#'   its legend.
+#'   label nearer another station than its own, for an arrow that touches a
+#'   station it does not belong to, for characters that the device loses, and
+#'   for a legend over the drawing. Printing a patchwork composition checks
+#'   only the arrows and labels of its MetroDAG plots, except a plot placed
+#'   with [as_metro_grob()], which checks all its own text and its legend.
 #'   Check the composition's other text and its legends with
 #'   [diagnose_metro_dag()] (see `text_bounds` and `legend_overlap` there).
 #' @param row_spacing Vertical distance between the rows of the drawing,

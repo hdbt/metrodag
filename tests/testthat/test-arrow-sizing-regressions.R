@@ -603,24 +603,25 @@ test_that("a longer head keeps clear of a route beside its arrow", {
   # The unrelated route B -> C runs beside the final run of the wide arrow
   # A -> Y, 1.55 mm from its centreline. The regular 2 mm head keeps 0.7 mm
   # from it; a head 2.7 mm long came within 0.41 mm, less than the outlines
-  # of head and route need. The longer head stops 0.1 mm beyond them.
-  beside <- function(d, ...) {
+  # of head and route need. The longer head stops 0.1 mm beyond them. The
+  # route turns away `end` above Y, before it comes near that station.
+  beside <- function(d, end, ...) {
     layout <- layout_metro_dag(rbind(c("A", "Y"), c("B", "C")), direction = "down")
     at <- match(c("A", "Y", "B", "C"), layout$nodes$node)
     layout$nodes$x[at] <- layout$nodes$label_x[at] <- c(0, 0, 5, 5)
-    layout$nodes$y[at] <- layout$nodes$label_y[at] <- c(6, 0, 3, -3)
+    layout$nodes$y[at] <- layout$nodes$label_y[at] <- c(6, 0, 3, end)
     route <- function(from, to, id, xy) data.frame(from = from, to = to, edge_id = id,
       segment = seq_len(nrow(xy) - 1L), x = xy[-nrow(xy), 1L], y = xy[-nrow(xy), 2L],
       xend = xy[-1L, 1L], yend = xy[-1L, 2L], bend = c(FALSE, rep(TRUE, nrow(xy) - 2L)),
       path_id = NA_integer_)
     layout$edges <- rbind(route("A", "Y", 1L, rbind(c(0, 6), c(0, 0))),
-      route("B", "C", 2L, rbind(c(5, 3), c(d, 3), c(d, -3), c(5, -3))))
+      route("B", "C", 2L, rbind(c(5, 3), c(d, 3), c(d, end), c(5, end))))
     metro_dag(layout, labels = FALSE, legend = FALSE, node_size = 2, ...)
   }
   # Millimetres per layout unit, from the bend of B -> C one unit beside A.
-  probe <- diagnose_metro_dag(beside(1), width = 85, height = 85, device = "svg")$routes
+  probe <- diagnose_metro_dag(beside(1, 1), width = 85, height = 85, device = "svg")$routes
   step <- probe$x[probe$from == "B"][2L] - probe$x[probe$from == "A"][1L]
-  p <- beside(1.55 / step, edge_style = list(`A->Y` = list(width = 0.9)))
+  p <- beside(1.55 / step, 2.3 / step, edge_style = list(`A->Y` = list(width = 0.9)))
   file <- tempfile(fileext = ".svg")
   on.exit(unlink(file), add = TRUE)
   # The export stops with an error if B -> C does not keep clear of Y.
@@ -657,18 +658,19 @@ test_that("a longer head adds nothing to what its regular head meets", {
     cbind(xy[, 1L] * cos(by) - xy[, 2L] * sin(by), xy[, 1L] * sin(by) + xy[, 2L] * cos(by))
   }
   # The length of the head of the arrow along `xy`, 0.9 mm wide with a 2 mm
-  # head, beside other routes and heads (0.45 mm wide) and label boxes, with
-  # all but the boxes turned by `by` degrees.
-  grown <- function(paths = list(), heads = list(), boxes = matrix(numeric(), 0L, 4L), by = 0) {
+  # head, beside other routes and heads (0.45 mm wide), label boxes and
+  # `others`, stations of 1 mm radius, with all but the boxes turned by `by`
+  # degrees.
+  grown <- function(paths = list(), heads = list(), boxes = matrix(numeric(), 0L, 4L), by = 0, others = NULL) {
     route <- turn(xy, by)
-    stations <- turn(rbind(c(0, 31.5), c(0, 0)), by)
+    stations <- turn(rbind(c(0, 31.5), c(0, 0), others), by)
     wide <- list(list(xy = route, width = 0.9, length = 2, drawn = 1L, path = 1L, from = 1L,
       to = 2L))
     .metro_wide_head_lengths(wide,
       lapply(c(list(regular), heads), function(h) list(triangle = turn(h, by), width = 0.45)),
       c(list(list(xy = route, width = 0.9)), lapply(paths, function(p)
         list(xy = turn(p, by), width = 0.45))), boxes,
-      data.frame(x = stations[, 1L], y = stations[, 2L], shape = 21L), c(1, 1), 0.225,
+      data.frame(x = stations[, 1L], y = stations[, 2L], shape = 21L), rep(1, nrow(stations)), 0.225,
       c(-50, 50, -50, 50), 0.45)
   }
   crossing <- function(at) list(rbind(c(-20, at), c(20, at)))
@@ -692,6 +694,15 @@ test_that("a longer head adds nothing to what its regular head meets", {
     near <- grown(heads = list(other), by = by)
     expect_gt(near, 2.01)
     expect_lt(near, 2.69)
+    # A station level with that corner, which would have 0.42 or 0.38 mm in
+    # view beside a head 2.7 mm long. An arrow that comes within 0.4 mm of a
+    # station it does not belong to seems to end there.
+    beside <- function(gap) rbind(c(2.7 * sin(25 * pi / 180) + 0.225 + gap + 0.225 + 1,
+      1.5 + 2.7 * cos(25 * pi / 180)))
+    expect_equal(grown(others = beside(0.42), by = by), 2.7, info = info)
+    nearer <- grown(others = beside(0.38), by = by)
+    expect_gt(nearer, 2.6)
+    expect_lt(nearer, 2.69)
   }
   # A label box over a corner of the regular head's base, and one beside its
   # tip.

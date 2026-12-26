@@ -151,8 +151,8 @@ meet it either; in the other four models, the set drawn meets it.
 - **Text is measured on the output device.** `ggplot2::ggsave()` works, but
   `save_metro_dag()` adds journal column widths and automatic height, and
   refuses to write a figure that cannot fit every arrow or keep its text on
-  the page, or that has a label at the wrong station, characters that the
-  font lacks or a legend over the drawing. Check the figure with
+  the page, or that has a label or an arrow at the wrong station, characters
+  that the font lacks or a legend over the drawing. Check the figure with
   `diagnose_metro_dag()` at its final width and format.
 
 ## Cite metrodag
