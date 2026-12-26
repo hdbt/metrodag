@@ -144,7 +144,8 @@ meet it either; in the other four models, the set drawn meets it.
   `unobserved` and `selected` are never inferred from the graph, and they never
   move nodes or arrows.
 - **`estimand` is a label, not a check.** Call `check_metro_adjustment()`
-  (requires dagitty) to test an adjustment set; plotting never runs it.
+  (requires dagitty) to test an adjustment set and, if it fails, to see why;
+  plotting never runs it.
 - **metrodag is not built on ggdag.** dagitty and ggdag objects are accepted as
   input, but metrodag draws its own layers: restyle with `metro_style()` and
   `edge_style` rather than ggdag geoms. Ordinary ggplot2 additions such as

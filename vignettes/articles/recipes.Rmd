@@ -33,7 +33,8 @@ Some recipes test an adjustment set with `check_metro_adjustment()` or
 emphasise open paths with `highlight_paths()`. Both need the optional dagitty
 package, and that code runs here only when it is installed. The check asks
 whether the set you give meets the adjustment criterion for a total effect
-under the graph you drew; it does not test the graph itself.
+under the graph you drew, and says why if it does not; it does not test the
+graph itself.
 
 ## Confounding and mediation
 

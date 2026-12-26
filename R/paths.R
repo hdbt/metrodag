@@ -27,9 +27,10 @@
 #' path, so the biasing view does not show such over-adjustment. With
 #' `paths = "biasing"`, a warning names any such variable in the conditioning
 #' set and a causal path it lies on or descends from;
-#' [check_metro_adjustment()] checks the whole adjustment criterion. The
-#' warning has class `metrodag_overadjustment_warning`, so a figure that
-#' adjusts for a mediator on purpose, for a direct effect, can silence it with
+#' [check_metro_adjustment()] checks the whole adjustment criterion and names
+#' what breaks it. The warning has class `metrodag_overadjustment_warning`, so a
+#' figure that adjusts for a mediator on purpose, for a direct effect, can
+#' silence it with
 #' `suppressWarnings(classes = "metrodag_overadjustment_warning")`.
 #'
 #' With several `from` or `to` nodes, the biasing view and that warning
@@ -116,13 +117,12 @@ highlight_paths <- function(plot, from = NULL, to = NULL, paths = "open",
   conditioned_names <- c(analysis$adjusted, analysis$selected)
   conditioned <- unname(ids[conditioned_names])
   names_of <- stats::setNames(names(ids), ids)
-  found <- list(); truncated <- character(); valid <- NULL; complete <- TRUE
+  found <- list(); truncated <- character(); valid <- NULL
   for (a in from) for (b in to) if (a != b) {
     # One path more than `limit` shows whether the search was cut off.
     result <- dagitty::paths(translated$dag, ids[[a]], ids[[b]], Z = conditioned,
       limit = limit + 1L, directed = kind == "causal")
     cut <- length(result$paths) > limit
-    complete <- complete && !cut
     keep <- seq_len(min(length(result$paths), limit))
     if (length(keep)) found[[length(found) + 1L]] <-
       data.frame(from = a, to = b, path = result$paths[keep], open = result$open[keep])
@@ -164,14 +164,10 @@ highlight_paths <- function(plot, from = NULL, to = NULL, paths = "open",
     }
   }
   arrows <- unique(data.frame(from = tail, to = head, stringsAsFactors = FALSE))
-  # Show readable paths with the plot's node names, not DAGitty identifiers;
-  # a hidden latent variable between two arrowheads is a bidirected arc.
+  # Show readable paths with the plot's node names, not DAGitty identifiers.
   table$path <- vapply(tokens, function(t) {
     nodes <- seq.int(1L, length(t), by = 2L)
-    t[nodes] <- names_of[t[nodes]]
-    for (k in rev(nodes[t[nodes] %in% hidden])) if (k > 1L && k < length(t) &&
-        t[k - 1L] == "<-" && t[k + 1L] == "->") t <- c(t[seq_len(k - 2L)], "<->", t[-seq_len(k + 1L)])
-    paste(t, collapse = " ")
+    .metro_path_text(names_of[t[nodes]], t[-nodes], hidden)
   }, character(1), USE.NAMES = FALSE)
   table <- table[c("from", "to", "path", "open", "causal", "highlighted")]
   attr(table, "truncated") <- length(truncated) > 0L
@@ -186,8 +182,8 @@ highlight_paths <- function(plot, from = NULL, to = NULL, paths = "open",
   # Over-adjustment need not open a biasing path, so the view cannot show it.
   # A set known to meet the adjustment criterion has no node it forbids.
   if (kind == "biasing" && !isTRUE(valid)) {
-    overadjusted <- .metro_overadjustment_warning(translated, from, to, conditioned_names,
-      tokens[table$causal & proper], complete, selection = length(analysis$selected) > 0L)
+    overadjusted <- .metro_overadjustment_warning(graph, from, to, conditioned_names,
+      selection = length(analysis$selected) > 0L)
     # A classed warning, so that deliberate mediator adjustment can silence it.
     if (!is.null(overadjusted)) warning(structure(list(message = overadjusted, call = NULL),
       class = c("metrodag_overadjustment_warning", "warning", "condition")))
@@ -227,54 +223,82 @@ highlight_paths <- function(plot, from = NULL, to = NULL, paths = "open",
     exposure = unname(ids[from]), outcome = unname(ids[to])))
 }
 
-# Conditioning on a node that lies on a proper causal path from `from` to
-# `to`, or descends from one, can bias the total effect even when it opens no
-# biasing path; DAGitty's adjustment criterion forbids such nodes. `causal`
-# holds the proper causal paths listed (as DAGitty tokens), all of them when
-# `complete`. Returns a warning that names each forbidden node in the
-# conditioning set with a causal path it lies on or descends from, or NULL.
+# A path as text, such as "X <- C -> Y", from its nodes and the arrows between
+# them. A hidden latent variable between two arrowheads is a bidirected arc.
+.metro_path_text <- function(nodes, arrows, hidden = character()) {
+  text <- c(rbind(nodes, c(arrows, "")))[-2L * length(nodes)]
+  for (k in rev(which(nodes %in% hidden))) if (k > 1L && k < length(nodes) &&
+      arrows[k - 1L] == "<-" && arrows[k] == "->")
+    text <- c(text[seq_len(2L * k - 3L)], "<->", text[-seq_len(2L * k)])
+  paste(text, collapse = " ")
+}
+
+# Steps along the arrows `tail` -> `head` from the nearest `start` node to each
+# of `n` nodes, Inf where no walk leads there, and the node before it on the
+# way. With `tail` and `head` swapped, the walks go against the arrows.
+.metro_steps <- function(tail, head, start, n) {
+  steps <- rep(Inf, n); before <- rep(NA_integer_, n)
+  steps[start] <- 0
+  while (length(start)) {
+    hit <- which(tail %in% start & is.infinite(steps[head]))
+    hit <- hit[!duplicated(head[hit])]
+    start <- head[hit]
+    steps[start] <- steps[tail[hit]] + 1
+    before[start] <- tail[hit]
+  }
+  list(steps = steps, before = before)
+}
+
+# The proper causal paths from `from` to `to`: directed paths that pass no
+# other `from` node. Gives the graph as numbered nodes and arrows, the steps
+# of each node from `from` (`out`) and to `to` (`back`) along such paths, and
+# whether it lies on one, beyond its first node.
+.metro_causal_paths <- function(graph, from, to) {
+  nm <- igraph::V(graph)$name
+  ends <- igraph::as_edgelist(graph, names = FALSE)
+  tail <- as.integer(ends[, 1L]); head <- as.integer(ends[, 2L])
+  from <- match(from, nm); to <- match(to, nm)
+  proper <- !head %in% from
+  out <- .metro_steps(tail[proper], head[proper], from, length(nm))
+  back <- .metro_steps(head[proper], tail[proper], to, length(nm))
+  on_path <- is.finite(out$steps) & is.finite(back$steps)
+  on_path[from] <- FALSE
+  list(names = nm, tail = tail, head = head, from = from, to = to, out = out, back = back,
+    on_path = on_path)
+}
+
+# Conditioning on a node that lies on a proper causal path, or descends from
+# one that does, can bias the total effect even when it opens no biasing path;
+# DAGitty's adjustment criterion forbids such nodes. Gives each forbidden node
+# in `conditioned`, and as the reason the shortest causal path it lies on or,
+# for a descendant, the last node on that path that it descends from.
+.metro_forbidden_nodes <- function(causal, conditioned) {
+  nm <- causal$names
+  reasons <- vapply(match(conditioned, nm), function(node) {
+    above <- .metro_steps(causal$head, causal$tail, node, length(nm))$steps
+    via <- if (causal$on_path[node]) node else which(causal$on_path & is.finite(above))
+    if (!length(via)) return(NA_character_)
+    path <- via[which.min(causal$out$steps[via] + causal$back$steps[via])]
+    while (!is.na(node_before <- causal$out$before[path[1L]])) path <- c(node_before, path)
+    while (!is.na(node_after <- causal$back$before[path[length(path)]])) path <- c(path, node_after)
+    where <- paste("the causal path", paste(nm[path], collapse = " -> "))
+    if (causal$on_path[node]) paste("lies on", where) else
+      sprintf("descends from %s, which lies on %s", nm[path[max(which(path %in% via))]], where)
+  }, character(1))
+  found <- !is.na(reasons)
+  data.frame(node = conditioned[found], reason = reasons[found], stringsAsFactors = FALSE)
+}
+
+# A warning for highlight_paths(), whose biasing view does not show
+# over-adjustment, or NULL if the conditioning set has no forbidden node.
 # check_metro_adjustment() refuses plots with `selection`, so the warning then
 # points to DAGitty instead.
-.metro_overadjustment_warning <- function(translated, from, to, conditioned, causal, complete,
-  selection = FALSE) {
+.metro_overadjustment_warning <- function(graph, from, to, conditioned, selection = FALSE) {
   conditioned <- setdiff(conditioned, c(from, to))
   if (!length(conditioned) || length(intersect(from, to))) return(NULL)
-  ids <- translated$ids
-  dag <- translated$dag
-  from_ids <- unname(ids[from])
-  path_nodes <- lapply(causal, function(t) t[seq.int(1L, length(t), by = 2L)])
-  # The nodes on such paths are those after the first on each one, when all
-  # were listed. Otherwise they are the nodes reached from `from` that still
-  # reach `to` in the proper backdoor graph, which lacks the first arrow of
-  # every proper causal path.
-  on_path <- if (complete) unique(as.character(unlist(lapply(path_nodes, `[`, -1L)))) else {
-    dagitty::exposures(dag) <- from_ids
-    dagitty::outcomes(dag) <- unname(ids[to])
-    setdiff(intersect(dagitty::descendants(dag, from_ids),
-      dagitty::ancestors(dagitty::backDoorGraph(dag), unname(ids[to]))), from_ids)
-  }
-  if (!length(on_path)) return(NULL)
-  forbidden <- conditioned[unname(ids[conditioned]) %in% dagitty::descendants(dag, on_path)]
-  if (!length(forbidden)) return(NULL)
-  names_of <- stats::setNames(names(ids), ids)
-  set_text <- function(x) if (length(x) > 1L) paste0("{", paste(x, collapse = ", "), "}") else x
-  shown <- forbidden[seq_len(min(length(forbidden), 5L))]
-  reasons <- vapply(shown, function(node) {
-    id <- ids[[node]]
-    on <- id %in% on_path
-    via <- if (on) id else intersect(dagitty::ancestors(dag, id), on_path)
-    # Name the shortest such path listed and, for a descendant, the last node
-    # on it that the descendant comes from. Only a search stopped at `limit`
-    # can have listed none of them.
-    hits <- which(vapply(path_nodes, function(n) any(n[-1L] %in% via), logical(1)))
-    if (length(hits)) {
-      nodes <- path_nodes[[hits[which.min(lengths(path_nodes[hits]))]]]
-      where <- paste("the causal path", paste(names_of[nodes], collapse = " -> "))
-      via <- utils::tail(intersect(nodes[-1L], via), 1L)
-    } else where <- sprintf("a causal path from %s to %s", set_text(from), set_text(to))
-    if (on) sprintf("%s lies on %s", node, where) else
-      sprintf("%s descends from %s, which lies on %s", node, names_of[[via[1L]]], where)
-  }, character(1), USE.NAMES = FALSE)
+  forbidden <- .metro_forbidden_nodes(.metro_causal_paths(graph, from, to), conditioned)
+  if (!nrow(forbidden)) return(NULL)
+  shown <- forbidden[seq_len(min(nrow(forbidden), 5L)), ]
   effect <- if (length(from) > 1L || length(to) > 1L)
     sprintf("the joint total effect of {%s} on {%s}", paste(from, collapse = ", "), paste(to, collapse = ", ")) else
     sprintf("the total effect of %s on %s", from, to)
@@ -282,5 +306,91 @@ highlight_paths <- function(plot, from = NULL, to = NULL, paths = "open",
     "check_metro_adjustment() does not model selection, so check the conditioning set with DAGitty directly." else
     "check the adjustment set with check_metro_adjustment()."
   sprintf("Conditioning on %s can bias %s: %s. Biasing paths do not show this; %s",
-    .metro_quote_list(forbidden, quote = ""), effect, paste(reasons, collapse = "; "), advice)
+    .metro_quote_list(forbidden$node, quote = ""), effect,
+    paste(shown$node, shown$reason, collapse = "; "), advice)
+}
+
+# The open biasing paths from the `from` to the `to` nodes of `causal`: those
+# that highlight_paths(paths = "biasing") highlights, shortest first.
+# dagitty::paths() lists closed paths too: in a graph of 24 variables and 101
+# arrows, its first 10,000 can hold no open biasing one. This search follows
+# open paths only.
+#
+# A path is open if every collider on it is conditioned on or has a
+# conditioned descendant (`collider` is TRUE for such nodes), and no other node
+# inside it is conditioned on (`free`). What can follow a node thus depends on
+# the arrow that led there. The search moves between three states of each node:
+# reached along an arrow, on a path whose arrows all point forward so far (the
+# node's number); reached along an arrow, on any other path (n more); and
+# reached against an arrow (2n more). `left` is the least number of arrows from
+# a state to the end of a biasing path, so the search enters no blind alley,
+# except where a path would have to pass a node twice.
+#
+# Returns the paths as vectors of states, each with the `from` node first, and
+# whether the search stopped at `limit` paths or after `work` steps.
+.metro_open_biasing_paths <- function(causal, collider, free, limit = 100L, work = 20000L) {
+  tail <- causal$tail; head <- causal$head; n <- length(causal$names)
+  searches <- list()
+  for (a in causal$from) for (b in causal$to) {
+    inside <- !seq_len(n) %in% c(causal$from, b)
+    on <- (inside & free)[tail]; against <- (inside & free)[head]
+    meet <- (inside & collider)[head]
+    state <- c(tail[on], n + tail[on], 2L * n + tail[on], 2L * n + head[against], head[meet], n + head[meet])
+    after <- c(head[on], n + head[on], n + head[on], 2L * n + tail[against], rep(2L * n + tail[meet], 2L))
+    searches[[length(searches) + 1L]] <- list(from = a,
+      first = c(head[tail == a], 2L * n + tail[head == a]),
+      after = split(after, factor(state, levels = seq_len(3L * n))),
+      left = .metro_steps(after, state, c(n + b, 2L * n + b), 3L * n)$steps)
+  }
+  found <- list()
+  # First all paths of one arrow, then all of two, and so on.
+  for (arrows in seq_len(n - 1L)) for (search in searches) {
+    begun <- list(search$from)
+    while (length(begun) && length(found) <= limit && work > 0L) {
+      path <- begun[[1L]]; begun <- begun[-1L]
+      states <- if (length(path) == 1L) search$first else search$after[[path[length(path)]]]
+      left <- search$left[states]; more <- arrows - length(path)
+      states <- states[left <= more & (left > 0) == (more > 0L) & !states %% n %in% (path %% n)]
+      longer <- lapply(states, function(state) c(path, state))
+      if (more > 0L) begun <- c(longer, begun) else found <- c(found, longer)
+      work <- work - length(longer)
+    }
+  }
+  list(paths = found[seq_len(min(length(found), limit))], truncated = length(found) > limit || work < 1L)
+}
+
+# Why an adjustment set fails DAGitty's criterion: the covariates that it
+# forbids, and the biasing paths that the set leaves open. The criterion holds
+# exactly when there are none of either, so a `valid` set needs no search.
+.metro_adjustment_reasons <- function(graph, exposure, outcome, adjusted, unobserved, valid = FALSE) {
+  none <- data.frame(from = character(), to = character(), path = character(),
+    opened_by = character(), closable = logical(), stringsAsFactors = FALSE)
+  attr(none, "truncated") <- FALSE
+  if (valid) return(list(forbidden = data.frame(node = character(), reason = character(),
+    stringsAsFactors = FALSE), open_paths = none))
+  causal <- .metro_causal_paths(graph, exposure, outcome)
+  nm <- causal$names; n <- length(nm)
+  hidden <- .metro_hidden_nodes(graph)
+  # Whether each node is, or has below it, each adjusted variable.
+  above <- vapply(match(adjusted, nm), function(node)
+    is.finite(.metro_steps(causal$head, causal$tail, node, n)$steps), logical(n))
+  above <- matrix(above, nrow = n)
+  search <- .metro_open_biasing_paths(causal, collider = rowSums(above) > 0, free = !nm %in% adjusted)
+  # Observed variables that the criterion allows in an adjustment set.
+  allowed <- is.infinite(.metro_steps(causal$tail, causal$head, which(causal$on_path), n)$steps) &
+    !nm %in% c(exposure, outcome, unobserved, hidden)
+  paths <- lapply(search$paths, function(states) {
+    nodes <- (states - 1L) %% n + 1L
+    forward <- states[-1L] <= 2L * n
+    inside <- nodes[-c(1L, length(nodes))]
+    colliders <- inside[forward[-length(forward)] & !forward[-1L]]
+    opened <- adjusted[colSums(above[colliders, , drop = FALSE]) > 0]
+    data.frame(from = nm[nodes[1L]], to = nm[nodes[length(nodes)]],
+      path = .metro_path_text(nm[nodes], ifelse(forward, "->", "<-"), hidden),
+      opened_by = paste(opened, collapse = ", "),
+      closable = length(colliders) > 0L || any(allowed[inside]), stringsAsFactors = FALSE)
+  })
+  open_paths <- do.call(rbind, c(list(none), paths))
+  attr(open_paths, "truncated") <- search$truncated
+  list(forbidden = .metro_forbidden_nodes(causal, adjusted), open_paths = open_paths)
 }

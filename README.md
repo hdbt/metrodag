@@ -50,8 +50,9 @@ journal column width. The page runs the CRAN release of metrodag.
   and label conflicts at the printed size and format; `layout_metrics()` and
   `count_crossings()` quantify the drawing
 - **Causal Checks**: with the optional dagitty package,
-  `check_metro_adjustment()` tests a total-effect adjustment set and
-  `highlight_paths()` emphasises the paths it leaves open
+  `check_metro_adjustment()` tests a total-effect adjustment set and, if it
+  fails, says why (development version), and `highlight_paths()` emphasises the
+  paths it leaves open
 - **Styles**: restrained publication, monochrome and colourful metro presets,
   customised with `metro_style()` and per-arrow `edge_style`
 - **Composition**: `as_metro_grob()` combines figures with other plots, for
@@ -181,8 +182,9 @@ at which the figure fits. The layout stays the same.
 ### `check_metro_adjustment()` and `highlight_paths()`
 With the optional dagitty package, check whether the chosen set meets the
 adjustment criterion for a total effect under the assumed graph, and emphasise
-the paths between exposure and outcome that remain open. Plotting never runs
-these checks implicitly.
+the paths between exposure and outcome that remain open. If the set fails, the
+development version names the variables that should not be in it and the paths
+that it leaves open. Plotting never runs these checks implicitly.
 
 ### `metro_style()`
 Defines colours, arrowheads, station sizing and legend text. Start from the
@@ -224,14 +226,28 @@ by side need 190 mm; `ncol = 1` stacks them within 180 mm.
 `estimand` is a descriptive label, not an identification check, and the
 "Adjusted for:" subtitle restates the set you chose. With the optional
 dagitty package, `check_metro_adjustment()` tests whether that set meets the
-adjustment criterion for a total effect under the assumed graph. Here
-adjusting for C alone would not: the backdoor path through S stays open.
+adjustment criterion for a total effect under the assumed graph:
 
 ```r
 check_metro_adjustment(total)
 #> <metrodag_adjustment_check> total effect: X -> Y
 #> Adjustment set: {C, S}
 #> Meets DAGitty's adjustment criterion: TRUE
+```
+
+If a set fails, the development version says why. Adjusting for the tar deposit
+`M` in place of `S` blocks the causal path and leaves the backdoor path through
+`S` open:
+
+```r
+check_metro_adjustment(total, adjusted = c("C", "M"))
+#> <metrodag_adjustment_check> total effect: X -> Y
+#> Adjustment set: {C, M}
+#> Meets DAGitty's adjustment criterion: FALSE
+#> Should not be adjusted for:
+#>   M lies on the causal path X -> M -> Y
+#> Open biasing paths:
+#>   X <- S -> Y
 ```
 
 ## Long labels in a narrow figure
