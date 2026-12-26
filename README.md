@@ -173,7 +173,8 @@ device you export to: text is measured on that device.
 Finds settings with which a figure fits a column width (development version). It
 draws the rows further apart, then sets the labels in 7 pt type, then replaces
 them with codes and a key, and stops at the first version that exports without
-a problem. The layout stays the same.
+a problem. If none does because the arrows lack room, the error names a width
+at which the figure fits. The layout stays the same.
 
 ### `check_metro_adjustment()` and `highlight_paths()`
 With the optional dagitty package, check whether the chosen set meets the

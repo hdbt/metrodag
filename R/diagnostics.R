@@ -553,6 +553,24 @@
   issues
 }
 
+# The size (mm) to try next for a figure that did not fit, from the `state` of
+# its trial: the estimate of its panels, or, when only labels at the wrong
+# station are left, about a tenth more, as nothing but a drawing shows how
+# much room they need. NULL if neither is known.
+.metro_next_size <- function(state) {
+  if (!is.null(state$min_size)) return(state$min_size)
+  issues <- do.call(rbind, state$issues)
+  if (all(issues$type[issues$severity == "error"] == "label_association")) state$larger
+}
+
+# `size`, from .metro_next_size(), with the height of a figure whose automatic
+# height was limited to 220 mm, when a taller figure would fit.
+.metro_add_limited_height <- function(size, state) {
+  if (is.null(state$limited) || !.metro_height_helps(do.call(rbind, state$issues), state)) return(size)
+  .metro_larger_size(size, c(height =
+    ceiling(.metro_limited_height(state$limited, size) / state$limited$scale / 5) * 5))
+}
+
 #' Diagnose a DAG at its intended publication size
 #'
 #' Renders a figure privately on the device that [save_metro_dag()] would use,
@@ -814,24 +832,10 @@ diagnose_metro_dag <- function(plot, width = 180, height = NULL, units = "mm",
   file <- tempfile(fileext = paste0(".", device))
   on.exit(unlink(file), add = TRUE)
   run <- function(width, height, units) .metro_trial(plot, file, width, height, units, dpi, ...)
-  # The size to try next for a figure that did not fit: the estimate of its
-  # panels, or, when only labels at the wrong station are left, about a
-  # tenth more, as nothing but a drawing shows how much room they need.
-  next_size <- function(state) {
-    if (!is.null(state$min_size)) return(state$min_size)
-    issues <- do.call(rbind, state$issues)
-    if (all(issues$type[issues$severity == "error"] == "label_association")) state$larger
-  }
   state <- run(width, height, units)
   # A figure much too small hides problems that appear only as it grows, so
   # check the estimate at its own size and grow it until the figure fits.
-  min_size <- if (state$ok) NULL else next_size(state)
-  # An automatic height limited to 220 mm needs an explicit height, when a
-  # taller figure would fit.
-  if (!state$ok && !is.null(state$limited) &&
-      .metro_height_helps(do.call(rbind, state$issues), state))
-    min_size <- .metro_larger_size(min_size, c(height =
-      ceiling(.metro_limited_height(state$limited, min_size) / state$limited$scale / 5) * 5))
+  min_size <- if (!state$ok) .metro_add_limited_height(.metro_next_size(state), state)
   # Estimates are in millimetres, whatever the caller's units, and are
   # checked and grown in millimetres.
   factor <- .metro_unit_mm(units)
@@ -841,7 +845,7 @@ diagnose_metro_dag <- function(plot, width = 180, height = NULL, units = "mm",
       if ("height" %in% names(min_size)) min_size[["height"]] else if (is.null(height)) NULL else height * factor,
       "mm")
     if (trial$ok) break
-    larger <- next_size(trial)
+    larger <- .metro_next_size(trial)
     if (is.null(larger)) { min_size <- NULL; break }
     grown <- min_size
     for (key in names(larger)) grown[[key]] <- max(c(grown[key], larger[[key]]), na.rm = TRUE)

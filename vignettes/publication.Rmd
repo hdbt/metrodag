@@ -394,6 +394,10 @@ added to the plot, such as a title. Copy the settings into the call that draws
 the figure: text is a little wider in some fonts than in others, so on another
 computer the function may choose others.
 
+If the arrows have too little room in every version, the function stops and
+names a width at which the closest version does fit. It has drawn that version
+there, so the width is not an estimate.
+
 ## When a figure does not fit
 
 `save_metro_dag()` does not write a figure that cannot draw every arrow and
