@@ -1,9 +1,10 @@
 #' Draw a DAG with publication defaults in one call
 #'
-#' Accepts an igraph (including tidygraph), DAGitty or ggdag DAG, a two-column
-#' edge matrix, a data frame with `from` and `to` columns, or a previously
-#' computed layout. [metro_graph()] and [metro_graph_from_adjacency()] construct
-#' graphs from explicit node/edge tables and named adjacency matrices.
+#' Accepts an igraph (including tidygraph), DAGitty or ggdag DAG, DAGitty model
+#' code, a two-column edge matrix, a data frame with `from` and `to` columns, or
+#' a previously computed layout. [metro_graph()] and
+#' [metro_graph_from_adjacency()] construct graphs from explicit node/edge
+#' tables and named adjacency matrices.
 #' The original graph and
 #' geometry are not modified by analysis annotations. Roles and estimand labels
 #' are supplied by the analyst, never inferred adjustment recommendations.
@@ -18,7 +19,10 @@
 #' in [layout_metro_dag()].
 #'
 #' @param graph A directed igraph (including `tidygraph::tbl_graph`), DAGitty DAG,
-#'   `ggdag::tidy_dagitty`, edge matrix, `from`/`to` data frame, or `metrodag_layout`.
+#'   `ggdag::tidy_dagitty`, edge matrix, `from`/`to` data frame, DAGitty model
+#'   code as text, or `metrodag_layout`. Model code, such as
+#'   `"dag { X [exposure]; X -> Y }"`, is read without the dagitty package; see
+#'   "DAGitty model code" in [layout_metro_dag()].
 #'   ggdag tidy objects require the optional ggdag package. Imported identities,
 #'   directed edges, display labels and explicit analysis roles are retained;
 #'   source coordinates are replaced by metrodag's layout. Inconsistent ggdag
@@ -53,6 +57,16 @@
 #' p
 #' fixed <- attr(p, "metrodag_layout")
 #' metro_dag(fixed, adjusted = c("C", "S"), estimand = "Total effect of X on Y")
+#'
+#' # Model code from dagitty.net, with its roles
+#' metro_dag('dag {
+#'   Age [adjusted]
+#'   Smoking [exposure]
+#'   "Lung cancer" [outcome]
+#'   Age -> Smoking
+#'   Age -> "Lung cancer"
+#'   Smoking -> "Lung cancer"
+#' }')
 #' @export
 metro_dag <- function(graph, direction = "right", labels = TRUE,
   exposure = NULL, outcome = NULL, adjusted = NULL, unobserved = NULL,

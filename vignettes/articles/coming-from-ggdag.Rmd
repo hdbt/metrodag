@@ -38,14 +38,15 @@ as they draw it. metrodag keeps drawing and analysis apart:
   the figure is drawn, at its real size, so check and export a figure at its
   final width.
 - **Your graphs work as input.** `metro_dag()` accepts dagitty graphs,
-  including `dagify()` results, ggdag `tidy_dagitty` objects, igraph and
-  tidygraph graphs, edge matrices and `from`/`to` data frames.
+  including `dagify()` results, DAGitty model code as text, ggdag
+  `tidy_dagitty` objects, igraph and tidygraph graphs, edge matrices and
+  `from`/`to` data frames.
 
 ## Familiar calls in metrodag
 
 | ggdag or dagitty | metrodag |
 |:----------|:------------------------------|
-| `dagitty("dag { X -> Y }")` or `dagify(Y ~ X)` | Pass the graph to `metro_dag()` or `layout_metro_dag()`. Node names, isolated nodes and arrows are kept, and a `dagify()` result is read without loading ggdag. Without dagitty, a `from`/`to` data frame, or `metro_graph()` for isolated variables, describes the same graph. |
+| `dagitty("dag { X -> Y }")` or `dagify(Y ~ X)` | Pass the graph to `metro_dag()` or `layout_metro_dag()`. Node names, isolated nodes and arrows are kept, and a `dagify()` result is read without loading ggdag. Without dagitty, pass the model code itself, `metro_dag("dag { X -> Y }")`: metrodag reads it and draws the same figure. |
 | `tidy_dagitty(dag)` | Not needed: `layout_metro_dag(dag)` computes the layout, the same every time and with no seed. A `tidy_dagitty` object is accepted too, when ggdag is installed. metrodag reads the dagitty graph inside it and the table's `label` column, but not its coordinates, and stops if the table's nodes, arrows, `status` or `adjusted` column disagree with that graph. |
 | `ggdag(dag)` or `ggdag_status(dag)` | `metro_dag(dag)` draws the graph with role markers and a legend: filled markers for the exposure and outcome, squares for adjusted variables and dashed outlines for unobserved ones. |
 | `exposure`, `outcome` and `latent` in `dagify()`; `[exposure]`, `[outcome]` and `[latent]` in DAGitty code | Imported as the exposure, outcome and unobserved roles. DAGitty's `[adjusted]` and `[selected]` become the adjusted and selected roles. You can also give roles to `metro_dag()`, for example `unobserved = "U"`: a role you supply replaces the imported one. Roles must not overlap. |
@@ -169,7 +170,8 @@ cat(dagitty_code)
 ```
 
 The text file holds the model and the reported analysis in DAGitty's own
-syntax, so a reader can reload it with `dagitty::dagitty()`.
+syntax, so a reader can reload it with `dagitty::dagitty()`, or draw it with
+`metro_dag(readLines("bowtie-dagitty.txt"))`, which does not need dagitty.
 
 ## Using DAGitty alongside
 
@@ -181,7 +183,8 @@ code: paste the code printed above into the Model code box of the web
 application and choose Update DAG. Its Causal effect identification and
 Testable implications panels then describe the same model, and Model > Publish
 on dagitty.net puts it online, which gives the kind of link that Tennant et al.
-mention. To draw the figure without installing R, paste the same code into
+mention. The way back is as short: `metro_dag()` draws the text that the box
+shows. To draw the figure without installing R, paste the same code into
 [metrodag in the browser](https://hdbt.github.io/metrodag-web/), which reads the
 roles written in the code and exports the figure at a journal column width.
 

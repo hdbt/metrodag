@@ -147,6 +147,42 @@ give it, with the CRAN page as the citation's URL. The package was retitled
 after 0.3.0, so `CITATION.cff` and the README cite 0.3.0 under the title that it
 has on CRAN and in the DOI record.
 
+## 2026-12-26 — DAGitty model code without the dagitty package
+
+metrodag took DAGitty models only as objects of the dagitty package, which
+brings a JavaScript engine with it. It answered model code with the advice to
+convert it first. `R/dagitty-code.R` now reads the code. The choices:
+
+- The figure is the one drawn from the dagitty object. Both routes build the
+  graph in `.metro_import_dagitty()`. The reader lists variables and arrows in
+  dagitty's order, because the order shows in a figure, as in the list of the
+  adjusted variables: whole numbers by value, then the other names by their
+  bytes, as DAGitty writes them. Of 13 models, nine of them dagitty's own
+  examples, the code, the object and the version before give the same SVG file.
+- The syntax is that of dagitty 0.3-4, compared with it input by input.
+  `test-dagitty-code.R` keeps 209 short inputs, many with slips. Of 7,782 random
+  ones, most of them with slips of a character or two or with other text around
+  the code, the reader takes 1,459. For 1,412 dagitty gives the same graph. It
+  refuses 43 for a position that is not a pair of numbers, which metrodag
+  ignores, and takes 4 for an adjacency matrix (see below).
+- Where DAGitty reads a slip as something else without a word, the reader stops.
+  `lung-cancer` is two variables there, `A -B` declares a variable `-B`, text
+  after the closing brace becomes more variables, and so does `dag` in code that
+  is pasted into another `dag { }` or stands beside a semicolon. A message costs
+  less than a figure of a wrong graph.
+- DAGitty passes over an attribute that it does not know, such as `[Exposure]`,
+  and over a role given after an arrow. The figure would only lack the role, so
+  a warning says so.
+- Positions, `label` and all other attributes are ignored, as they always were
+  in a dagitty object.
+- Only text is read as code. A string that names a file is not opened; the error
+  says to pass `readLines()`.
+- The dagitty package takes statements without braces that end in 0 or 1, such
+  as `Z -> X1`, for an adjacency matrix. The reader takes them for what they say.
+- The code is split into words line by line. As one text, its reading time grew
+  faster than its length: 1 s for 200 variables, 9 s for 1000 variables with 1500
+  arrows. Now these take 0.1 s and 0.6 s.
+
 ## 2026-12-26 — arrows that touch unrelated stations
 
 An arrow drawn over a station that it does not belong to stopped an export

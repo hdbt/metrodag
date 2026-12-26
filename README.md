@@ -32,8 +32,8 @@ journal column width. The page runs the CRAN release of metrodag.
 ## Key Features
 
 - **One-call Workflow**: `metro_dag()` lays out, annotates and draws a DAG from
-  an igraph, tidygraph, dagitty or ggdag object, an edge matrix or a
-  `from`/`to` data frame
+  an igraph, tidygraph, dagitty or ggdag object, an edge matrix, a `from`/`to`
+  data frame or DAGitty model code (development version)
 - **Deterministic Layout**: `layout_metro_dag()` gives the same drawing for the
   same graph on every platform, with octilinear routes, bounded refinement
   passes and optional `rank` and `align` constraints for temporal order and
@@ -132,9 +132,11 @@ their outgoing arrows are dashed.
 ### `metro_dag()`
 Draws a DAG with publication defaults in one call. It accepts an igraph
 (including tidygraph), a dagitty or ggdag DAG, a two-column edge matrix, a data
-frame with `from` and `to` columns, or a previously computed layout. Roles,
-display labels, estimand titles, node groups and arrow styles are annotations
-on top of the layout; the graph and its geometry are never modified by them.
+frame with `from` and `to` columns, or a previously computed layout. The
+development version also takes DAGitty model code as text and reads it without
+the dagitty package. Roles, display labels, estimand titles, node groups and
+arrow styles are annotations on top of the layout; the graph and its geometry
+are never modified by them.
 
 ### `metro_graph()` and `metro_graph_from_adjacency()`
 Build a graph from explicit node and edge tables (keeping isolated variables
@@ -274,6 +276,7 @@ save_metro_dag("fitted.pdf", fitted, width = "single")
 | Dashed or emphasised arrows | `edge_style = list("U->X" = list(linetype = "dotted"), "X->M" = list(width = 0.8))` |
 | Explain an arrow convention in the legend | `edge_legend = c(dotted = "Assumed, uncertain")` |
 | Mark selection (e.g. hospital admission) | `selected = "P"` |
+| Draw model code from dagitty.net (development version) | `metro_dag('dag { X [exposure]; X -> Y }')`, or `metro_dag(readLines("model.txt"))` for a file |
 | Draw DAGitty `A <-> B` arcs | `metro_dag(dag, bidirected = "latent")` |
 | Emphasise paths left open by the adjustment set | `highlight_paths(p, paths = "biasing")` |
 | Outcome distinct from exposure without colour | `metro_style(outcome_marker = "ring")` (default in monochrome) |
@@ -355,7 +358,8 @@ browseVignettes("metrodag")
 
 **Optional:**
 
-- dagitty - for DAGitty input, adjustment checks and path highlighting
+- dagitty - for dagitty objects, adjustment checks and path highlighting (the
+  development version reads DAGitty model code without it)
 - ggdag (>= 0.2.13) - for ggdag `tidy_dagitty` input
 - tidygraph - for tidygraph input
 - svglite - for SVG export

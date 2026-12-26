@@ -68,7 +68,8 @@ metro_dag(graph)
 
 igraph subclasses from tidygraph and ggdag's `dagify()`/`tidy_dagitty()`
 workflows are supported. ggdag is required only for its tidy objects; a plain
-DAGitty graph retains its named labels without loading ggdag. The embedded
+DAGitty graph retains its named labels without loading ggdag. DAGitty model
+code is read as text, without the dagitty package. The embedded
 DAGitty graph defines the model and roles, while tidy-table labels take
 precedence over matching graph labels. Inconsistent node/edge/status data is
 rejected. Imports preserve identities, directed edges, labels and explicit
@@ -186,9 +187,10 @@ Supply `node_groups` and `node_group_colours` as shared comparison arguments,
 rather than inside individual views. Every panel then keeps the same category
 numbers and one combined legend.
 
-With the optional DAGitty package installed, directed DAGitty DAGs can be passed
-directly to `metro_dag()`. Isolates and exposure/outcome/adjusted/latent statuses
-are retained. Other edge types are rejected explicitly.
+Directed DAGitty DAGs can be passed directly to `metro_dag()`, as model code or,
+with the optional dagitty package installed, as a dagitty object. Isolates and
+exposure/outcome/adjusted/latent statuses are retained. Other edge types are
+rejected explicitly.
 
 ```{r adjustment-check, eval=FALSE}
 check_metro_adjustment(adjusted) # Valid total-effect adjustment for this DAG

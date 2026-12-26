@@ -4,7 +4,7 @@ library(metrodag)
 if (isTRUE(as.logical(Sys.getenv("NOT_CRAN")))) {
   test_check("metrodag")
 } else {
-  # Cover the public workflows on CRAN: graph inputs, DAGitty, ggdag and
+  # Cover the public workflows on CRAN: graph inputs, DAGitty code, DAGitty, ggdag and
   # tidygraph objects, examples and their seeded random graphs, diagnostics,
   # analysis views, causal safety, components, styles and the checks of their
   # arguments, compositions, export (paths, units, scale and keeping an
@@ -14,7 +14,7 @@ if (isTRUE(as.logical(Sys.getenv("NOT_CRAN")))) {
   # regression suite, run with NOT_CRAN=true in GitHub CI.
   cran_tests <- c(
     "adjustment-views", "api-safety", "argument-checks", "causal-safety", "comparison-nudges", "components",
-    "composition", "conventions", "crossing-input-regressions", "dagitty",
+    "composition", "conventions", "crossing-input-regressions", "dagitty", "dagitty-code",
     "documentation-coverage",
     "diagnostics", "examples", "export-path-scale-regressions", "fit",
     "ggdag-compatibility", "graph-inputs", "layout", "layout-cache", "node-groups",

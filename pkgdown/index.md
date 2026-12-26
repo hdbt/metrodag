@@ -128,6 +128,7 @@ meet it either; in the other four models, the set drawn meets it.
 | Prepare a figure for a paper | [Publication figures](articles/publication.html) |
 | Draw a standard structure such as M-bias, an instrument or selection bias | [Recipes for common causal structures](articles/recipes.html) |
 | See larger diagrams with the code that draws them | [Gallery of annotated DAGs](articles/gallery.html) |
+| Draw model code from dagitty.net | [Starting from DAGitty](articles/analysis-views.html#starting-from-dagitty) |
 | Move from ggdag or dagitty | [Coming from ggdag or dagitty](articles/coming-from-ggdag.html) |
 | Fix fonts, speed up layouts, or size figures in R Markdown | [Frequently asked questions](articles/faq.html) |
 | Understand layout decisions and limitations | [Algorithm and constraints](articles/algorithm.html) |

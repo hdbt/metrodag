@@ -37,6 +37,27 @@
 #' another order give the same geometry and metro path colours;
 #' `ordering = "none"` keeps the supplied vertex order on purpose.
 #'
+#' @section DAGitty model code:
+#' `graph` can be the text that dagitty.net shows as "Model code", such as
+#' `"dag { X [exposure]; Y [outcome]; C -> {X Y}; X -> Y }"`, or only its
+#' statements, such as `"C -> X -> Y"`. The elements of a longer vector are
+#' lines, so `readLines("model.txt")` gives the code in a file. metrodag reads
+#' the code itself, without the dagitty package, and draws the same figure as
+#' from the object that `dagitty::dagitty()` makes of it.
+#'
+#' Exposure, outcome, adjusted, latent and selected variables get their roles,
+#' which roles given to [metro_dag()] replace. Positions, labels and other
+#' attributes in the code are ignored; display names are the `labels` argument
+#' of [metro_dag()]. A name with spaces, hyphens, accents or symbols needs
+#' double quotes in the code. R then needs single quotes around the code, as in
+#' `'dag { "Body mass" -> Y }'`.
+#'
+#' A mistake in the code is an error that names its line and column. So is code
+#' that DAGitty reads differently from what it seems to say, such as text after
+#' the closing brace. DAGitty passes over a role that it does not know, such as
+#' `[Exposure]`, and over one given after an arrow, as in `X -> Y [outcome]`; a
+#' warning says so.
+#'
 #' @section Search budgets:
 #' Every refinement is bounded. The table lists them in the order in which
 #' they run, under the names that `parameters$stages` uses, with the most
@@ -118,10 +139,11 @@
 #' computed, and the next one also drops those stored before. `TRUE`, the
 #' default, switches it on again.
 #'
-#' @param graph A directed acyclic `igraph` (including `tidygraph::tbl_graph`),
-#'   `dagitty` or `ggdag::tidy_dagitty` object, a two-column edge matrix or a
-#'   `from`/`to` data frame, including graphs made by
-#'   [metro_graph()] or [metro_graph_from_adjacency()]. As in a data frame, an
+#' @param graph A directed acyclic `igraph` (including `tidygraph::tbl_graph`
+#'   and graphs made by [metro_graph()] or [metro_graph_from_adjacency()]),
+#'   `dagitty` or `ggdag::tidy_dagitty` object, a two-column edge matrix, a
+#'   `from`/`to` data frame, or DAGitty model code as text; see "DAGitty model
+#'   code" below. As in a data frame, an
 #'   edge matrix with columns named `from` and `to` is read by those names, in
 #'   either order, and other columns are ignored; otherwise the matrix needs
 #'   exactly two columns and the first holds the source of each arrow (a
@@ -132,7 +154,7 @@
 #'   is rejected, whatever the column's name: swap `from` and `to` for `<-`,
 #'   and replace `A <-> B` by an unobserved common cause with an arrow to each.
 #'   Self-loops, repeated arrows and cycles are rejected with a message that
-#'   names them. DAGitty input requires
+#'   names them. A dagitty object requires
 #'   the optional dagitty package; ggdag tidy input also requires ggdag. Both
 #'   must contain only directed edges with supported analysis annotations.
 #'   Vertex names are normalised to character identifiers in UTF-8, including
