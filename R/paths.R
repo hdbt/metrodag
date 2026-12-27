@@ -124,8 +124,8 @@ highlight_paths <- function(plot, from = NULL, to = NULL, paths = "open",
   for (a in from) for (b in to) if (a != b) {
     # A quick count spares dense graphs DAGitty's list, which can take long. If
     # the count ends early without more than `limit` paths, that list decides.
-    every <- .metro_path_moves(graph, a, b, if (kind == "causal") kind else "all")
-    dense <- .metro_search_paths(every, limit, work = max(1e5, 50 * limit))$count > limit
+    dense <- .metro_more_paths(
+      .metro_path_moves(graph, a, b, if (kind == "causal") kind else "all"), limit)
     if (!dense) {
       # One path more than `limit` shows whether the list was cut off.
       result <- dagitty::paths(translated$dag, ids[[a]], ids[[b]], Z = conditioned,
@@ -399,6 +399,16 @@ highlight_paths <- function(plot, from = NULL, to = NULL, paths = "open",
     size <- search$longer; work <- search$work
   }
   list(found = found, count = count, work = work)
+}
+
+# Whether there are more than `limit` paths for `routes`, as far as a quick
+# count can tell: FALSE may also mean that it ended early.
+.metro_more_paths <- function(routes, limit, work = max(1e5, 50 * limit)) {
+  # One pass for paths of all lengths soon counts them if they are few. In a
+  # dense graph it can get lost in long detours, but short paths abound there.
+  search <- .metro_search_paths(routes, limit, work)
+  if (search$count <= limit && search$work <= 0) search <- .metro_shortest_paths(routes, limit, work)
+  search$count > limit
 }
 
 # Lists the paths for `routes` from .metro_path_moves(), the shortest first, and

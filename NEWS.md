@@ -186,7 +186,7 @@ These changes alter some figures that 0.3.0 drew.
   list held no open biasing path, so nothing was highlighted and a warning
   advised a larger `limit`. If there are more paths than `limit`, the function
   now searches for those of the chosen kind alone. In that graph it highlights
-  the 66 arrows on open biasing paths, in a tenth of the time. The table of
+  the 66 arrows on open biasing paths, in a sixth of the time. The table of
   paths then has only that kind, the shortest first, and its attribute
   `truncated` says whether there are more. A warning appears only in the rare
   case that the search ends before it is certain of every arrow. Graphs with

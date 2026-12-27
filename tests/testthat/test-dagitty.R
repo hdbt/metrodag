@@ -180,9 +180,13 @@ test_that("a failed check prints the five shortest open paths and counts the oth
   # only 10,000 of the paths. No open one leads through a variable after the
   # outcome, leaves an adjusted variable along an arrow, or starts with an arrow
   # from the exposure, unless it is causal.
-  nodes <- unique(c(arrows$from, arrows$to))
-  found <- .metro_paths_of_kind(igraph::graph_from_data_frame(arrows), "V10", "V20", "biasing",
-    c("V3", "V5"), "V10", 10000L, stats::setNames(nodes, nodes))
+  graph <- igraph::graph_from_data_frame(arrows)
+  nodes <- igraph::V(graph)$name
+  # A quick count settles that there are more, without dagitty's slow list.
+  for (kind in c("all", "causal"))
+    expect_identical(.metro_more_paths(.metro_path_moves(graph, "V10", "V20", kind), 10000L), kind == "all")
+  found <- .metro_paths_of_kind(graph, "V10", "V20", "biasing", c("V3", "V5"), "V10", 10000L,
+    stats::setNames(nodes, nodes))
   expect_identical(nrow(found$paths), 10000L)
   expect_true(all(found$paths$open) && found$truncated && found$certain)
   expect_setequal(paste(found$arrows$from, found$arrows$to),

@@ -157,14 +157,19 @@ one, and the advice to raise `limit` did not help. The choices:
 - Up to `limit` paths, the list is still dagitty's, so tables, figures and
   warnings stay as they were. metrodag first counts the paths itself, to spare
   dense graphs dagitty's list. The whole call took 16 s in the graph above and
-  now takes 1.6 s. The count has a budget too. If it ends without having found
-  more than `limit` paths, dagitty's list decides. The first draft of this change
-  took such a graph for a dense one, so the table of a graph with 2,473 paths
-  lacked the closed ones.
+  now takes 3 s.
+- The count, `.metro_more_paths()`, first extends paths of all lengths together,
+  which is quick if they are few. In a dense graph this can get lost in long
+  detours, so the count then starts again with the shortest paths. With the first
+  step alone it could not tell in the graph above, nor in 19 of 67 random graphs
+  of 12 to 100 variables. With both it could in all of them. It has a budget too.
+  If it ends without having found more than `limit` paths, dagitty's list decides,
+  because a graph wrongly taken for a dense one would lose the closed paths from
+  its table.
 - Beyond `limit`, `.metro_list_paths()` lists only paths of the chosen kind, the
   shortest first. `check_metro_adjustment()` uses the same search. Up to 1,000
   paths are extended at a time, which makes R fast enough: 10,000 open biasing
-  paths in the graph above take 0.3 s.
+  paths in the graph above take 0.2 s.
 - The arrows to highlight do not depend on that list. `.metro_path_moves()`
   first leaves only arrows on a walk of the chosen kind, in the block of the
   graph that holds a cycle through both ends. For causal paths and for all paths,
