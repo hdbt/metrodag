@@ -280,7 +280,6 @@ test_that("several arrows whose text lacks room are one problem that names them"
 
 test_that("fit_metro_dag() finds settings with which every text has room", {
   skip_on_cran()
-  skip_on_cran()
   skip_if_not_installed("svglite")
   crowded <- .arrow_text_plot(edge_labels = stats::setNames(letters[1:6], names(.arrow_text_numbers)))
   fitted <- suppressMessages(fit_metro_dag(crowded, width = "single"))
