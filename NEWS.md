@@ -180,6 +180,17 @@ These changes alter some figures that 0.3.0 drew.
   `forbidden` and `open_paths`. The verdict still comes from dagitty, no other
   set is recommended, and a valid set prints as before. The paths are found
   without listing the closed ones, so they are named in dense graphs too.
+- `highlight_paths()` shows every arrow on an open path in dense graphs too. It
+  used to pick the paths from a list of all of them, closed ones included, that
+  stopped at `limit` (10,000). In a graph of 24 variables and 101 arrows, this
+  list held no open biasing path, so nothing was highlighted and a warning
+  advised a larger `limit`. If there are more paths than `limit`, the function
+  now searches for those of the chosen kind alone. In that graph it highlights
+  the 66 arrows on open biasing paths, in a tenth of the time. The table of
+  paths then has only that kind, the shortest first, and its attribute
+  `truncated` says whether there are more. A warning appears only in the rare
+  case that the search ends before it is certain of every arrow. Graphs with
+  fewer paths give the same result as before.
 - `metro_dag()`, `plot_metro_dag()` and `compare_metro_dags()` have a new
   argument `row_spacing`: the distance between the rows of the drawing,
   relative to the default of 1. A single-column figure often has too little

@@ -147,12 +147,34 @@ test_that("highlight_paths never misses open paths because of the path limit", {
   expect_equal(nrow(paths), 5377L)
   expect_equal(sum(paths$open), 8L)
   expect_true("v1 -> v6 -> v10" %in% paths$path[paths$open])
-  # A truncated search says so instead of claiming there are no open paths.
-  expect_warning(short <- highlight_paths(p, limit = 100), "stopped at `limit` = 100")
-  expect_true(attr(attr(short, "metrodag_paths"), "truncated"))
-  causal <- suppressWarnings(highlight_paths(p, limit = 100, paths = "causal"))
-  expect_true(any(attr(causal, "metrodag_paths")$highlighted))
-  # Where no open path exists, a truncated search stays silent about the limit.
+  # With more paths than `limit`, only those of the chosen kind are listed. The
+  # figure is the same, and there is nothing to warn about.
+  arrows <- function(plot) {
+    style <- attr(plot, "metrodag_edge_style")
+    sort(paste(style$from, style$to))
+  }
+  expect_no_warning(short <- highlight_paths(p, limit = 100))
+  listed <- attr(short, "metrodag_paths")
+  expect_setequal(listed$path, paths$path[paths$open])
+  expect_true(all(listed$open & listed$highlighted))
+  expect_false(attr(listed, "truncated"))
+  expect_identical(arrows(short), arrows(full))
+  # With more than `limit` paths of that kind, the table has the shortest ones
+  # and says that it lacks some. The figure still shows every arrow.
+  for (kind in c("open", "causal", "all")) {
+    every <- highlight_paths(p, paths = kind)
+    expect_no_warning(cut <- highlight_paths(p, paths = kind, limit = 3))
+    rows <- attr(cut, "metrodag_paths")
+    expect_identical(nrow(rows), 3L)
+    expect_true(attr(rows, "truncated"))
+    known <- attr(every, "metrodag_paths")
+    known <- known[match(rows$path, known$path), ]
+    expect_identical(rows$open, known$open)
+    expect_identical(rows$causal, known$causal)
+    expect_true(all(known$highlighted))
+    expect_identical(arrows(cut), arrows(every))
+  }
+  # Where no open path exists, a small limit changes nothing.
   closed <- plot_metro_dag(l, exposure = "v1", outcome = "v10", adjusted = paste0("v", 2:9))
   messages <- character()
   withCallingHandlers(highlight_paths(closed, limit = 5), warning = function(w) {
@@ -160,7 +182,7 @@ test_that("highlight_paths never misses open paths because of the path limit", {
   })
   expect_identical(messages, "No open paths found between v1 and v10.")
   # v1 has no parents, so the empty set meets the adjustment criterion and
-  # leaves no biasing path open: a truncated biasing search need not warn.
+  # leaves no biasing path open.
   crude <- plot_metro_dag(l, exposure = "v1", outcome = "v10", unadjusted = TRUE)
   messages <- character()
   withCallingHandlers(biasing <- highlight_paths(crude, paths = "biasing", limit = 100), warning = function(w) {

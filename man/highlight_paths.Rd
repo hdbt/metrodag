@@ -33,12 +33,10 @@ or not.}
 millimetres defaults to twice the plot's line width; \code{colour = NULL}
 keeps each arrow's colour and \code{linetype = NULL} its linetype.}
 
-\item{limit}{Maximum number of paths DAGitty lists between each pair of
-nodes. Dense graphs can have very many paths; if the search stops at the
-limit, a warning says so. For \code{"open"} and \code{"causal"}, whether any such
-path exists is still decided exactly, and for \code{"biasing"} a conditioning
-set that meets DAGitty's adjustment criterion is known to leave none
-open, so a truncated search is reported only when it may have missed one.}
+\item{limit}{Maximum number of paths listed between each pair of nodes; see
+Details for graphs with more. In rare cases, the search for the arrows on
+the other paths ends before it is certain of all of them. A warning says
+so, and a larger \code{limit} lets it search longer.}
 
 \item{...}{Not used. An argument that \code{highlight_paths()} does not take is
 an error that suggests the one it most likely stands for, such as
@@ -48,10 +46,10 @@ an error that suggests the one it most likely stands for, such as
 The plot with highlighted arrows. The attribute
 \code{metrodag_paths} holds a data frame of the paths found, whether each is
 open, whether it is causal (directed from \code{from} to \code{to}) and whether it
-was highlighted. Its attribute \code{truncated} is \code{TRUE} if the search
-stopped at \code{limit} for some pair and may have missed a path to
-highlight. Bidirected arcs drawn as hidden latent variables appear as
-\verb{<->} in the path text.
+was highlighted. Its attribute \code{truncated} is \code{TRUE} if the list stopped
+at \code{limit} for some pair and lacks some of the paths to highlight.
+Bidirected arcs drawn as hidden latent variables appear as \verb{<->} in the
+path text.
 }
 \description{
 Finds the paths between two sets of variables with DAGitty, given the
@@ -61,6 +59,11 @@ labels are unchanged; only the arrows' colour, width or linetype change,
 exactly as with \code{edge_style}. Requires the optional dagitty package.
 }
 \details{
+A dense graph can have millions of paths, most of them closed. If there are
+more than \code{limit} between two nodes, metrodag looks for the chosen kind of
+path alone, by the same rules as DAGitty, and still highlights every arrow
+on one. The table of paths then holds only that kind, the shortest first.
+
 A valid adjustment set must close every biasing path, but closing them is
 not enough: adjusting for a mediator, or for a descendant of a mediator or
 of the outcome, can bias the total effect without opening any biasing
