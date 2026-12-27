@@ -156,8 +156,7 @@ test_that("a failed check prints the five shortest open paths and counts the oth
   expect_identical(utils::tail(shown(many), 1L), "  and at least 95 more")
   # A search that runs out of steps may have missed some.
   graph <- igraph::graph_from_data_frame(data.frame(from = c("C", "C", "D", "D"), to = c("X", "Y", "X", "Y")))
-  search <- function(...) .metro_open_biasing_paths(.metro_causal_paths(graph, "X", "Y"),
-    collider = logical(4L), free = !logical(4L), ...)
+  search <- function(...) .metro_list_paths(.metro_path_moves(graph, "X", "Y", "biasing"), limit = 100L, ...)
   expect_length(search()$paths, 2L)
   expect_false(search()$truncated)
   expect_true(search(work = 1L)$truncated)
@@ -172,10 +171,95 @@ test_that("a failed check prints the five shortest open paths and counts the oth
   # graph of 24 variables and 101 arrows none is an open biasing path.
   gaps <- c(1L, 2L, 3L, 5L, 8L)
   from <- unlist(lapply(gaps, function(gap) seq_len(24L - gap)))
-  dense <- check_metro_adjustment(data.frame(from = paste0("V", from),
-    to = paste0("V", from + rep(gaps, 24L - gaps))), exposure = "V10", outcome = "V20", adjusted = c("V3", "V5"))
+  to <- from + rep(gaps, 24L - gaps)
+  arrows <- data.frame(from = paste0("V", from), to = paste0("V", to))
+  dense <- check_metro_adjustment(arrows, exposure = "V10", outcome = "V20", adjusted = c("V3", "V5"))
   expect_false(dense$valid)
   expect_identical(dense$open_paths$path[[1L]], "V10 <- V9 -> V12 -> V20")
+  # highlight_paths() finds every arrow on such a path there, although it lists
+  # only 10,000 of the paths. No open one leads through a variable after the
+  # outcome, leaves an adjusted variable along an arrow, or starts with an arrow
+  # from the exposure, unless it is causal.
+  graph <- igraph::graph_from_data_frame(arrows)
+  nodes <- igraph::V(graph)$name
+  # A quick count settles that there are more, without dagitty's slow list.
+  for (kind in c("all", "causal"))
+    expect_identical(.metro_more_paths(.metro_path_moves(graph, "V10", "V20", kind), 10000L), kind == "all")
+  found <- .metro_paths_of_kind(graph, "V10", "V20", "biasing", c("V3", "V5"), "V10", 10000L,
+    stats::setNames(nodes, nodes))
+  expect_identical(nrow(found$paths), 10000L)
+  expect_true(all(found$paths$open) && found$truncated && found$certain)
+  expect_setequal(paste(found$arrows$from, found$arrows$to),
+    with(arrows, paste(from, to))[to <= 20L & !from %in% c(3L, 5L, 10L)])
+})
+
+test_that("the paths found in place of dagitty's list agree with dagitty", {
+  skip_if_not_installed("dagitty")
+  skip_on_cran()
+  set.seed(27)
+  # The arrows on paths given as text, such as "A -> B <- C".
+  arrows_on <- function(paths) unlist(lapply(strsplit(paths, " ", fixed = TRUE), function(path) {
+    mark <- seq.int(2L, length(path) - 1L, by = 2L)
+    ifelse(path[mark] == "->", paste(path[mark - 1L], path[mark + 1L]), paste(path[mark + 1L], path[mark - 1L]))
+  }))
+  seen <- c(cut = 0, sought = 0, conditioned = 0, none = 0)
+  for (i in seq_len(24)) {
+    nodes <- sample(LETTERS[seq_len(6L + i %% 3L)])
+    arrows <- t(utils::combn(length(nodes), 2L))
+    arrows <- arrows[stats::runif(nrow(arrows)) < 0.5, , drop = FALSE]
+    from <- nodes[arrows[, 1L]]; to <- nodes[arrows[, 2L]]
+    graph <- igraph::graph_from_data_frame(data.frame(from, to), vertices = data.frame(name = nodes))
+    # Two ends and another exposure. The ends may be conditioned on, too.
+    ends <- sample(nodes, 3L)
+    given <- setdiff(nodes[stats::runif(length(nodes)) < 0.3], ends[3L])
+    all <- dagitty::paths(dagitty::dagitty(paste("dag {", paste(c(nodes, paste(from, "->", to)), collapse = "; "), "}")),
+      ends[1L], ends[2L], Z = given, limit = 10000)
+    paths <- as.character(all$paths); open <- as.logical(unlist(all$open))
+    causal <- !grepl("<-", paths, fixed = TRUE); through <- grepl(ends[3L], paths, fixed = TRUE)
+    wanted <- list(all = rep(TRUE, length(paths)), open = open, biasing = open & !causal & !through, causal = open & causal)
+    for (kind in names(wanted)) for (limit in c(2, 10000)) {
+      expected <- paths[wanted[[kind]]]
+      found <- .metro_paths_of_kind(graph, ends[1L], ends[2L], kind, given, ends[c(1L, 3L)], limit,
+        stats::setNames(nodes, nodes))
+      size <- function(paths) lengths(strsplit(paths, " ", fixed = TRUE))
+      listed <- found$paths$path
+      # As many paths as `limit` allows, the shortest first, and in any case
+      # every arrow on one of all these paths, and no other.
+      expect_identical(
+        list(distinct = unique(listed[listed %in% expected]), size = size(listed), open = found$paths$open,
+          truncated = found$truncated, certain = found$certain,
+          arrows = sort(paste(found$arrows$from, found$arrows$to))),
+        list(distinct = listed, size = utils::head(sort(size(expected)), limit), open = open[match(listed, paths)],
+          truncated = length(expected) > limit, certain = TRUE,
+          arrows = sort(unique(as.character(arrows_on(expected))))),
+        info = sprintf("%s; %s paths from %s to %s given {%s}, limit %d", paste(from, "->", to, collapse = "; "),
+          kind, ends[1L], ends[2L], paste(given, collapse = ", "), limit))
+      seen <- seen + c(found$truncated, nrow(found$arrows) > length(unique(arrows_on(listed))),
+        any(ends %in% given), !length(expected))
+    }
+  }
+  expect_true(all(seen >= 15L))
+})
+
+test_that("highlight_paths() warns if its search ends before every arrow is settled", {
+  skip_if_not_installed("dagitty")
+  # The list stops after the paths X -> Y and X <- C -> Y. The three arrows of
+  # the longest path, X <- D -> E -> Y, are then sought.
+  edges <- data.frame(from = c("X", "C", "C", "D", "D", "E"), to = c("Y", "X", "Y", "X", "E", "Y"))
+  routes <- .metro_path_moves(igraph::graph_from_data_frame(edges), "X", "Y", "open")
+  listed <- .metro_list_paths(routes, limit = 1L)
+  expect_identical(.metro_arrows_on_paths(routes, listed, work = 1), list(arrows = 1:3, certain = FALSE))
+  settled <- .metro_arrows_on_paths(routes, listed, work = 1000)
+  expect_identical(sort(settled$arrows), 1:6)
+  expect_true(settled$certain)
+  # The warning names the pair and says whether there is anything to see.
+  p <- metro_dag(edges, exposure = "X", outcome = "Y", adjusted = c("C", "D"), labels = FALSE, legend = FALSE)
+  settle <- .metro_arrows_on_paths
+  testthat::local_mocked_bindings(.metro_arrows_on_paths = function(...) utils::modifyList(settle(...), list(certain = FALSE)))
+  expect_warning(highlight_paths(p, limit = 1),
+    "stopped at `limit` = 1 between X and Y; some open paths may not be highlighted. Increase `limit`", fixed = TRUE)
+  expect_warning(highlight_paths(p, paths = "biasing", limit = 1),
+    "stopped at `limit` = 1 between X and Y and found no open biasing paths among those listed.", fixed = TRUE)
 })
 
 test_that("the reasons for a failed check agree with dagitty on random graphs", {
@@ -245,6 +329,29 @@ test_that("the reasons for a failed check agree with dagitty on random graphs", 
   on.exit(options(old))
   layout_metro_dag(graph)
 }
+
+test_that("highlight_paths() lists all paths of a graph that has no more than `limit`", {
+  skip_if_not_installed("dagitty")
+  # A grid of 4 by 4 variables has 184 paths between opposite corners.
+  at <- expand.grid(row = 1:4, column = 1:4)
+  name <- function(row, column) paste0("V", row, column)
+  right <- at[at$column < 4L, ]; down <- at[at$row < 4L, ]
+  p <- plot_metro_dag(.dagitty_layout(data.frame(
+    from = c(name(right$row, right$column), name(down$row, down$column)),
+    to = c(name(right$row, right$column + 1L), name(down$row + 1L, down$column)))),
+    exposure = "V11", outcome = "V44", adjusted = c("V22", "V33"), labels = FALSE, legend = FALSE)
+  table <- function(limit) attr(highlight_paths(p, limit = limit), "metrodag_paths")
+  all <- table(184)
+  expect_identical(nrow(all), 184L)
+  expect_false(attr(all, "truncated"))
+  expect_identical(table(10000), all)
+  # With one path more than `limit`, only the open ones are listed.
+  expect_setequal(table(183)$path, all$path[all$open])
+  # A count that gives up early does not make the graph a dense one.
+  search <- .metro_search_paths
+  testthat::local_mocked_bindings(.metro_search_paths = function(routes, limit, work, ...) search(routes, limit, 10, ...))
+  expect_identical(table(184), all)
+})
 
 test_that("highlight_paths() names over-adjustment that the biasing view cannot show", {
   skip_if_not_installed("dagitty")

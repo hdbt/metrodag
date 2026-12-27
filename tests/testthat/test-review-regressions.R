@@ -107,12 +107,16 @@ test_that("highlight_paths reports truncation, limits and proper paths exactly",
   complete <- attr(highlight_paths(p, paths = "all", limit = 2), "metrodag_paths")
   expect_equal(nrow(complete), 2L)
   expect_false(attr(complete, "truncated"))
-  expect_warning(cut <- highlight_paths(p, paths = "all", limit = 1), "stopped at `limit` = 1")
+  # One path more shortens the table, which says so, but not the figure.
+  expect_no_warning(cut <- highlight_paths(p, paths = "all", limit = 1))
+  expect_identical(attr(cut, "metrodag_paths")$path, "X -> Y")
   expect_true(attr(attr(cut, "metrodag_paths"), "truncated"))
-  # A truncated biasing search says what it did not check, unless the set
-  # meets the adjustment criterion and so leaves no biasing path open.
+  expect_equal(nrow(attr(cut, "metrodag_edge_style")), 3L)
+  # The open biasing path is found although it is not the first of all paths.
   crude <- metro_dag(attr(p, "metrodag_layout"), unadjusted = TRUE)
-  expect_warning(highlight_paths(crude, paths = "biasing", limit = 1), "found no open biasing paths among those listed")
+  expect_no_warning(biasing <- highlight_paths(crude, paths = "biasing", limit = 1))
+  expect_identical(attr(biasing, "metrodag_paths")$path, "X <- C -> Y")
+  expect_false(attr(attr(biasing, "metrodag_paths"), "truncated"))
   expect_warning(valid <- highlight_paths(p, paths = "biasing", limit = 1),
     "^No open biasing paths found between X and Y\\.$")
   expect_false(attr(attr(valid, "metrodag_paths"), "truncated"))

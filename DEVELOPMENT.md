@@ -147,6 +147,45 @@ give it, with the CRAN page as the citation's URL. The package was retitled
 after 0.3.0, so `CITATION.cff` and the README cite 0.3.0 under the title that it
 has on CRAN and in the DOI record.
 
+## 2026-12-27 — paths in dense graphs
+
+`highlight_paths()` took the paths of the chosen kind from dagitty's list of all
+paths. A dense graph has more paths than anyone can list, most of them closed.
+In a graph of 24 variables and 101 arrows, the first 10,000 held no open biasing
+one, and the advice to raise `limit` did not help. The choices:
+
+- Up to `limit` paths, the list is still dagitty's, so tables, figures and
+  warnings stay as they were. metrodag first counts the paths itself, to spare
+  dense graphs dagitty's list. The whole call took 16 s in the graph above and
+  now takes 3 s.
+- The count, `.metro_more_paths()`, first extends paths of all lengths together,
+  which is quick if they are few. In a dense graph this can get lost in long
+  detours, so the count then starts again with the shortest paths. With the first
+  step alone it could not tell in the graph above, nor in 19 of 67 random graphs
+  of 12 to 100 variables. With both it could in all of them. It has a budget too.
+  If it ends without having found more than `limit` paths, dagitty's list decides,
+  because a graph wrongly taken for a dense one would lose the closed paths from
+  its table.
+- Beyond `limit`, `.metro_list_paths()` lists only paths of the chosen kind, the
+  shortest first. `check_metro_adjustment()` uses the same search. Up to 1,000
+  paths are extended at a time, which makes R fast enough: 10,000 open biasing
+  paths in the graph above take 0.2 s.
+- The arrows to highlight do not depend on that list. `.metro_path_moves()`
+  first leaves only arrows on a walk of the chosen kind, in the block of the
+  graph that holds a cycle through both ends. For causal paths and for all paths,
+  these are exactly the arrows wanted. For open and biasing paths, an arrow on no
+  listed path gets a search of its own. This may take exponential time, so it has
+  a budget, and a warning says if an arrow remained unsettled. That happened in
+  none of 160 views of random graphs with 20 to 100 variables and 40 to 400
+  arrows, and with `limit = 100` in 1 of 384.
+- The search agrees with dagitty: on 218 random graphs of 4 to 12 variables, for
+  all four kinds, with conditioned ends and with limits from 1 to 5 as well, and
+  on 280 of 12 to 20 variables with up to 20,000 paths each. A smaller
+  comparison is in `test-dagitty.R`.
+- The table then has no closed paths, unless `paths = "all"`. Its attribute
+  `truncated` refers to the table alone, since the figure can be complete when
+  the table is not.
+
 ## 2026-12-26 — why an adjustment set fails
 
 `check_metro_adjustment()` gave a verdict without a reason. A failed check now
@@ -157,9 +196,8 @@ that the set leaves open. The choices:
   from `.metro_adjustment_reasons()`, because `dagitty::paths()` lists closed
   paths too, in an order that puts neither open nor short ones first. In a graph
   of 24 variables and 101 arrows, its first 10,000 paths held no open biasing
-  one. The search in `.metro_open_biasing_paths()` follows open paths only. It
-  stops at 100 paths or after 20,000 steps. For 78 graphs of 20 to 100 variables
-  with 40 to 200 arrows it took 1.3 s at most.
+  one. The search follows open paths only and stops at 100 of them. It is now the
+  one described in the section above.
 - The two agree. On 922 random graphs of 3 to 11 variables, with one or two
   exposures and outcomes, there was a reason exactly when dagitty called the set
   invalid (525 times). The 1,947 open paths were those that dagitty lists as
@@ -174,8 +212,7 @@ that the set leaves open. The choices:
   ones.
 - The over-adjustment warning of `highlight_paths()` gets its reasons from the
   same helper, so it names a causal path even if the list of paths stopped at
-  `limit`. The paths that the function draws still come from dagitty, as it can
-  also show closed ones.
+  `limit`.
 
 ## 2026-12-26 — DAGitty model code without the dagitty package
 
