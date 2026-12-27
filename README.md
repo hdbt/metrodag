@@ -55,6 +55,9 @@ journal column width. The page runs the CRAN release of metrodag.
   paths it leaves open
 - **Styles**: restrained publication, monochrome and colourful metro presets,
   customised with `metro_style()` and per-arrow `edge_style`
+- **Text on Arrows**: `edge_labels` writes path coefficients, or any other text,
+  on the arrows and keeps it clear of the rest of the drawing (development
+  version)
 - **Composition**: `as_metro_grob()` combines figures with other plots, for
   example in patchwork layouts
 
@@ -291,6 +294,7 @@ save_metro_dag("fitted.pdf", fitted, width = "single")
 | Your own colours, arrowheads or legend text | `style = metro_style(exposure_fill = "#1B9E77", legend_labels = c(exposure = "Treatment"))` |
 | Dashed or emphasised arrows | `edge_style = list("U->X" = list(linetype = "dotted"), "X->M" = list(width = 0.8))` |
 | Explain an arrow convention in the legend | `edge_legend = c(dotted = "Assumed, uncertain")` |
+| Write path coefficients or other text on the arrows (development version) | `edge_labels = c("X->M" = "0.42", "M->Y" = "0.31")` |
 | Mark selection (e.g. hospital admission) | `selected = "P"` |
 | Draw model code from dagitty.net (development version) | `metro_dag('dag { X [exposure]; X -> Y }')`, or `metro_dag(readLines("model.txt"))` for a file |
 | Draw DAGitty `A <-> B` arcs | `metro_dag(dag, bidirected = "latent")` |

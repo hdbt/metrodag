@@ -147,6 +147,50 @@ give it, with the CRAN page as the citation's URL. The package was retitled
 after 0.3.0, so `CITATION.cff` and the README cite 0.3.0 under the title that it
 has on CRAN and in the DOI record.
 
+## 2026-12-27 — text on arrows
+
+Path diagrams give a coefficient or a letter for each arrow, and metrodag had no
+way to write one. `edge_labels` does, on the layout as it is. The choices:
+
+- Text is placed last, around arrows, stations and labels that already have
+  their places, so the figure is the same with and without it. It stands on the
+  line of its arrow, which stops on both sides of it. A filled box behind the
+  text would hide other arrows and show on a transparent background.
+- `.metro_place_edge_labels()` tries a place every half millimetre along each
+  arrow and takes the cheapest one that is clear: the middle of a long level
+  piece of line, away from bends. The texts with the fewest free places choose
+  first. In the figures below, the few texts that lack a place only because of
+  other texts all stand where more texts lack one anyway, so there is no search
+  over all of them together.
+- A text without room on its line may stand beside it. That is why all 14
+  figures of the letters fit at 140 mm, not only 10. Its own line must then be
+  the nearest to the middle of the text, and the text must touch it: beside a
+  short diagonal, a long text could otherwise stand next to another arrow and be
+  read as the text of that one.
+- Signs always stand beside the line. On it, a minus looks like a piece of the
+  line. For the same reason the gap in a dashed line is wider than the spaces
+  between its dashes.
+- A text without a clear place stops an export (`edge_label_room`), like a label
+  at the wrong station. In a warning it would be overlooked, and a number at the
+  wrong arrow is a wrong result.
+- The size that the message gives allows for the ends of an arrow, which stay as
+  far from their stations in a larger figure. Without that it was up to 3.7 times
+  the smallest width below that works. Now it is 0.8 to 1.24 times that width,
+  for letters and numbers.
+- Numbers are refused unless they are given as text. `as.character(-0.10)` is
+  "-0.1", and only the author knows how many digits the estimates deserve.
+
+The number of 14 DAGs, with 4 to 17 arrows, in which every arrow has room for
+its text:
+
+| Text on every arrow | 85 mm | 100 | 120 | 140 | 160 | 180 | 210 |
+|---|---|---|---|---|---|---|---|
+| a letter | 4 | 6 | 11 | 14 | 14 | 14 | 14 |
+| a sign, beside the line | 4 | 5 | 8 | 12 | 13 | 14 | 14 |
+| −0.42 | 2 | 3 | 5 | 8 | 10 | 14 | 14 |
+| −0.42 (−0.50, −0.34) | 0 | 0 | 1 | 1 | 4 | 4 | 8 |
+| the same on two lines | 0 | 0 | 1 | 2 | 4 | 4 | 7 |
+
 ## 2026-12-27 — paths in dense graphs
 
 `highlight_paths()` took the paths of the chosen kind from dagitty's list of all

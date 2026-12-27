@@ -312,8 +312,9 @@
 #' Finds drawing settings with which a finished figure fits a given width, and
 #' returns the figure with them. It changes one setting after another and
 #' draws each version privately, as [save_metro_dag()] would export it, until
-#' every arrow and station fits, no label meets anything else and no
-#' arrowheads overlap. The layout stays as it is.
+#' every arrow and station fits, no label meets anything else, the text on
+#' every arrow (`edge_labels`) has a clear place, and no arrowheads overlap.
+#' The layout stays as it is.
 #'
 #' @details
 #' The versions come in the order of what they cost the reader:
@@ -431,7 +432,10 @@ fit_metro_dag <- function(plot, width, height = NULL, units = "mm", device = "pd
   coded <- if (labelled && !has_codes) .metro_plot_codes(panels[[1L]], codes)
   wider <- if (isTRUE(config$rows) && all(vapply(panels, .metro_own_coordinates, logical(1))))
     sort(unique(row_spacing[row_spacing > config$row_spacing]))
-  smaller <- if (labelled || !is.null(config$rank_header))
+  # The panels of a comparison have the same labels, but their own text on
+  # arrows.
+  lettered <- any(vapply(panels, function(p) any(nzchar(.metro_layer_params(p)$edges$label)), logical(1)))
+  smaller <- if (labelled || lettered || !is.null(config$rank_header))
     sort(unique(label_size[label_size < config$label_size]), decreasing = TRUE)
   values <- list(ncol = if (comparison) rev(seq_len(plot$ncol)) else NA,
     row_spacing = c(config$row_spacing, wider), label_size = c(config$label_size, smaller),

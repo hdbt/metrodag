@@ -170,8 +170,8 @@
   invisible(TRUE)
 }
 
-# Node identifiers as node names, for graph inputs and for the role and
-# edge_style arguments that name nodes. as.character() writes the number
+# Node identifiers as node names, for graph inputs and for the role, edge_style
+# and edge_labels arguments that name nodes. as.character() writes the number
 # 100000 as "1e+05", so whole numbers below 2^53, which doubles hold exactly,
 # are written in full. Other numbers, zero (sprintf() writes -0 as "-0") and
 # classed values such as dates are written as as.character() writes them.

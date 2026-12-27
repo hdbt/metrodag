@@ -260,6 +260,9 @@ metro_dag(sel_edges[1:5, ], labels = sel_labels[c("C", "X", "M", "Y")], exposure
   edge_legend = c(dotted = "Assumed, uncertain"))
 ```
 
+`edge_labels` writes text on the arrows, such as path coefficients; see
+[Write on the arrows](publication.html#write-on-the-arrows).
+
 ## Starting from DAGitty
 
 Pass DAGitty's model code to `metro_dag()` as text: the code that

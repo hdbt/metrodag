@@ -22,7 +22,8 @@ computed in advance.}
 
 \item{views}{A non-empty list of named argument lists. Each view can set
 \code{exposure}, \code{outcome}, \code{adjusted}, \code{unobserved}, \code{selected}, \code{unadjusted},
-and \code{estimand}.
+and \code{estimand}, and \code{edge_labels} for the text on the arrows of its panel,
+such as the estimates of that analysis, in place of any given for all.
 List names become panel titles when a view has no supplied or inherited
 estimand label. An explicit NULL estimand clears the title.}
 
@@ -42,8 +43,9 @@ rather than inside individual \code{views}.}
 \code{ordering}, \code{sweeps}, \code{align}, \code{bidirected}, \code{like}; see
 \code{\link[=layout_metro_dag]{layout_metro_dag()}}) and
 shared appearance arguments for \code{\link[=plot_metro_dag]{plot_metro_dag()}}, including \code{style},
-\code{family}, \code{label_size}, \code{label_nudge}, \code{rank_labels}, \code{row_spacing} and
-\code{codes}, whose key is drawn once, below the shared legend.
+\code{family}, \code{label_size}, \code{label_nudge}, \code{rank_labels}, \code{row_spacing},
+\code{edge_labels} and \code{codes}, whose key is drawn once, below the shared
+legend.
 Analysis arguments belong to the views. The panels never draw their own
 legends; use \code{legend} for the shared one.}
 

@@ -1720,13 +1720,14 @@ makeContent.metrodag_grob <- function(x)
   # A device without font fallback may draw characters outside Latin-1
   # wrongly: labels, rank headers and the text that ggplot2 draws around the
   # panel (titles, legend entries), given by .metro_configure_gtable(), each
-  # in its own font. Labels are drawn here, in metrodag's font. Without the
-  # final theme, as in a patchwork, gridExtra or cowplot composition or a
-  # bare ggplotGrob(), the font of the headers is not known: they are given
-  # the family "", which .metro_font_glyphs() does not check.
+  # in its own font. The labels of stations and the text on arrows are drawn
+  # here, in metrodag's font. Without the final theme, as in a patchwork,
+  # gridExtra or cowplot composition or a bare ggplotGrob(), the font of the
+  # headers is not known: they are given the family "", which
+  # .metro_font_glyphs() does not check.
   # gpar fields are read with `[[`, as `$` matches names partially.
   header_family <- if (is.null(text)) "" else gp_header[["fontfamily"]]
-  runs <- rbind(.metro_text_runs(n$label, gp_text[["fontfamily"]], gp_text[["font"]]),
+  runs <- rbind(.metro_text_runs(c(n$label, unique(e$label)), gp_text[["fontfamily"]], gp_text[["font"]]),
     if (!isTRUE(text$blank)) .metro_text_runs(x$headers$label, header_family, gp_header[["font"]]),
     cfg$figure_text)
   # An export stops only for a character that is certainly lost.
@@ -1853,7 +1854,15 @@ makeContent.metrodag_grob <- function(x)
   }
   ports <- if (cfg$arrows) .station_ports(n, e, radius, stroke / 2 + 0.35, arrow_lengths,
     style$arrow_angle, arrival_shape) else .station_ports(n, e, radius, stroke / 2 + 0.35)
-  drawn_edges <- 0L; drawn_routes <- list(); drawn_paths <- list(); wide <- list()
+  drawn_edges <- 0L; drawn_routes <- list(); drawn_paths <- list(); wide <- list(); lettered <- list()
+  # The line of an arrow, which stops on both sides of its text (`gap`).
+  line_grob <- function(xy, gp, gap = NULL) {
+    if (is.null(gap)) return(grid::polylineGrob(mm(xy[, 1L]), mm(xy[, 2L]), gp = gp))
+    pieces <- .metro_cut_path(xy, gap)
+    if (!length(pieces)) return(grid::nullGrob())
+    xy <- do.call(rbind, pieces)
+    grid::polylineGrob(mm(xy[, 1L]), mm(xy[, 2L]), id.lengths = vapply(pieces, nrow, integer(1)), gp = gp)
+  }
   # Stations that overlap, reported once the arrows and labels are placed.
   pairs <- .station_overlap_pairs(n, radius, stroke / 2)
   for (id in edge_ids) {
@@ -1967,7 +1976,9 @@ makeContent.metrodag_grob <- function(x)
       x = head(points[, 1L], -1L), y = head(points[, 2L], -1L),
       xend = tail(points[, 1L], -1L), yend = tail(points[, 2L], -1L))
     label_routes[[length(label_routes) + 1L]] <- segments(xy)
-    drawn_paths[[length(drawn_paths) + 1L]] <- list(xy = xy, width = edge_width)
+    path <- length(drawn_paths) + 1L
+    drawn_paths[[path]] <- list(xy = xy, width = edge_width,
+      head = if (!is.null(triangle)) length(drawn_heads) + 1L)
     if (!is.null(triangle)) {
       label_routes[[length(label_routes) + 1L]] <- segments(rbind(triangle, triangle[1L, ]))
       label_heads[[length(label_heads) + 1L]] <- list(edge_id = id, triangle = triangle,
@@ -1982,12 +1993,13 @@ makeContent.metrodag_grob <- function(x)
       lineend = "round", linejoin = "round")
     arrowhead <- grid::gpar(col = z$colour[1L], fill = z$colour[1L], lwd = .metro_lwd(head_width),
       linejoin = "round")
+    slot <- length(children) + 1L
     if (!is.null(triangle) && edge_width > head_width) {
       # A wide arrow is drawn once the labels are placed, with the head it has
       # room for (see `wide` below), in its place in the painting order.
       wide[[length(wide) + 1L]] <- list(id = id, from = from, to = to, xy = xy,
-        length = arrow_length, width = edge_width, slot = length(children) + 1L,
-        head = length(arrowheads) + 1L, drawn = length(drawn_heads), path = length(drawn_paths),
+        length = arrow_length, width = edge_width, slot = slot,
+        head = length(arrowheads) + 1L, drawn = length(drawn_heads), path = path,
         gp = list(casing = casing, shaft = shaft, head = arrowhead))
       if (style$casing_width > 0) add(grid::nullGrob())
       add(grid::nullGrob())
@@ -1995,11 +2007,16 @@ makeContent.metrodag_grob <- function(x)
     } else {
       # Keep crossing casings interleaved with the shafts, but paint all heads
       # afterwards so a later casing cannot erase an earlier edge's direction.
-      if (style$casing_width > 0) add(grid::polylineGrob(mm(xy[, 1L]), mm(xy[, 2L]), gp = casing))
-      add(grid::polylineGrob(mm(xy[, 1L]), mm(xy[, 2L]), gp = shaft))
+      if (style$casing_width > 0) add(line_grob(xy, casing))
+      add(line_grob(xy, shaft))
       if (!is.null(triangle)) arrowheads[[length(arrowheads) + 1L]] <- grid::polygonGrob(
         mm(triangle[, 1L]), mm(triangle[, 2L]), gp = arrowhead)
     }
+    # The line of an arrow with text is painted again, with a gap, once the
+    # text has its place (see `edge_text` below).
+    if (!is.null(z$label) && nzchar(z$label[1L])) lettered[[length(lettered) + 1L]] <- list(
+      id = id, from = z$from[1L], to = z$to[1L], label = z$label[1L], path = path, slot = slot,
+      gp = list(casing = casing, shaft = shaft))
     drawn_edges <- drawn_edges + 1L
     drawn_routes[[length(drawn_routes) + 1L]] <- data.frame(from = z$from[1L], to = z$to[1L],
       point = seq_len(nrow(xy)), x = xy[, 1L], y = xy[, 2L])
@@ -2036,11 +2053,31 @@ makeContent.metrodag_grob <- function(x)
   lengths <- .metro_wide_head_lengths(wide, drawn_heads, drawn_paths, label_boxes, n, radius,
     stroke / 2, bounds, cfg$line_width, style$arrow_angle)
   half <- style$arrow_angle * pi / 180
+  painted <- lapply(drawn_heads, function(head) head$triangle)
+  for (k in seq_along(wide)) painted[[wide[[k]]$drawn]] <- .metro_arrow_triangle(wide[[k]]$xy, lengths[k],
+    style$arrow_angle)
+  # Text on arrows is placed around everything else that is drawn. `gaps` has
+  # the box in which the line of each arrow stops for its text, if any.
+  gp_edge_text <- gp_text
+  gp_edge_text$fontsize <- .metro_edge_label_size(cfg$label_size) * 72.27 / 25.4
+  arrows <- lapply(drawn_paths, function(path) if (is.null(path$head)) path else
+    list(xy = path$xy, width = path$width, head = painted[[path$head]], outline = drawn_heads[[path$head]]$width))
+  edge_text <- .metro_lay_edge_labels(lettered, gp_edge_text, arrows, n, radius + stroke / 2, label_boxes,
+    bounds)
+  gaps <- vector("list", length(drawn_paths))
+  for (i in seq_along(lettered)) if (!edge_text$beside[i]) {
+    arrow <- lettered[[i]]
+    gap <- gaps[[arrow$path]] <- .metro_edge_label_boxes(edge_text[i, ], gap = TRUE)[1L, ]
+    xy <- drawn_paths[[arrow$path]]$xy
+    if (style$casing_width > 0) children[[arrow$slot]] <- line_grob(xy, arrow$gp$casing, gap)
+    children[[arrow$slot + (style$casing_width > 0)]] <- line_grob(xy, arrow$gp$shaft, gap)
+  }
   for (k in seq_along(wide)) {
     arrow <- wide[[k]]
-    triangle <- .metro_arrow_triangle(arrow$xy, lengths[k], style$arrow_angle)
+    triangle <- painted[[arrow$drawn]]
     trimmed <- .trim_polyline(arrow$xy, 0, lengths[k] * cos(half))
-    line <- function(gp) grid::polylineGrob(mm(trimmed[, 1L]), mm(trimmed[, 2L]), gp = gp)
+    gap <- gaps[[arrow$path]]
+    line <- function(gp) line_grob(trimmed, gp, gap)
     # The round end of the shaft is a disc as wide as the shaft, centred on
     # the head's base. Where the outlined head is too short to cover it, the
     # disc would show beside the head, so the shaft and its casing end flat
@@ -2056,9 +2093,9 @@ makeContent.metrodag_grob <- function(x)
       line <- function(gp) {
         butt <- gp
         butt$lineend <- "butt"
-        flat <- grid::polylineGrob(mm(end$flat[, 1L]), mm(end$flat[, 2L]), gp = butt)
+        flat <- line_grob(end$flat, butt, gap)
         if (is.null(end$round)) return(flat)
-        grid::grobTree(grid::polylineGrob(mm(end$round[, 1L]), mm(end$round[, 2L]), gp = gp), flat)
+        grid::grobTree(line_grob(end$round, gp, gap), flat)
       }
     }
     if (style$casing_width > 0) children[[arrow$slot]] <- line(arrow$gp$casing)
@@ -2086,6 +2123,19 @@ makeContent.metrodag_grob <- function(x)
   active <- which(!is.na(placement$boxes[, 1L]))
   boxes <- placement$boxes[active, , drop = FALSE]
   label_nodes <- n$node[active]
+  # Text on an arrow that would meet something else could be read as the text
+  # of another arrow, or hide where one runs, so an export refuses it.
+  cramped <- edge_text[which(edge_text$crowding > 1), ]
+  if (length(cramped$id)) {
+    arrows <- .metro_quote_list(.metro_arrow_text(cramped$from, cramped$to), quote = "", distinct = FALSE)
+    advice <- .metro_edge_label_advice(cfg)
+    growth <- max(cramped$crowding)
+    report("edge_label_room", .metro_export_severity(cfg), sprintf("%s at this size. %s%s",
+      if (nrow(cramped) == 1L) sprintf("Arrow %s has no clear place for its text", arrows) else
+        sprintf("%d arrows have no clear place for their text (%s)", nrow(cramped), arrows),
+      size_advice(if (growth <= 10) growth else NA_real_), advice), from = cramped$from, to = cramped$to,
+      suggestion = paste0("Increase ", .metro_export_dimension(cfg), advice))
+  }
   collision <- matrix(integer(), ncol = 2L)
   if (nrow(boxes) > 1L) for (i in seq_len(nrow(boxes) - 1L)) {
     j <- seq.int(i + 1L, nrow(boxes))
@@ -2193,6 +2243,8 @@ makeContent.metrodag_grob <- function(x)
     center <- placement$centers[i, ]
     add(grid::editGrob(texts[[i]], x = mm(center[1L]), y = mm(center[2L])))
   }
+  for (i in seq_along(lettered)) add(grid::textGrob(edge_text$label[i], mm(edge_text$x[i]),
+    mm(edge_text$y[i] + edge_text$shift[i]), gp = gp_edge_text))
   # A drawing that on_error = "warn" let through says so in the figure itself,
   # printed or exported: an arrow left out would otherwise read as "no direct
   # effect", and no warning stays with a saved file, a knitr figure or a
@@ -2205,7 +2257,7 @@ makeContent.metrodag_grob <- function(x)
     length(edge_ids) - drawn_edges, sum(outside_nodes), length(unique(c(pairs))), tolerant)
   if (!is.null(stamp)) {
     covers <- function(box) c(length(.metro_label_station_hits(n, box, radius, stroke / 2)),
-      sum(.box_overlap(box, boxes) > 0),
+      sum(.box_overlap(box, rbind(boxes, .metro_edge_label_boxes(edge_text))) > 0),
       length(.metro_label_edge_hits(label_edges, box, cfg$line_width, label_heads)))
     add(.metro_stamp_grob(stamp, bounds, covers, grid::gpar(fontsize = 7,
       fontfamily = cfg$family, fontface = "bold", lineheight = cfg$text_options$lineheight,
@@ -2238,13 +2290,13 @@ makeContent.metrodag_grob <- function(x)
     placement$centers[, 2L] - sizes[, 2L] / 2, placement$centers[, 2L] + sizes[, 2L] / 2)
   rownames(labels) <- n$node
   .metro_record_drawing(cfg, n, radius, stroke / 2, label_edges, label_heads, labels[active, , drop = FALSE],
-    c(width, height))
+    c(width, height), edge_text)
   if (!is.null(cfg$diagnostic_state))
     cfg$diagnostic_state$routes[[cfg$diagnostic_panel]] <-
       cbind(panel = rep(as.character(cfg$diagnostic_panel), nrow(routes)), routes)
   x$diagnostics <- list(drawn_edges = drawn_edges, label_boxes = placement$boxes,
     label_centers = placement$centers, label_bounds = bounds, nodes = n[, c("node", "x", "y")],
-    routes = routes)
+    routes = routes, edge_labels = edge_text)
   grid::setChildren(x, do.call(grid::gList, children))
 }
 

@@ -102,6 +102,43 @@ metro_dag(fixed, labels = display_labels,
 Add `edge_legend = c(dotted = "Assumed, uncertain")` to explain a linetype in
 the legend, or describe the convention in the figure caption.
 
+### Write on the arrows
+
+`edge_labels` writes your own text on named arrows, such as the path
+coefficients of a fitted model. Give it a table with the columns `from`, `to`
+and `label`, or a named vector such as `c("X->M" = "0.62", "M->Y" = "0.35")`:
+
+```{r edge-labels, fig.cap="Invented standardised coefficients on the arrows of the smoking DAG.", fig.alt="The smoking DAG with a number on each arrow: -0.21 from socioeconomic background to cigarettes per day, -0.10 from socioeconomic background to lung cancer, 0.62 from cigarettes per day to tar deposits, 0.08 from cigarettes per day to lung cancer and 0.35 from tar deposits to lung cancer."}
+paths <- data.frame(
+  from     = c("C", "C", "X", "X", "M"),
+  to       = c("X", "Y", "M", "Y", "Y"),
+  estimate = c(-0.21, -0.10, 0.62, 0.08, 0.35)
+)
+paths$label <- formatC(paths$estimate, format = "f", digits = 2)
+metro_dag(fixed, labels = display_labels, edge_labels = paths)
+```
+
+metrodag draws the text as you give it. It neither computes nor checks the
+numbers, so say in the caption what they are and how they were estimated.
+Numbers must be given as text, because only you know how many digits to show;
+`formatC()` keeps their last zeros. It writes a hyphen for the minus sign, which
+`sub("-", "\u2212", paths$label)` replaces.
+
+The text moves nothing: stations, arrows and labels stay where they are without
+it. The line of an arrow stops on both sides of its text, and text that has too
+little room on the line stands beside it. A sign such as `"+"` or `"-"` always
+stands beside the line, where a minus cannot be taken for a piece of it. In
+`compare_metro_dags()`, each view can have its own `edge_labels`, such as the
+estimates of that analysis.
+
+In a narrow figure, an arrow may have no place where its text is clear of other
+arrows, stations, labels and text. The export then stops and names the arrow.
+Increase the width, spread the rows with `row_spacing`, or shorten the text. A
+letter that a table or the caption explains needs the least room: in 14 DAGs
+with 4 to 17 arrows, a letter fitted on every arrow from a width of 140 mm on,
+and a number such as -0.42 from 180 mm on. At 120 mm, letters fitted on every
+arrow of 11 of them, and numbers on every arrow of 5.
+
 ### Distinguish roles without colour
 
 In greyscale print, exposure and outcome should differ by shape as well as
@@ -471,7 +508,7 @@ dotted <- metro_dag(fixed, labels = display_labels,
 diagnose_metro_dag(dotted, width = "single")$ok
 ```
 
-Four more problems stop an export, because a figure that has them can look
+Five more problems stop an export, because a figure that has them can look
 finished and still mislead its readers:
 
 - a label nearer another station than its own, which names the wrong variable
@@ -484,6 +521,10 @@ finished and still mislead its readers:
   there (`edge_touch`). It happens in figures that are small for their DAG.
   Spread the rows with `row_spacing`, export at a larger width, or reduce
   `node_size`.
+- text on an arrow that has no place clear of other arrows, stations, labels
+  and text, so that it could be read as the text of another arrow
+  (`edge_label_room`). Export at a larger width, spread the rows with
+  `row_spacing`, or shorten the text.
 - a character that the device is certain to lose, such as one that the font
   lacks (`text_glyph`; see "Export at the intended dimensions" above).
 - a legend that covers a station, label or arrow (`legend_overlap`). metrodag
@@ -492,7 +533,7 @@ finished and still mislead its readers:
   it to free room, or draw it below the panel with
   `ggplot2::theme(legend.position = "bottom")`.
 
-Printing only warns about text off the page and about these four, so that a
+Printing only warns about text off the page and about these five, so that a
 small preview pane still shows the figure. While drafting in a small preview
 pane, `on_error = "warn"` draws what fits and reports the problems once instead
 of stopping. `save_metro_dag()` still refuses to write such a figure unless it
@@ -545,7 +586,7 @@ composition.
 `issues` table identifies affected nodes or arrows and, for comparisons, panel
 numbers. Use the same width, height, font, and format as the final export.
 Each issue has a `type`, which `?diagnose_metro_dag` describes in full. The
-types in the first ten rows below are errors, which stop an export, and those
+types in the first eleven rows below are errors, which stop an export, and those
 in the next nine are warnings (`label_association` and `text_glyph` can be
 either); the last three rows have no issue type of their own.
 
@@ -557,6 +598,7 @@ either); the last three rows have no issue type of their own.
 | Comparison panels are too narrow to draw | `comparison_narrow` | Increase the width, or use fewer columns with `ncol` |
 | A legend, rank header, title or label runs off the page | `text_bounds` | Widen the figure for text off the left or right edge, or make it taller for text off the top or bottom (an automatic height grows with the width, up to 220 mm); shorten the text; or, with an automatic height, move a side legend below the drawing |
 | A label is nearer another station than its own | `label_association` | Export at `report$min_size`, spread the rows with `row_spacing`, shorten the label, or draw `codes` with a key |
+| Text on an arrow has no clear place | `edge_label_room` | Export at `report$min_size`, spread the rows with `row_spacing`, or shorten the text |
 | A legend covers part of the drawing | `legend_overlap` | Move the legend to free room, or draw it below the panel with `ggplot2::theme(legend.position = "bottom")` |
 | The font lacks some characters, such as subscript digits | `text_glyph` | Save as SVG with svglite or as PNG with ragg, or choose a `family` whose font has them |
 | A custom layout has a collapsed route | `edge_zero_length` | Recompute the layout from the graph |

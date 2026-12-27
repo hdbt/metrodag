@@ -163,14 +163,15 @@
 
 # The alt text that plot_metro_dag() gives a plot (ggplot2::labs(alt = )),
 # which ggplot2::get_alt_text() returns: the numbers of variables and arrows,
-# and the roles of the analysis, by display label as the adjustment subtitle
-# names them. It restates what the caller gave and infers nothing. Each role
-# names at most five variables and counts the others, and a long label is
-# cut, so that the text stays short enough to be read aloud. Shiny's
+# the roles of the analysis, by display label as the adjustment subtitle names
+# them, and the text on arrows (`edge_text`, from .metro_edge_label_table()).
+# It restates what the caller gave and infers nothing. Each role names at most
+# five variables and counts the others, as does the text on arrows, and a long
+# label is cut, so that the text stays short enough to be read aloud. Shiny's
 # renderPlot() does not read it: Shiny takes alt text only from what its own
 # print.ggplot() returns, and print.metrodag_plot() is used instead, so an
 # app passes the text as renderPlot(alt = ).
-.metro_alt_text <- function(layout) {
+.metro_alt_text <- function(layout, edge_text = NULL) {
   graph <- layout$graph
   analysis <- layout$analysis
   nm <- igraph::V(graph)$name
@@ -194,17 +195,21 @@
   # A list that already ends a sentence, with a cut label's "..." or a label's
   # own full stop, ellipsis, question or exclamation mark, takes no full stop.
   ends <- paste0("[.!?", intToUtf8(c(0x2026, 0x3002, 0xff01, 0xff1f)), "]$")
-  role <- function(label, nodes) if (length(nodes)) {
-    x <- .metro_quote_list(shown[nodes], quote = "", distinct = FALSE)
+  sentence <- function(label, items) if (length(items)) {
+    x <- .metro_quote_list(items, quote = "", distinct = FALSE)
     paste0(label, ": ", x, if (grepl(ends, x)) "" else ".")
   }
+  role <- function(label, nodes) sentence(label, shown[nodes])
   plural <- function(word, nodes) if (length(nodes) > 1L) paste0(word, "s") else word
   adjusted <- if (isTRUE(analysis$adjustment_specified) && !length(analysis$adjusted))
     "Unadjusted: no covariates." else role("Adjusted for", analysis$adjusted)
   paste(c(paste0(text, "."), role(plural("Exposure", analysis$exposure), analysis$exposure),
     role(plural("Outcome", analysis$outcome), analysis$outcome), adjusted,
     role("Unobserved", setdiff(analysis$unobserved, hidden)),
-    role("Selected (conditioned on)", analysis$selected)), collapse = " ")
+    role("Selected (conditioned on)", analysis$selected),
+    if (!is.null(edge_text)) sentence("Text on arrows", sprintf("%s from %s to %s",
+      vapply(.metro_one_line(edge_text$label), .metro_alt_label, character(1), USE.NAMES = FALSE),
+      shown[edge_text$from], shown[edge_text$to]))), collapse = " ")
 }
 
 # A display label in alt text: at most `width` characters, cut after a word

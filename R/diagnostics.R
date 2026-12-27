@@ -4,19 +4,21 @@
 .metro_issue_types <- c(
   "station_overlap", "station_bounds", "edge_zero_length", "edge_short", "edge_station", "edge_touch",
   "edge_endpoint", "edge_bounds", "comparison_narrow", "render_error", "arrowhead_overlap",
-  "label_overlap", "label_route", "label_station", "label_bounds", "label_association",
+  "label_overlap", "label_route", "label_station", "label_bounds", "label_association", "edge_label_room",
   "legend_overlap", "rank_header_overlap", "codes_dropped", "text_bounds", "text_glyph", "render_warning")
 
 # The error types that a larger figure can clear, as their suggestions say.
 # Text off the page clears in a wider figure where it runs off the left or
 # right edge, and in a taller one where it runs off the top or bottom.
 .metro_size_issue_types <- c("station_overlap", "station_bounds", "edge_short", "edge_station", "edge_touch",
-  "edge_endpoint", "edge_bounds", "comparison_narrow", "text_bounds", "label_association", "legend_overlap")
+  "edge_endpoint", "edge_bounds", "comparison_narrow", "text_bounds", "label_association", "edge_label_room",
+  "legend_overlap")
 
 # The error types of a drawing that leaves nothing out: with
 # on_error = "warn" the figure is drawn as it is, and is not marked. They
 # are in the order in which a condition names them (.metro_worst_first()).
-.metro_drawn_issue_types <- c("label_association", "edge_touch", "legend_overlap", "text_glyph", "text_bounds")
+.metro_drawn_issue_types <- c("label_association", "edge_touch", "edge_label_room", "legend_overlap",
+  "text_glyph", "text_bounds")
 
 # `issues` with the worst problems first, as the message of a condition gives
 # the first one in full: arrows and stations that are left out or merged and
@@ -366,12 +368,12 @@
 }
 
 # The number of problems among the `issues` of a figure. A label near several
-# stations, an arrow that touches several, and a legend over several arrows
-# have a row for each of them, but are one problem: the message says how many
-# labels it affects, which stations the arrow touches, or what the legend
-# covers.
+# stations, an arrow that touches several, arrows without room for their text,
+# and a legend over several arrows have a row for each of them, but are one
+# problem: the message says how many labels it affects, which stations the
+# arrow touches, which arrows have no room, or what the legend covers.
 .metro_count_problems <- function(issues) {
-  once <- issues$type %in% c("label_association", "edge_touch", "legend_overlap")
+  once <- issues$type %in% c("label_association", "edge_touch", "edge_label_room", "legend_overlap")
   sum(!once) + nrow(unique(issues[once, c("panel", "message")]))
 }
 
@@ -407,8 +409,9 @@
   if (!nrow(errors)) return(invisible(NULL))
   strict <- any(errors$panel %in% state$strict) || (anyNA(errors$panel) && length(state$strict) > 0L)
   stops <- strict && !nested
-  # Labels, legends and other text are drawn as they are, and so is an arrow
-  # that touches a station; only other arrows, and stations, are left out.
+  # Labels, legends and other text are drawn as they are, and so are an arrow
+  # that touches a station and the text of an arrow; only other arrows, and
+  # stations, are left out.
   drawn <- errors$type %in% .metro_drawn_issue_types
   text <- all(errors$type[drawn] == "text_bounds")
   message <- .metro_issue_summary(errors, "drawing problem", if (stops) "" else paste0("; the figure was drawn ",
@@ -423,8 +426,8 @@
   # need not clear problems of labels, legends and other text.
   note <- !is.null(limited) && .metro_height_helps(errors, state)
   if (!note && !is.null(state$min_size) && .metro_count_problems(errors) > 1L) message <- paste0(message,
-    if (any(drawn & errors$type != "edge_touch")) " Altogether its arrows and stations need about " else
-      " Altogether the figure needs about ",
+    if (any(drawn & !errors$type %in% c("edge_touch", "edge_label_room")))
+      " Altogether its arrows and stations need about " else " Altogether the figure needs about ",
     .metro_size_text(state$min_size, units), " at these sizes.")
   if (note) message <- paste(message, .metro_height_note(limited, state$min_size))
   if (any(errors$type %in% .metro_size_issue_types)) message <- paste0(message, hint)
@@ -448,10 +451,11 @@
 # runs off the left or right edge, and the height that the panels estimate
 # is the one their arrows and stations need, not the one their text needs.
 # No size gives a font a character, and a legend inside the panel may cover a
-# larger drawing too. Labels at the wrong station have more room in the
-# taller figure that the arrows and stations need, so they do not count.
+# larger drawing too. Labels at the wrong station and the text of arrows have
+# more room in the taller figure that the arrows and stations need, so they do
+# not count.
 .metro_height_helps <- function(issues, state) {
-  errors <- setdiff(issues$type[issues$severity == "error"], "label_association")
+  errors <- setdiff(issues$type[issues$severity == "error"], c("label_association", "edge_label_room"))
   if (any(c("text_bounds", "text_glyph", "legend_overlap") %in% errors)) return(FALSE)
   "height" %in% names(state$min_size) || (length(errors) > 0L && !isTRUE(state$coincident) &&
     all(errors %in% c("edge_short", "edge_station", "edge_touch", "edge_endpoint", "station_overlap")))
@@ -595,10 +599,10 @@
 #'
 #' Renders a figure privately on the device that [save_metro_dag()] would use,
 #' at its intended size, and collects station, edge and label conflicts,
-#' geometry outside the visible figure or clipped panel, legends that cover
-#' the drawing, and text that runs off the page or that the device cannot
-#' draw. No file is saved or replaced. This is a rendering check, not a
-#' causal identification check.
+#' text on arrows that has no clear place, geometry outside the visible figure
+#' or clipped panel, legends that cover the drawing, and text that runs off
+#' the page or that the device cannot draw. No file is saved or replaced. This
+#' is a rendering check, not a causal identification check.
 #'
 #' @details
 #' Label checks use the final trimmed attachments,
@@ -629,12 +633,13 @@
 #' for `text_bounds`, where it names the width for text off the left or right
 #' edge and the height for text off the top or bottom. In a comparison whose
 #' panels would be at least 10% wider in fewer columns, at the same export
-#' width, the message and `suggestion` of the `label_` types also give that
-#' number of columns as `ncol`. Where the width limits a left-to-right or
-#' right-to-left drawing and the figure can be taller, they also suggest a
-#' `row_spacing` for [plot_metro_dag()], as those of `edge_station` and
-#' `edge_touch` do if it clears the stations named. [fit_metro_dag()] tries
-#' these and other settings in turn until a figure fits its width.
+#' width, the message and `suggestion` of the `label_` types and of
+#' `edge_label_room` also give that number of columns as `ncol`. Where the
+#' width limits a left-to-right or right-to-left drawing and the figure can be
+#' taller, they also suggest a `row_spacing` for [plot_metro_dag()], as those
+#' of `edge_station` and `edge_touch` do if it clears the stations named.
+#' [fit_metro_dag()] tries these and other settings in turn until a figure
+#' fits its width.
 #'
 #' * `station_overlap` (error): two stations, `node` and `other_node`,
 #'   overlap. Increase the export size or reduce `node_size`.
@@ -659,6 +664,13 @@
 #' * `edge_endpoint` (error): after fanning, the arrow `from` -> `to` enters
 #'   its own source or destination station, `node`. Increase the export size
 #'   or reduce `node_size`.
+#' * `edge_label_room` (error): the arrow `from` -> `to` has no place where
+#'   its text (`edge_labels`) is clear of other arrows, stations, labels and
+#'   the text of other arrows, and leaves enough of its own line in view. The
+#'   text is drawn where it has the most room, so `on_error = "warn"`,
+#'   printing and drawing in any other way treat it as they do `text_bounds`.
+#'   Increase the export size, spread the rows with `row_spacing`, or shorten
+#'   the text.
 #' * `edge_bounds` (error): the arrow `from` -> `to` extends beyond the
 #'   visible figure. Expand coordinate or scale limits, or increase the export
 #'   size.

@@ -63,8 +63,9 @@ headers that meet something, and \code{arrowheads} are pairs that overlap.
 Finds drawing settings with which a finished figure fits a given width, and
 returns the figure with them. It changes one setting after another and
 draws each version privately, as \code{\link[=save_metro_dag]{save_metro_dag()}} would export it, until
-every arrow and station fits, no label meets anything else and no
-arrowheads overlap. The layout stays as it is.
+every arrow and station fits, no label meets anything else, the text on
+every arrow (\code{edge_labels}) has a clear place, and no arrowheads overlap.
+The layout stays as it is.
 }
 \details{
 The versions come in the order of what they cost the reader:

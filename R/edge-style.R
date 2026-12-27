@@ -2,7 +2,8 @@
 # `from`/`to` columns is accepted too. Styles never change geometry or roles.
 # `edges`, a data frame with `from` and `to` columns, holds the graph's arrows;
 # with it, a key with spaces around its ends names the arrow it would name
-# without them. A data frame names its ends exactly.
+# without them. A data frame names its ends exactly. The functions that read
+# arrow names are shared with `edge_labels` (R/edge-labels.R).
 .metro_edge_style_table <- function(edge_style, edges = NULL) {
   if (is.null(edge_style) || (is.list(edge_style) && !is.data.frame(edge_style) && !length(edge_style)))
     return(NULL)
@@ -35,7 +36,7 @@
         .metro_quote_list(bad, quote = "\"")), call. = FALSE)
     rows <- lapply(seq_along(keys), function(i) {
       key <- keys[[i]]
-      ends <- .metro_edge_style_ends(key, edges)
+      ends <- .metro_arrow_ends(key, edges, "edge_style")
       spec <- edge_style[[i]]
       if (!is.null(spec$color) && is.null(spec$colour)) spec$colour <- spec$color
       spec$color <- NULL
@@ -76,21 +77,27 @@
     if (length(colours)) tryCatch(grDevices::col2rgb(colours), error = function(e)
       stop("`edge_style` colours must be valid colours.", call. = FALSE))
   }
-  repeated <- duplicated(.metro_arrow_key(table$from, table$to))
-  if (any(repeated))
-    stop(sprintf("`edge_style` names each arrow at most once, but gives %s more than once.",
-      .metro_quote_list(.metro_arrow_text(table$from[repeated], table$to[repeated]))), call. = FALSE)
+  .metro_check_repeated_arrows(table, "edge_style")
   table
 }
 
-# The two ends of an `edge_style` key. Node names are used exactly as written
-# when they name an arrow of the graph, so names with spaces, a trailing "<"
-# or "->" inside them work; a key with several "->" names the arrow that one
-# of its splits gives. Otherwise spaces around each end are dropped:
-# "X -> M", as DAGitty writes arrows, names the arrow "X->M".
-.metro_edge_style_ends <- function(key, edges = NULL) {
+# Stop if `table`, made from `argument`, names an arrow twice.
+.metro_check_repeated_arrows <- function(table, argument) {
+  repeated <- duplicated(.metro_arrow_key(table$from, table$to))
+  if (any(repeated))
+    stop(sprintf("`%s` names each arrow at most once, but gives %s more than once.", argument,
+      .metro_quote_list(.metro_arrow_text(table$from[repeated], table$to[repeated]))), call. = FALSE)
+  invisible(TRUE)
+}
+
+# The two ends of a key of `argument`, such as "X->M". Node names are used
+# exactly as written when they name an arrow of the graph, so names with
+# spaces, a trailing "<" or "->" inside them work; a key with several "->"
+# names the arrow that one of its splits gives. Otherwise spaces around each
+# end are dropped: "X -> M", as DAGitty writes arrows, names the arrow "X->M".
+.metro_arrow_ends <- function(key, edges, argument) {
   at <- gregexpr("->", key, fixed = TRUE)[[1L]]
-  wrong <- sprintf("`edge_style` key \"%s\" must name one arrow as \"from->to\".", key)
+  wrong <- sprintf("`%s` key \"%s\" must name one arrow as \"from->to\".", argument, key)
   if (at[[1L]] < 0L) stop(wrong, call. = FALSE)
   splits <- lapply(at, function(i) c(substr(key, 1L, i - 1L), substr(key, i + 2L, nchar(key))))
   if (is.null(edges)) {
@@ -103,16 +110,16 @@
     if (length(found) == 1L) return(found[[1L]])
     # Node names containing "->" can make one key name two arrows. Spaces
     # around the arrow meant settle it, unless the names hold " -> " too.
-    if (length(found) > 1L) stop(sprintf(paste("`edge_style` key \"%s\" names %d arrows: %s.",
-      "%s a data frame with `from` and `to` columns."), key, length(found),
+    if (length(found) > 1L) stop(sprintf(paste("`%s` key \"%s\" names %d arrows: %s.",
+      "%s a data frame with `from` and `to` columns."), argument, key, length(found),
       paste(vapply(found, function(f) sprintf("from \"%s\" to \"%s\"", f[1L], f[2L]), character(1)),
         collapse = " and "),
       if (identical(candidates, splits)) sprintf("Write it with spaces around the arrow it means, as \"%s -> %s\", or give",
         found[[1L]][1L], found[[1L]][2L]) else "Give"), call. = FALSE)
   }
   if (grepl("<->", key, fixed = TRUE))
-    stop(sprintf(paste0("`edge_style` key \"%s\" names a bidirected arc; keys name directed arrows ",
-      "as \"from->to\"."), key), call. = FALSE)
+    stop(sprintf(paste0("`%s` key \"%s\" names a bidirected arc; keys name directed arrows ",
+      "as \"from->to\"."), argument, key), call. = FALSE)
   # Not an arrow of the graph: report it with each end as the node it names,
   # taking the split whose ends are both nodes when names contain "->".
   nodes <- c(edges$from, edges$to)
@@ -134,15 +141,15 @@
   paste0(nchar(from, type = "bytes"), ":", from, ":", to, recycle0 = TRUE)
 }
 
-.metro_apply_edge_style <- function(e, edge_style) {
-  table <- .metro_edge_style_table(edge_style, e)
-  if (is.null(table)) return(e)
+# The row of `table`, made from `argument`, for each arrow in `edges`, or NA.
+# An arrow that the graph does not have is an error.
+.metro_match_arrows <- function(edges, table, argument) {
   # Match arrows by both ends: node names may themselves contain "->".
-  keys <- .metro_arrow_key(e$from, e$to)
+  keys <- .metro_arrow_key(edges$from, edges$to)
   wanted <- .metro_arrow_key(table$from, table$to)
   absent <- !wanted %in% keys
   if (any(absent)) {
-    message <- sprintf("`edge_style` names %s not in the graph: %s.",
+    message <- sprintf("`%s` names %s not in the graph: %s.", argument,
       if (sum(absent) == 1L) "an arrow" else "arrows",
       .metro_quote_list(.metro_arrow_text(table$from[absent], table$to[absent])))
     # A reversed key is the likeliest slip; point to the arrow that exists.
@@ -151,7 +158,13 @@
       .metro_quote_list(.metro_arrow_text(table$to[reversed], table$from[reversed]))))
     stop(message, call. = FALSE)
   }
-  hit <- match(keys, wanted)
+  match(keys, wanted)
+}
+
+.metro_apply_edge_style <- function(e, edge_style) {
+  table <- .metro_edge_style_table(edge_style, e)
+  if (is.null(table)) return(e)
+  hit <- .metro_match_arrows(e, table, "edge_style")
   for (field in intersect(c("linetype", "colour", "width"), names(table))) {
     value <- table[[field]][hit]
     use <- !is.na(hit) & !is.na(value)
