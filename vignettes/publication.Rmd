@@ -228,6 +228,12 @@ metrics <- rbind(
 metrics[c("crossings", "total_bends", "area")]
 ```
 
+In a larger graph, labels can lack room beside the line: one may lie on an arrow,
+or arrowheads may overlap at the outcome. Printing and exporting warn about both.
+Rows a quarter further apart, with `row_spacing = 1.25`, often make enough room
+and leave the layout as it is; `fit_metro_dag()` tries further settings, as shown
+in [Fit a single column](#fit-a-single-column).
+
 ## Change orientation or impose temporal structure
 
 Choose `direction = "right"` (the default), `"left"`, `"down"`, or `"up"`

@@ -203,7 +203,8 @@ labels, 34 without `align`, 32 with it before and 33 with it now export at
 grid unit from an unrelated station, which is too close on that page. In the 56
 drawings, arrows pass that close 37 times without `align`, 16 times with it
 before and 34 times now, so aligned drawings have become like the others in this
-too.
+too. With `row_spacing = 1.25`, all 44 export at 180 mm, and 33 instead of 23 have
+no drawing problem at all, so the publication guide suggests it.
 
 ## 2026-12-27 — text on arrows
 
