@@ -14,6 +14,24 @@
   as.integer(total)
 }
 
+# The crossings between the arrows of two vertices of one rank, if the first
+# (row) stands before the second (column). `incoming` and `outgoing` list the
+# neighbours of each vertex in the ranks on either side. The numbers depend on
+# the order of those ranks alone, so moving a vertex within its own rank needs
+# no recount. They are whole, so the products are exact on every platform.
+.rank_crossings <- function(ord, incoming, outgoing) {
+  total <- matrix(0, length(incoming), length(incoming))
+  for (nb in list(incoming, outgoing)) {
+    at <- ord[unlist(nb)]
+    if (!length(at)) next
+    places <- seq_len(max(at))
+    arrows <- matrix(0, length(nb), length(places))
+    arrows[cbind(rep(seq_along(nb), lengths(nb)), at)] <- 1
+    total <- total + tcrossprod(arrows, arrows %*% outer(places, places, "<"))
+  }
+  total
+}
+
 .order_layers <- function(graph, layer, method = "barycenter", sweeps = 8L, reverse = FALSE,
   shuffle = 0L) {
   method <- .assert_scalar_choice(method, c("barycenter", "median", "none"), "ordering")
@@ -37,8 +55,13 @@
   }
   if (method == "none" || !sweeps) return(ord)
   ends <- igraph::ends(graph, igraph::E(graph), names = FALSE)
-  incoming <- lapply(seq_len(n), function(v) as.integer(igraph::neighbors(graph, v, "in")))
-  outgoing <- lapply(seq_len(n), function(v) as.integer(igraph::neighbors(graph, v, "out")))
+  # The neighbours of every vertex at the other end of its arrows, by number.
+  neighbours <- function(own, other) {
+    sorted <- order(ends[, own], ends[, other], method = "radix")
+    unname(split(as.integer(ends[sorted, other]), factor(ends[sorted, own], seq_len(n))))
+  }
+  incoming <- neighbours(2L, 1L)
+  outgoing <- neighbours(1L, 2L)
   aggregate_position <- if (method == "median") stats::median else mean
   best <- ord
   best_score <- .crossings_for_orders(ends, layer, ord)
@@ -49,7 +72,7 @@
       score <- vapply(ids, function(v) {
         if (length(nb[[v]])) aggregate_position(ord[nb[[v]]]) else ord[v]
       }, numeric(1))
-      ids <- ids[order(score, ord[ids], igraph::V(graph)$name[ids], method = "radix")]
+      ids <- ids[order(score, ord[ids], names[ids], method = "radix")]
       ord[ids] <- seq_along(ids)
     }
     score <- .crossings_for_orders(ends, layer, ord)
@@ -62,20 +85,16 @@
     for (l in levels) {
       ids <- which(layer == l); ids <- ids[order(ord[ids], method = "radix")]
       if (length(ids) < 2L) next
+      before <- .rank_crossings(ord, incoming[ids], outgoing[ids])
+      at <- seq_along(ids)
       for (j in seq_len(length(ids) - 1L)) {
-        u <- ids[j]; v <- ids[j + 1L]
-        delta <- 0
-        for (nb in list(incoming, outgoing)) {
-          if (!length(nb[[u]]) || !length(nb[[v]])) next
-          d <- outer(ord[nb[[u]]], ord[nb[[v]]], "-")
-          delta <- delta + sum(d < 0) - sum(d > 0)
-        }
-        if (delta < 0) {
-          ord[c(u, v)] <- ord[c(v, u)]
-          ids[c(j, j + 1L)] <- c(v, u)
+        u <- at[j]; v <- at[j + 1L]
+        if (before[v, u] < before[u, v]) {
+          at[c(j, j + 1L)] <- c(v, u)
           changed <- TRUE
         }
       }
+      ord[ids[at]] <- seq_along(ids)
     }
     if (!changed) break
   }
@@ -84,39 +103,30 @@
   # at every position in its rank and keep the best crossing count.
   # Bounded to 8 sifting operations per rank to limit worst-case cost.
   MAX_SIFT_PER_RANK <- .metro_control()$sift_per_rank
-  # Moving a node within rank l changes only crossings among the edges that
-  # meet rank l, so sifting compares counts over those edges alone.
-  near <- function(l) ends[layer[ends[, 1L]] == l | layer[ends[, 2L]] == l, , drop = FALSE]
   for (pass in seq_len(2L)) {
     changed <- FALSE
     for (l in levels) {
       ids <- which(layer == l)
       if (length(ids) < 3L) next
-      local <- near(l)
-  # sift in the current rank order, not vertex (input) order, and
-      # insert v at `pos` so reordered equivalent inputs give the same layout.
+      # sift in the current rank order, not vertex (input) order, and insert
+      # v at a position so reordered equivalent inputs give the same layout.
       ids <- ids[order(ord[ids], method = "radix")]
-      slots <- sort(ord[ids])
+      before <- .rank_crossings(ord, incoming[ids], outgoing[ids])
+      at <- seq_along(ids)
       sift_ops <- 0L
       for (k in seq_along(ids)) {
         if (sift_ops >= MAX_SIFT_PER_RANK) break
-        v <- ids[k]
-        current_score <- .crossings_for_orders(local, layer, ord)
-        best_pos <- k; best_pos_score <- current_score
-        for (pos in setdiff(seq_along(ids), k)) {
-          trial_ord <- ord
-          # Move node v to position pos; shift others accordingly.
-          trial_ord[append(ids[-k], v, after = pos - 1L)] <- slots
-          s <- .crossings_for_orders(local, layer, trial_ord)
-          if (s < best_pos_score) { best_pos_score <- s; best_pos <- pos }
-        }
-        if (best_pos != k) {
-          ids <- append(ids[-k], v, after = best_pos - 1L)
-          ord[ids] <- slots
+        v <- at[k]; others <- at[-k]
+        # The crossings of v's arrows with v before all the others, after the
+        # first of them, after the second, and so on.
+        score <- cumsum(c(sum(before[v, others]), before[others, v] - before[v, others]))
+        if (min(score) < score[k]) {
+          at <- append(others, v, after = which.min(score) - 1L)
           changed <- TRUE
           sift_ops <- sift_ops + 1L
         }
       }
+      ord[ids[at]] <- seq_along(ids)
     }
     if (!changed) break
   }
