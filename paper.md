@@ -96,13 +96,13 @@ alone it had fewer on 3, the same on 9 and more on 18. It had more crossings
 than the straight-line stress and force-directed layouts on more than half of
 the graphs. Its octilinear routes have more bends than polyline baselines. Its
 drawings take about as much area as those of `dot` for up to 20 nodes, and
-about 3.5 times as much for 36 to 40 nodes. It is much slower: on an otherwise
-idle machine, a median of about 3 s for the DAGitty examples against hundredths
-of a second or less for every baseline. Dense graphs remain hard; the 14-node,
-69-arrow DAG of Polzer et al. takes about 20 s and has 357 crossings. Of the
-360 crossings more than `dot` over the corpus, 162 already exist after layer
-ordering, before any arrow is routed; routing adds the other 198, most of them
-in the Polzer DAG.
+about 3.5 times as much for 36 to 40 nodes. It is much slower: a median of
+about 3 s for the DAGitty examples, estimated for a machine without other work,
+against hundredths of a second or less for every baseline. Dense graphs remain
+hard; the 14-node, 69-arrow DAG of Polzer et al. takes about 20 s by the same
+estimate and has 357 crossings. Of the 360 crossings more than `dot` over the
+corpus, 162 already exist after layer ordering, before any arrow is routed;
+routing adds the other 198, most of them in the Polzer DAG.
 
 An ablation on 21 of the graphs switches off one refinement pass at a time. The
 last pass saves most crossings: without it the drawings have 133 instead of 77,
