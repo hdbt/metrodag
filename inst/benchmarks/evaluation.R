@@ -65,7 +65,7 @@ straight <- function(g, xy) {
 ordering_crossings <- function(g) {
   layer <- metrodag:::.assign_layers(g, "longest", NULL)
   proper <- metrodag:::.proper_graph(g, layer)
-  ord <- metrodag:::.order_layers(proper$graph, proper$layer, "barycenter", 8L)
+  ord <- metrodag:::.ordered_start(proper, "barycenter", 8L)$ord
   metrodag:::.crossings_for_orders(igraph::ends(proper$graph, igraph::E(proper$graph),
     names = FALSE), proper$layer, ord)
 }

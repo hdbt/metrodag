@@ -5,21 +5,32 @@
 These changes alter some figures that 0.3.0 drew.
 
 - `align` draws the main effect of a causal DAG as one straight line, in a
-  drawing that is on average no larger than without it. By default the arrow
+  drawing that is mostly about as large as without it. By default the arrow
   from exposure to outcome is treated like any other and mostly bends: of 30
-  random DAGs with 8 to 12 variables, it was straight in two. With
-  `align = c("X", "Y")` it is straight in all of them, and they have 329
-  crossings instead of 349. In 0.3.0 aligned drawings skipped most
-  refinements; without these, they have 377 crossings and take up to 2.1
-  times the area of the default drawing, now up to 1.6 times. Each
-  refinement now runs and keeps the group in line, and a small drawing that
-  has it in line anyway stays as it is without `align`. A character vector
-  is now one group; 0.3.0 wanted it in a list. Drawings with repeated
-  measures change too: the sixth gallery DAG has 10 bends instead of 15.
-  Components are packed as in other drawings unless a group has nodes in
-  several of them. A layout with `align` takes about three times as long as
-  one without in small DAGs, and up to twice as long in larger ones.
-  Drawings without `align` do not change.
+  random DAGs with 8 to 12 variables, it is straight in three. With
+  `align = c("X", "Y")` it is straight in all of them. They then have 329
+  crossings instead of 310, and 19 of them are at most 10% larger, though one
+  takes 2.7 times the area of the default drawing. In 0.3.0 aligned drawings
+  skipped most refinements; without these, they have 377 crossings and take
+  up to 3.9 times the area. Each refinement now runs and keeps the group in
+  line, and a small drawing that has it in line anyway stays as it is without
+  `align`. A character vector is now one group; 0.3.0 wanted it in a list.
+  Drawings with repeated measures change too: the sixth gallery DAG has 10
+  bends instead of 15. Components are packed as in other drawings unless a
+  group has nodes in several of them. A layout with `align` takes about three
+  times as long as one without in small DAGs, and up to twice as long in
+  larger ones. This changes no drawing without `align`.
+- Crowded DAGs have fewer arrow crossings. How well the variables of each
+  rank can be ordered depends on the order that the search starts from, which
+  was always that of their names. If this leaves at least three crossings, the
+  search now also starts from five other fixed orders, and the best result is
+  used if it saves at least three. Of 183 DAGs with 3 to 30 variables, 37 are
+  drawn differently: 32 of them have fewer crossings, 4 as many and 1 two
+  more. All 183 together have 1,663 crossings instead of 1,799. With labels,
+  17 instead of 9 of the 36 changed drawings that have up to 20 variables
+  export at 120 mm, and 31 instead of 29 at 180 mm. A layout takes about as
+  long as before. The gallery DAGs do not change, and neither do layouts with
+  `ordering = "none"` or `sweeps = 0`.
 - Layouts have fewer arrow crossings. A new last step, `uncross`, gives
   arrows that cross the cheapest route past all the others, without moving a
   station. Arrows that leave or enter the same station now rarely cross each
@@ -227,7 +238,7 @@ These changes alter some figures that 0.3.0 drew.
   room between its rows for labels. With `row_spacing = 1.5` its rows are
   1.5 times as far apart, so the figure is taller at the same width and its
   diagonals are steeper. Of 20 labelled DAGs at 85 mm, `save_metro_dag()`
-  refuses 12 by default, 5 with `row_spacing = 1.5`, and 3 if the labels are
+  refuses 12 by default, 6 with `row_spacing = 1.5`, and 4 if the labels are
   also set in 7 pt type (`label_size = 2.5`). In the 7 that export at each
   of these settings, label problems fall from 14 to 8, and to 4 with 7 pt
   labels. In a drawing that runs down or up, a value below 1 makes a tall

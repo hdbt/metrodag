@@ -218,15 +218,23 @@ passes of steps 19 and 20.
 2. Expand each long edge into private waypoints, one at each intermediate rank.
    Crossing reduction can now account for each occupied rank. Waypoints are
    excluded from the public node table and from the original graph.
-3. Use alternating barycentre or median sweeps, retain the best crossing count,
-   and perform local swaps that strictly improve it.
+3. Order the nodes and waypoints of each rank. Start from the order of their
+   names, use alternating barycentre or median sweeps, retain the best crossing
+   count, and perform local swaps and moves that strictly improve it. The result
+   depends on the order at the start. So if at least three crossings are left,
+   start again from five others: the reversed order and four fixed permutations
+   of the names. If the best of these saves at least three crossings, go on with
+   it. Among equals, take the one with the shortest transverse steps after step
+   4. A smaller saving is not used, because the later steps often undo it.
+   `ordering = "none"`, zero sweeps and the reversed start of step 15 keep their
+   one order.
 4. Align neighbouring ranks with isotonic compaction, preserving order and
    station separation. Choose each rank gap independently. With `align`, give
    the members of each group, and the waypoints of the arrows between successive
    members, one position, and compact the other nodes around these lines. Do
-   this for six initial orders of step 3 (by name, reversed, and four fixed
-   permutations of the names) and go on with the one that has the fewest
-   crossings, then the shortest transverse steps.
+   this for all six orders of step 3, and go on with the one that has the
+   fewest crossings, then the shortest transverse steps, however little it
+   saves.
 5. Route through the waypoints with vertical and 45-degree segments, penalising
    occupied tracks, intersections, and bends. Short edges are routed first,
    with deterministic ties. Leave shared sources early and approach shared sinks

@@ -147,6 +147,57 @@ give it, with the CRAN page as the citation's URL. The package was retitled
 after 0.3.0, so `CITATION.cff` and the README cite 0.3.0 under the title that it
 has on CRAN and in the DOI record.
 
+## 2026-12-28 — more starting orders for crowded DAGs
+
+Crossing reduction ends in a local minimum that depends on the order it starts
+from, and that was always the order of the names. `.ordered_start()` now also
+tries the five other orders that aligned drawings choose from, and goes on with
+the best of them if it saves at least three crossings. The choices:
+
+- Why three. The later steps remove crossings too, and they often undo a small
+  lead. Following any lead leaves fewer crossings in all, but it redraws half of
+  the DAGs and makes 13 of them worse. The threshold was chosen on 103 DAGs and
+  then tried on 80 random ones that had no part in the choice. Their crossings
+  fall from 722 to 669, and one drawing gets worse, from 4 to 6. The table counts
+  all 183, with 3 to 30 variables. The 29 gallery, textbook, repeated-measures
+  and DAGitty DAGs among them stay as they were.
+
+| Another order is used if it saves | Drawings that change | Fewer crossings | More crossings | Crossings in all 183 |
+|---|---|---|---|---|
+| never, as before | 0 | 0 | 0 | 1,799 |
+| at least three crossings | 37 | 32 | 1 | 1,663 |
+| any crossing | 89 | 58 | 13 | 1,612 |
+
+- Figures with labels profit as well: 17 instead of 9 of 36 changed drawings
+  export at 120 mm, and 31 instead of 29 at 180 mm. A single one can lose. A DAG
+  of 20 variables has 1 crossing instead of 5, but its first four ranks are now
+  closer together, so it no longer exports at 120 mm, nor at 85 mm with
+  `row_spacing = 1.5`.
+- The rule holds for every start: that of the default drawing, those of the
+  restarts and other layerings, and those of the rebuilds in rank refinement.
+  Only the restart from the reversed order keeps its order. It would otherwise
+  often repeat the default drawing.
+- Six orders in place of one made layouts of 40 and more variables up to twice as
+  slow. Most of that time went into counting crossings one pair of nodes at a
+  time. `.order_layers()` now counts them once for all pairs of a rank, as a
+  matrix product, and reads every swap and move from there. The orders stay the
+  same: 492 of 41 random graphs were compared with the former code. One pass
+  takes 0.04 to 0.16 s for 12 to 60 variables, instead of 0.7 to 6 s, so layouts
+  take as long as before: 262 s of computing time instead of 263 s for 17 of the
+  183 DAGs, and 156 s instead of 165 s for four random ones of 40 to 100
+  variables. A DAG that is drawn differently can take 0.7 to 1.6 times as long,
+  because the later steps have another drawing to refine.
+- A larger work budget for `uncross` was measured as well and is left as it was.
+  In seven random DAGs above it, with 16 to 25 variables and 45 to 60 arrows, the
+  step would leave 575 crossings instead of 923. But at 180, 240 and 300 mm, 140,
+  79 and 37 arrows would lack room, instead of 87, 35 and 20.
+
+The section on a straight main effect compares with default drawings from before
+this change. Against the new ones, its 30 random DAGs have 329 crossings with
+`align` and 310 without. The area with `align` is 1.01 times that of the default
+drawing in the median and 2.66 times at most, and without it the main effect is
+straight in 3 of them.
+
 ## 2026-12-28 — a straight main effect
 
 Most causal DAGs are drawn for one arrow, the one from exposure to outcome. The
