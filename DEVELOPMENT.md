@@ -147,6 +147,35 @@ give it, with the CRAN page as the citation's URL. The package was retitled
 after 0.3.0, so `CITATION.cff` and the README cite 0.3.0 under the title that it
 has on CRAN and in the DOI record.
 
+## 2026-12-29 — the evaluation repeated on new random DAGs
+
+`inst/benchmarks/EVALUATION.md` and the paper still had the numbers of 0.3.0.
+They now have those of the current layout. What changed besides:
+
+- The random DAGs are new. The paper called the corpus held out from tuning, but
+  the prices of `uncross` were chosen on graphs that include the DAGitty examples
+  and the random DAGs of 10 and 20 nodes with seeds 1 to 5. The random DAGs now
+  have the seeds 2001 to 2005, on which no choice rests, and both texts say that
+  only these are held out.
+- The gain since 0.3.0 holds on graphs that had no part in it. The thirty new
+  DAGs have 737 crossings instead of 957: 18 have fewer and none has more, with
+  16 more bends in all and the same area in the median. On the thirty former
+  ones it was 605 instead of 730. Layouts take as much processor time as before.
+- Against Graphviz `dot` the new DAGs look less good. metrodag has more crossings
+  on 18 of them and fewer on 3; with 0.3.0 it was 19 and 2. On the former ones it
+  is 12 and 2, after 17 and 0.
+- The paper called the drawings about as compact as those of the baselines. That
+  holds for up to 20 nodes. With 36 or 40 they take about 3.5 times the area of
+  `dot`'s, and did so in 0.3.0, so both texts now say it.
+- Methods in R are now timed by processor time, and `dot` by the phases that it
+  reports itself: on a busy Windows machine, starting it took seconds and most
+  layouts hundredths of a second. The report also gives the time of the causal
+  example in the same run. Beside other work it took three times as long as on
+  the machine of `inst/benchmarks/SPEED.md`.
+- The report names the version, the commit and the programs that it was made
+  with. It is not written if the ablation comes from another layout than the
+  comparison.
+
 ## 2026-12-28 — more starting orders for crowded DAGs
 
 Crossing reduction ends in a local minimum that depends on the order it starts
