@@ -1,17 +1,25 @@
-# Held-out evaluation of metrodag against baseline layouts, plus an ablation.
+# Evaluation of metrodag against baseline layouts, plus an ablation.
 # From the package root, after R CMD INSTALL . :
-#   Rscript inst/benchmarks/evaluation.R baselines   # evaluation_baselines.csv, evaluation_stages.csv
-#   Rscript inst/benchmarks/evaluation.R ablation    # writes evaluation_ablation.csv
+#   Rscript inst/benchmarks/evaluation.R baselines   # evaluation_baselines.csv,
+#                                 # evaluation_stages.csv, evaluation_session.csv
+#   Rscript inst/benchmarks/evaluation.R ablation    # evaluation_ablation.csv
+# The ablation adds the configurations that its file lacks, so delete that file
+# first when the layout has changed.
 # Requires dagitty, igraph and graphlayouts; Graphviz `dot` is used when found.
 # The six gallery DAGs tuned the refinement passes and are excluded here.
 suppressMessages(library(metrodag))
+options(metrodag.layout_cache = FALSE)
 mode <- commandArgs(trailingOnly = TRUE)
 mode <- if (length(mode)) mode[[1L]] else "baselines"
 out_dir <- file.path("inst", "benchmarks")
 
 # Corpus: DAGitty's bundled examples (published studies; see dagitty::getExample)
-# and seeded random DAGs at two densities.
-corpus <- function(random_sizes = c(10L, 20L, 40L), seeds = 1:5) {
+# and seeded random DAGs at two densities. Choices in the layout have rested on
+# the examples; none may rest on the random DAGs. The evaluation of 0.3.0 had
+# seeds 1 to 5, but most of those DAGs later served to set the prices of the
+# `uncross` stage. Take new seeds again if these are ever used for tuning.
+seeds <- 2001:2005
+corpus <- function(random_sizes = c(10L, 20L, 40L)) {
   examples <- c("M-bias", "confounding", "mediator", "paths", "Sebastiani",
     "Polzer", "Schipf", "Shrier", "Thoemmes", "Kampen")
   items <- lapply(examples, function(name) {
@@ -22,7 +30,7 @@ corpus <- function(random_sizes = c(10L, 20L, 40L), seeds = 1:5) {
   for (n in random_sizes) for (density in c(1.5, 3)) for (seed in seeds) {
     g <- metrodag_examples("random", n = n, probability = density / n, seed = seed)
     items[[length(items) + 1L]] <- list(name = sprintf("random n=%d p=%.1f/n seed=%d", n, density, seed),
-      family = sprintf("random n=%d, p=%.1f/n", n, density), dag = NULL, graph = g)
+      family = sprintf("random n=%d, p=%.1f/n", n, density), seed = seed, graph = g)
   }
   items
 }
@@ -53,6 +61,10 @@ score <- function(nodes, polylines, seconds, method, item) {
     area = area / unit^2, seconds = seconds)
 }
 
+# Processor time, which other work on the machine disturbs less than elapsed
+# time does.
+cpu_time <- function(expr) sum(system.time(expr)[c("user.self", "sys.self")])
+
 edge_list <- function(g) igraph::as_edgelist(g, names = FALSE)
 
 straight <- function(g, xy) {
@@ -74,7 +86,7 @@ ordering_crossings <- function(g) {
 stage_rows <- list()
 
 run_metrodag <- function(item, label = "metrodag") {
-  t <- system.time(layout <- layout_metro_dag(item$graph))[["elapsed"]]
+  t <- cpu_time(layout <- layout_metro_dag(item$graph))
   if (mode == "baselines") stage_rows[[length(stage_rows) + 1L]] <<- data.frame(
     graph = item$name, ordering_crossings = ordering_crossings(item$graph),
     as.list(layout$parameters$stages), check.names = FALSE)
@@ -89,7 +101,7 @@ run_metrodag <- function(item, label = "metrodag") {
 
 run_sugiyama <- function(item) {
   g <- item$graph
-  t <- system.time(res <- igraph::layout_with_sugiyama(g))[["elapsed"]]
+  t <- cpu_time(res <- igraph::layout_with_sugiyama(g))
   xy <- rbind(res$layout, res$layout.dummy)
   e <- res$extd_graph; dummy <- igraph::V(e)$dummy
   ext <- edge_list(e)
@@ -108,8 +120,13 @@ run_dot <- function(item) {
   ids <- paste0("n", seq_along(nm)); ends <- edge_list(g)
   text <- paste0("digraph { rankdir=LR; ", paste0(ids, ";", collapse = " "), " ",
     paste(ids[ends[, 1L]], "->", ids[ends[, 2L]], collapse = "; "), " }")
-  file <- tempfile(fileext = ".dot"); writeLines(text, file); on.exit(unlink(file), add = TRUE)
-  t <- system.time(plain <- system2("dot", c("-Tplain", file), stdout = TRUE))[["elapsed"]]
+  file <- tempfile(fileext = ".dot"); log <- tempfile(); writeLines(text, file)
+  on.exit(unlink(c(file, log)), add = TRUE)
+  plain <- system2("dot", c("-v", "-Tplain", file), stdout = TRUE, stderr = log)
+  # Starting the program can take far longer than the layout, so `dot` is timed
+  # by the phases it reports itself, such as "routesplines: ... 0.01 sec".
+  phases <- grep("[0-9.]+ secs?", readLines(log, warn = FALSE), value = TRUE)
+  t <- sum(as.numeric(sub(".*?([0-9.]+) secs?.*", "\\1", phases, perl = TRUE)))
   rows <- strsplit(plain, " ", fixed = TRUE)
   node_rows <- rows[vapply(rows, function(r) r[1L] == "node", logical(1))]
   xy <- t(vapply(node_rows, function(r) as.numeric(r[3:4]), numeric(2)))
@@ -128,9 +145,9 @@ run_dot <- function(item) {
 
 run_straight <- function(item, method) {
   g <- igraph::as_undirected(item$graph, mode = "collapse")
-  t <- system.time(xy <- switch(method,
+  t <- cpu_time(xy <- switch(method,
     "stress (graphlayouts)" = graphlayouts::layout_with_stress(g),
-    "Fruchterman-Reingold" = { set.seed(1); igraph::layout_with_fr(g) }))[["elapsed"]]
+    "Fruchterman-Reingold" = { set.seed(1); igraph::layout_with_fr(g) }))
   score(xy, straight(item$graph, xy), t, method, item)
 }
 
@@ -143,24 +160,50 @@ run_dagitty_coordinates <- function(item) {
   score(xy, straight(item$graph, xy), 0, "DAGitty author coordinates", item)
 }
 
+# What the results depend on, for the report.
+session_versions <- function() {
+  version <- function(package) as.character(utils::packageVersion(package))
+  graphviz <- if (nzchar(Sys.which("dot"))) sub(".*version ([0-9.]+).*", "\\1",
+    system2("dot", "-V", stdout = TRUE, stderr = TRUE)[1L]) else "not found"
+  processor <- tryCatch(if (.Platform$OS.type == "windows")
+    suppressWarnings(utils::readRegistry("HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0",
+      "HLM"))$ProcessorNameString else
+    sub("^model name\\s*:\\s*", "", grep("^model name", readLines("/proc/cpuinfo"), value = TRUE)[1L]),
+    error = function(e) "unknown processor", warning = function(w) "unknown processor")
+  c(metrodag = version("metrodag"),
+    commit = system2("git", c("rev-parse", "--short", "HEAD"), stdout = TRUE),
+    R = as.character(getRversion()), igraph = version("igraph"),
+    graphlayouts = version("graphlayouts"), dagitty = version("dagitty"), Graphviz = graphviz,
+    processor = processor)
+}
+
 items <- corpus()
 if (mode == "baselines") {
   rows <- list()
+  # The time of one small layout after each graph shows how fast the machine was
+  # beside its other work; SPEED.md has it from another machine.
+  causal <- metrodag_examples("causal")
+  causal_seconds <- numeric()
   for (item in items) {
     cat(item$name, "\n")
     rows <- c(rows, list(run_metrodag(item), run_sugiyama(item), run_dot(item),
       run_straight(item, "stress (graphlayouts)"), run_straight(item, "Fruchterman-Reingold"),
       run_dagitty_coordinates(item)))
+    causal_seconds <- c(causal_seconds, cpu_time(layout_metro_dag(causal)))
   }
   result <- do.call(rbind, Filter(Negate(is.null), rows))
   utils::write.csv(result, file.path(out_dir, "evaluation_baselines.csv"), row.names = FALSE)
   utils::write.csv(do.call(rbind, stage_rows), file.path(out_dir, "evaluation_stages.csv"),
     row.names = FALSE)
+  versions <- c(session_versions(), causal_seconds = stats::median(causal_seconds))
+  utils::write.csv(data.frame(component = names(versions), version = versions),
+    file.path(out_dir, "evaluation_session.csv"), row.names = FALSE)
 } else if (mode == "ablation") {
   # Polzer (69 edges) takes several times longer than any other graph and is
   # left out of the ablation.
   subset <- Filter(function(item) item$name != "Polzer" &&
-    (item$family == "dagitty example" || grepl("n=(10|20),", item$family) && grepl("seed=[1-3]$", item$name)), items)
+    (item$family == "dagitty example" ||
+      grepl("n=(10|20),", item$family) && item$seed %in% seeds[1:3]), items)
   stages <- metrodag:::.metro_layout_stages
   path <- file.path(out_dir, "evaluation_ablation.csv")
   # Each configuration is appended as soon as it finishes, so an interrupted

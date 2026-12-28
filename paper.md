@@ -61,15 +61,18 @@ widths to PDF, SVG, EPS, PNG and TIFF.
 Layout starts from a layered drawing: ranks from longest-path layering or
 user-supplied ranks (for example survey waves), long edges split into private
 waypoints, and crossings reduced by barycentre or median sweeps with sifting.
+If at least three crossings are left, the sweeps also start from five other
+fixed orders, and the best result is used if it saves three or more.
 Routes are then chosen from a finite family of monotone octilinear candidates
 on an integer grid. A sequence of bounded, deterministic refinement passes
 straightens arrows, balances fans, reroutes crossing pairs jointly, compacts
 ranks and moves sources and low-degree intermediates, accepting a move only
 when crossings, shared track, bends and length do not worsen. With automatic
 ranks, other layerings (a minimum-span layering and the sink-aligned one) are
-tried as starting points and kept only when their drawing is better. Ties are
-broken by node name, so reordered but equivalent inputs give identical
-drawings. The fifteen passes are named and can be switched off individually
+tried as starting points and kept only when their drawing is better. The last
+pass gives each arrow that still crosses others its cheapest route past them.
+Ties are broken by node name, so reordered but equivalent inputs give identical
+drawings. The sixteen passes are named and can be switched off individually
 for experiments. Rendering then trims arrows to station rims, spaces
 converging arrowheads by their size and places labels with collision checks
 on the actual device.
@@ -79,31 +82,36 @@ on the actual device.
 `inst/benchmarks/evaluation.R` compares `metrodag` with igraph's Sugiyama
 layout, Graphviz `dot`, stress majorisation (`graphlayouts`),
 Fruchterman-Reingold and, where available, the DAGitty authors' own
-coordinates. The corpus is held out from tuning: DAGitty's ten bundled
-examples from published studies and thirty seeded random DAGs with 10 to 40
-nodes at two densities.
+coordinates. The corpus consists of DAGitty's ten bundled examples from
+published studies and thirty seeded random DAGs with 10 to 40 nodes at two
+densities. The random DAGs are held out from tuning; the examples are not, as
+some choices in the layout were also made on them.
 
 Crossings are counted where one arrow passes to the other side of another;
 two arrows that fork from or merge into one station do not cross. On this
-measure `metrodag` had fewer crossings than igraph's Sugiyama layout on 23 of
-40 graphs, the same on 13 and more on 4. It never had fewer crossings than
-Graphviz `dot`, matching it on 18 graphs, and it had more crossings than the
-straight-line stress and force-directed layouts on about half of the graphs.
-Its octilinear routes have more bends than polyline baselines, its drawings
-are of similar compactness, and it is much slower: a median of 3.2 s for the
-DAGitty examples against milliseconds for every baseline. Dense graphs remain
-hard; the 14-node, 69-arrow DAG of Polzer et al. took 26 s and produced 397
-crossings. Of the 539 crossings more than `dot` over the
-corpus, 235 already exist after layer ordering, before any arrow is routed;
-routing adds the other 304, about half of them in the Polzer DAG.
-An ablation that switches off one refinement pass at a time shows that fan
-balancing, joint rerouting of crossing pairs and source relaxation help most
-consistently, while the restart variants, tuned on the package's own gallery,
-do not improve the held-out graphs. The evaluation report in
-`inst/benchmarks/EVALUATION.md` gives all numbers and the limitations of these
-metrics. We
-make no claim that the drawings are easier to read; that requires a
-perceptual study.
+measure `metrodag` had fewer crossings than igraph's Sugiyama layout on 31 of
+40 graphs, the same on 8 and more on 1. It had fewer crossings than Graphviz
+`dot` on 4 graphs, the same on 16 and more on 20; on the held-out random DAGs
+alone it had fewer on 3, the same on 9 and more on 18. It had more crossings
+than the straight-line stress and force-directed layouts on more than half of
+the graphs. Its octilinear routes have more bends than polyline baselines. Its
+drawings take about as much area as those of `dot` for up to 20 nodes, and
+about 3.5 times as much for 36 to 40 nodes. It is much slower: a median of
+about 3 s for the DAGitty examples, estimated for a machine without other work,
+against hundredths of a second or less for every baseline. Dense graphs remain
+hard; the 14-node, 69-arrow DAG of Polzer et al. takes about 20 s by the same
+estimate and has 357 crossings. Of the 360 crossings more than `dot` over the
+corpus, 162 already exist after layer ordering, before any arrow is routed;
+routing adds the other 198, most of them in the Polzer DAG.
+
+An ablation on 21 of the graphs switches off one refinement pass at a time. The
+last pass saves most crossings: without it the drawings have 133 instead of 77,
+for 30 fewer bends. Source relaxation, fan balancing and fan straightening
+improve six graphs each. The restart variants, tuned on the package's own
+gallery, improve only one, and rank refinement changes none. The evaluation
+report in `inst/benchmarks/EVALUATION.md` gives all numbers and the limitations
+of these metrics. We make no claim that the drawings are easier to read; that
+requires a perceptual study.
 
 # Acknowledgements
 
