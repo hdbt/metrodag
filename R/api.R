@@ -41,9 +41,11 @@
 #'   this plot only.
 #' @inheritParams plot_metro_dag
 #' @param rank,layering,ordering,sweeps,align,bidirected,like Arguments passed
-#'   to [layout_metro_dag()]. Supplied `rank` values are kept with the layout,
-#'   so named `rank_labels` can refer to them. After editing a graph, give its
-#'   earlier plot as `like` to keep the new drawing the same way up.
+#'   to [layout_metro_dag()]. `align = c("X", "Y")` draws the arrow from
+#'   exposure `X` to outcome `Y` as one straight line. Supplied `rank` values
+#'   are kept with the layout, so named `rank_labels` can refer to them. After
+#'   editing a graph, give its earlier plot as `like` to keep the new drawing
+#'   the same way up.
 #' @inheritDotParams plot_metro_dag -layout -labels -exposure -outcome -adjusted -unobserved -unadjusted -estimand -legend -node_groups -node_group_colours -selected
 #' @return A ggplot. Its `metrodag_layout` attribute contains the geometry and
 #'   the display labels; `metrodag_analysis` records the selected roles,

@@ -8,23 +8,24 @@
 # unconditionally improved the gallery but reached worse basins on random DAGs.
 # With `transverse = TRUE` (supplied ranks) only transverse positions are
 # tried; the compaction after each move shifts complete ranks, so every node
-# keeps its rank.
+# keeps its rank. Nodes of an alignment group only change their depth, and
+# not past each other.
 # The two passes differ only in how rerouting ranks its candidates. The
 # default pass notes whether ranking crossings first would have chosen another
 # route for any arrow it rerouted. If not, the alternative pass would make the
 # same calls with the same results and return the same drawing, which never
 # Pareto-dominates itself, so it is not run.
 .relax_source_positions <- function(nodes, routes, spacing = 4, max_candidates = 64L,
-  transverse = FALSE) {
+  transverse = FALSE, align = list()) {
   if (length(routes) >= 2L && max_candidates > 0L) max_candidates <- .metro_stage_attempts(
     "source_relaxation", sum(.route_steps(routes)) * length(routes), max_candidates)
   tracker <- new.env(parent = emptyenv())
   tracker$differs <- FALSE
   default <- .relax_source_pass(nodes, routes, spacing, max_candidates, transverse = transverse,
-    alternative = tracker)
+    alternative = tracker, align = align)
   if (length(routes) < 2L || max_candidates <= 0L || !tracker$differs) return(default)
   alternative <- .relax_source_pass(nodes, routes, spacing, max_candidates,
-    crossings_first = TRUE, transverse = transverse)
+    crossings_first = TRUE, transverse = transverse, align = align)
   measure <- function(z) {
     c(.routed_geometry_quality(z$routes), .drawing_extent(z$nodes, z$routes))
   }
@@ -33,7 +34,7 @@
 }
 
 .relax_source_pass <- function(nodes, routes, spacing = 4, max_candidates = 64L,
-  crossings_first = FALSE, transverse = FALSE, alternative = NULL) {
+  crossings_first = FALSE, transverse = FALSE, alternative = NULL, align = list()) {
   finish <- function() list(nodes = nodes, routes = routes)
   if (length(routes) < 2L || max_candidates <= 0L) return(finish())
   route_order <- order(.route_from(routes),
@@ -44,6 +45,7 @@
   to <- match(.route_to(routes), nodes$node)
   sources <- setdiff(unique(from), to)
   sources <- sources[order(nodes$node[sources], method = "radix")]
+  aligned <- .alignment_index(nodes$node, align) > 0L
   extent <- .drawing_extent
   attempts <- 0L
   limit <- .routed_geometry_quality(routes)
@@ -60,6 +62,7 @@
       target <- round(stats::median(nodes$x[children]))
       xs <- unique(c(target, round((nodes$x[i] + target) / 2),
         nodes$x[i] + sign(target - nodes$x[i]) * min(2, abs(target - nodes$x[i])), nodes$x[i]))
+      if (aligned[i]) xs <- nodes$x[i]
       for (x in xs) {
         late <- max(nodes$y[children] + pmax(spacing, abs(nodes$x[children] - x)))
         if (late > nodes$y[i]) next
@@ -71,6 +74,7 @@
               any(as.numeric(stats::dist(candidate[c("x", "y")])) < spacing - 1e-8)) next
           if (any(candidate$y[from] - candidate$y[to] <
               pmax(spacing, abs(candidate$x[to] - candidate$x[from])))) next
+          if (!.alignment_order_kept(-candidate$y, -nodes$y, nodes$node, align)) next
           if (attempts >= max_candidates) break
           attempts <- attempts + 1L
           blocked <- which(!.routes_clear(routes, candidate))
@@ -92,7 +96,8 @@
     if (is.null(best)) break
     nodes <- best$nodes; routes <- best$routes
     compact <- .compact_route_gaps(nodes, routes)
-    compact <- .metro_unrecorded(.compact_node_arrangement(compact$nodes, compact$routes))
+    compact <- .metro_unrecorded(.compact_node_arrangement(compact$nodes, compact$routes,
+      align = align))
     # A smaller box does not justify turning a simple approach into a V.
     if (reversals(compact$routes) <= reversals(routes)) {
       nodes <- compact$nodes; routes <- compact$routes

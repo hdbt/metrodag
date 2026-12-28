@@ -69,7 +69,9 @@ save_metro_dag("dag.pdf", p, width = 180)
 
 The [getting-started guide](articles/metrodag.html) develops this example into a
 labelled smoking and lung cancer diagram, explains the inputs, and checks the
-export. Install metrodag from CRAN with `install.packages("metrodag")`, or the
+export. With `align = c("X", "Y")`, the arrow from exposure to outcome becomes
+[one straight line](articles/publication.html#draw-the-main-effect-as-a-straight-line).
+Install metrodag from CRAN with `install.packages("metrodag")`, or the
 development version with `remotes::install_github("hdbt/metrodag")`.
 
 ## Fit long labels in a narrow column

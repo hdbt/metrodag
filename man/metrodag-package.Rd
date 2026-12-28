@@ -35,10 +35,12 @@ DAGitty model code as text, a two-column edge matrix, a data frame with
 \code{\link[=metro_graph_from_adjacency]{metro_graph_from_adjacency()}}.
 \code{\link[=metrodag_examples]{metrodag_examples()}} returns small teaching graphs to try.
 \item Draw it with \code{\link[=metro_dag]{metro_dag()}}, giving roles (\code{exposure}, \code{outcome},
-\code{adjusted}, \code{unobserved}, \code{selected}) and display \code{labels}. For more
-control, compute the geometry with \code{\link[=layout_metro_dag]{layout_metro_dag()}} (\code{rank},
-\code{align}, \code{direction}) and draw it with \code{\link[=plot_metro_dag]{plot_metro_dag()}}. Layouts are
-kept for the R session, so trying other labels or styles is quick.
+\code{adjusted}, \code{unobserved}, \code{selected}) and display \code{labels}. Add
+\code{align = c("X", "Y")} to draw the arrow from exposure \code{X} to outcome \code{Y}
+as one straight line. For more control, compute the geometry with
+\code{\link[=layout_metro_dag]{layout_metro_dag()}} (\code{rank}, \code{align}, \code{direction}) and draw it with
+\code{\link[=plot_metro_dag]{plot_metro_dag()}}. Layouts are kept for the R session, so trying other
+labels or styles is quick.
 \item Show other analyses of the same graph on the same geometry: pass
 \code{attr(p, "metrodag_layout")} back to \code{\link[=metro_dag]{metro_dag()}}, or use
 \code{\link[=compare_metro_dags]{compare_metro_dags()}} for aligned panels.

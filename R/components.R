@@ -1,8 +1,9 @@
 # Lay out weakly connected components independently, then use deterministic
 # shelves to pack their full routed extents. Translation preserves every edge
 # direction, bend and endpoint. Explicit user ranks lay out all components
-# together, so that common ranks stay aligned.
-.layout_components <- function(graph, layer, ordering, sweeps) {
+# together, so that common ranks stay aligned, and so does an alignment group
+# with members in several components. Any other group belongs to one component.
+.layout_components <- function(graph, layer, ordering, sweeps, align = list()) {
   membership <- igraph::components(graph, mode = "weak")$membership
   groups <- unname(split(seq_len(igraph::vcount(graph)), membership))
   indexed <- igraph::set_edge_attr(graph, ".metrodag_original_id",
@@ -10,7 +11,8 @@
   parts <- lapply(groups, function(ids) {
     subgraph <- igraph::induced_subgraph(indexed, ids)
     local_ids <- match(igraph::V(subgraph)$name, igraph::V(graph)$name)
-    geometry <- .layout_component(subgraph, layer[local_ids], ordering, sweeps)
+    geometry <- .layout_component(subgraph, layer[local_ids], ordering, sweeps,
+      align = Filter(function(group) group[1L] %in% igraph::V(subgraph)$name, align))
     original_edges <- igraph::edge_attr(subgraph, ".metrodag_original_id")
     geometry$edges$edge_id <- original_edges[geometry$edges$edge_id]
     xr <- range(c(geometry$x, geometry$edges$x, geometry$edges$xend))

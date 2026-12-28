@@ -140,11 +140,11 @@ test_that("a layering start must still win after rank refinement and relaxation"
       geometry$tag <- paste("refined", geometry$tag)
       geometry
     },
-    .relax_placements = function(graph, geometry) {
+    .relax_placements = function(graph, geometry, ...) {
       geometry$tag <- paste("relaxed", sub("refined ", "", geometry$tag))
       geometry
     },
-    .measure_variant = function(g) measured[[g$tag]],
+    .measure_variant = function(g, ...) measured[[g$tag]],
     .variant_clear = function(...) TRUE,
     .package = "metrodag")
   layer <- .assign_layers(graph, "longest")

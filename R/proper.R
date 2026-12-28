@@ -34,10 +34,13 @@
 
 # Centred, separated coordinates; align ranks with their neighbours while
 # preserving the crossing-reduced order. Isotonic regression prevents swaps.
-.compact_positions <- function(graph, layer, ord, spacing = 4, neighbour_mode = "all") {
+# With `start`, continue from these coordinates and keep the vertices marked
+# in `held` where they are.
+.compact_positions <- function(graph, layer, ord, spacing = 4, neighbour_mode = "all",
+  start = NULL, held = rep(FALSE, length(layer))) {
   levels <- sort(unique(layer))
-  x <- as.numeric(ord)
-  for (l in levels) {
+  x <- if (is.null(start)) as.numeric(ord) else start
+  if (is.null(start)) for (l in levels) {
     ids <- which(layer == l)
     x[ids] <- (ord[ids] - (length(ids) + 1) / 2) * spacing
   }
@@ -51,14 +54,28 @@
       ids <- ids[order(ord[ids], method = "radix")]
       target <- vapply(ids, function(i) {
         nb <- neighbours[[i]]
-        if (length(nb)) stats::median(x[nb]) else x[i]
+        if (length(nb) && !held[i]) stats::median(x[nb]) else x[i]
       }, numeric(1))
       offset <- seq_along(ids) * spacing
-      fit <- if (length(ids) > 1L) stats::isoreg(target - offset)$yf else target - offset
-      x[ids] <- round(fit + offset)
+      x[ids] <- round(.isotonic_fit(target - offset, held[ids]) + offset)
     }
   }
   x - round(mean(range(x)))
+}
+
+# The nearest increasing values to `target`, by least squares. Values marked in
+# `held` stay: the others between two of them are fitted among themselves and
+# then limited to the room there, which is the best fit within it.
+.isotonic_fit <- function(target, held) {
+  fit <- target
+  before <- cumsum(held)
+  bounds <- c(-Inf, target[held], Inf)
+  for (block in unique(before[!held])) {
+    ids <- which(before == block & !held)
+    if (length(ids) > 1L) fit[ids] <- stats::isoreg(target[ids])$yf
+    fit[ids] <- pmin(pmax(fit[ids], bounds[block + 1L]), bounds[block + 2L])
+  }
+  fit
 }
 
 .empty_routes <- function() data.frame(
@@ -120,10 +137,11 @@
 }
 
 # `ranks` is "automatic" when the layers may be refined, "supplied" for user
-# ranks without alignment groups, or "fixed" for alignment groups and the
-# trial rebuilds of rank refinement. Supplied ranks keep every node in its
-# layer, but the placement passes may still move nodes within it and change
-# the gaps between layers. Fixed ranks skip those passes as well.
+# ranks, or "fixed" for the trial rebuilds of rank refinement. Supplied ranks
+# keep every node in its layer, but the placement passes may still move nodes
+# within it and change the gaps between layers. Fixed ranks skip those passes
+# as well. The passes keep the members of each `align` group on one line, and
+# keep straight the arrows that run along it.
 # `trials` holds the drawings already made for this component (see
 # .layout_trials()); the rebuilds of rank refinement, restart variants and
 # layering starts pass it on, so a start they repeat is not drawn again.
@@ -131,16 +149,15 @@
   align = list(), variant = "default", trials = .layout_trials()) {
   initial_layer <- layer
   proper <- .proper_graph(graph, layer)
-  ord <- .order_layers(proper$graph, proper$layer, ordering, sweeps,
-    reverse = variant == "reverse")
-  x <- .compact_positions(proper$graph, proper$layer, ord,
-    neighbour_mode = if (variant == "children") "out" else "all")
+  neighbour_mode <- if (variant == "children") "out" else "all"
   if (length(align)) {
-    x <- .aligned_positions(x, proper$layer, igraph::V(proper$graph)$name, align)
-    for (rank in unique(proper$layer)) {
-      ids <- which(proper$layer == rank)
-      ord[ids] <- rank(x[ids], ties.method = "first")
-    }
+    start <- .aligned_start(proper, align, ordering, sweeps, neighbour_mode)
+    ord <- start$ord
+    x <- start$x
+  } else {
+    ord <- .order_layers(proper$graph, proper$layer, ordering, sweeps,
+      reverse = variant == "reverse")
+    x <- .compact_positions(proper$graph, proper$layer, ord, neighbour_mode = neighbour_mode)
   }
   # Fan straightening is the only pass before rank refinement that `ranks`
   # changes; without it (fixed ranks) every mode draws the "plain" drawing.
@@ -157,7 +174,7 @@
     kept <- TRUE  # the ranks are this call's `layer`
     if (mode != "plain") {
       refined <- .straighten_fans(nodes, routes,
-        layer = if (ranks == "supplied") initial_layer)
+        layer = if (ranks == "supplied") initial_layer, align = align)
       moved <- !identical(refined$routes, routes)
       routes <- refined$routes
       if (!identical(refined$nodes, nodes)) {
@@ -194,16 +211,20 @@
   # receives afterwards; refining every trial doubled the cost of the stage.
   if (ranks == "automatic" && variant != "layering" && .metro_stage("rank_refinement"))
     geometry <- .refine_rank_assignment(graph, geometry, ordering, sweeps, variant = variant,
-      trials = trials)
+      trials = trials, align = align)
   # Restarts, layering starts and relaxation run once, for the component's own
   # pipeline; with ordering = "none" or zero sweeps the supplied order is kept.
   if (variant != "default" || ordering == "none" || !sweeps) return(geometry)
   if (.metro_stage("restart_variants"))
     geometry <- .refine_layout_variants(graph, initial_layer, geometry, ordering, sweeps,
-      ranks = ranks, trials = trials)
+      ranks = ranks, trials = trials, align = align)
   # Supplied ranks admit only moves within a layer, and no other layering.
-  if (ranks == "supplied") return(.relax_placements(graph, geometry, transverse = TRUE))
-  .refine_layering_variants(graph, initial_layer, geometry, ordering, sweeps, trials = trials)
+  geometry <- if (ranks == "supplied")
+    .relax_placements(graph, geometry, transverse = TRUE, align = align) else
+    .refine_layering_variants(graph, initial_layer, geometry, ordering, sweeps, trials = trials,
+      align = align)
+  if (length(align)) .compare_unaligned(graph, initial_layer, geometry, ordering, sweeps,
+    ranks = ranks, align = align) else geometry
 }
 
 # The drawings of one component's pipeline runs, kept for the duration of its
@@ -247,8 +268,7 @@
   occupied <- .empty_routes()
   incoming <- igraph::degree(proper$graph, mode = "in")
   outgoing <- igraph::degree(proper$graph, mode = "out")
-  aligned <- integer(proper$n)
-  for (j in seq_along(align)) aligned[match(align[[j]], igraph::V(graph)$name)] <- j
+  aligned <- .alignment_index(igraph::V(graph)$name, align)
   backbone <- which(aligned[ends[, 1L]] > 0L &
     aligned[ends[, 1L]] == aligned[ends[, 2L]])
   # Short edges first; deterministic name ties also stabilise reordered inputs.
@@ -288,8 +308,8 @@
     endpoint_lanes = endpoint_lanes)  # V-overshoot start
   balanced <- list(nodes = data.frame(node = igraph::V(graph)$name,
     x = x[ids], y = y[ids], stringsAsFactors = FALSE), routes = routes)
-  if (!length(align) && .metro_stage("balance"))
-    balanced <- .balance_geometry(graph, balanced$nodes, routes)
+  if (.metro_stage("balance"))
+    balanced <- .balance_geometry(graph, balanced$nodes, routes, align = align)
   # Double the crossing-pair budget for aligned layouts. Cross-lagged
   # arrows (connecting nodes from different alignment groups at adjacent ranks)
   # form C(groups x waves, 2) natural crossing pairs; the default budget of 24
@@ -311,16 +331,17 @@
     routes <- compact$routes
   }
   if (.metro_stage("approach_lengthening")) routes <- .lengthen_route_approaches(routes, nodes)
-  arranged <- if (length(align) || !.metro_stage("arrangement")) list(nodes = nodes, routes = routes) else
-    .compact_node_arrangement(nodes, routes)
-  nodes <- arranged$nodes
-  routes <- arranged$routes
+  if (.metro_stage("arrangement")) {
+    arranged <- .compact_node_arrangement(nodes, routes, align = align)
+    nodes <- arranged$nodes
+    routes <- arranged$routes
+  }
   # Singleton-rank median pass: slide lone nodes to the median x of their
   # immediate neighbours, within the standard spacing/clearance guards, and
-  # keep rerouted edges with the moved nodes. Alignment groups fix transverse
-  # coordinates, so a lone aligned node must stay on its group's line.
-  if (!length(align) && .metro_stage("singleton_slide")) {
-    slid <- .slide_singleton_ranks(nodes, routes)
+  # keep rerouted edges with the moved nodes. An alignment group slides as a
+  # whole.
+  if (.metro_stage("singleton_slide")) {
+    slid <- .slide_singleton_ranks(nodes, routes, align = align)
     nodes <- slid$nodes
     routes <- slid$routes
   }
@@ -328,12 +349,13 @@
 }
 
 # Final placement passes: sources, then low-degree intermediates. With
-# `transverse = TRUE` (supplied ranks) every node keeps its layer.
-.relax_placements <- function(graph, geometry, transverse = FALSE) {
+# `transverse = TRUE` (supplied ranks) every node keeps its layer. Nodes of an
+# alignment group keep their transverse position.
+.relax_placements <- function(graph, geometry, transverse = FALSE, align = list()) {
   if (.metro_stage("source_relaxation")) {
     relaxed <- .relax_source_positions(data.frame(node = igraph::V(graph)$name,
       x = geometry$x, y = geometry$y), unname(split(geometry$edges, geometry$edges$edge_id)),
-      transverse = transverse)
+      transverse = transverse, align = align)
     if (!identical(geometry$x, relaxed$nodes$x) || !identical(geometry$y, relaxed$nodes$y)) {
       geometry$x <- relaxed$nodes$x; geometry$y <- relaxed$nodes$y
       geometry$edges <- if (length(relaxed$routes)) do.call(rbind, relaxed$routes) else .empty_routes()
@@ -343,7 +365,7 @@
   if (.metro_stage("intermediate_relaxation")) {
     placed <- .relax_intermediate_positions(data.frame(node = igraph::V(graph)$name,
       x = geometry$x, y = geometry$y), unname(split(geometry$edges, geometry$edges$edge_id)),
-      transverse = transverse)
+      transverse = transverse, align = align)
     if (!identical(geometry$x, placed$nodes$x) || !identical(geometry$y, placed$nodes$y)) {
       geometry$x <- placed$nodes$x; geometry$y <- placed$nodes$y
       geometry$edges <- do.call(rbind, placed$routes)
@@ -359,24 +381,27 @@
 # worsens. O(edges) per node: targeted at singleton-rank wide-lane pathology.
 # Return the rerouted edges together with the nodes; returning only the
 # nodes left accepted moves with arrows still attached to the old position.
-.slide_singleton_ranks <- function(nodes, routes, spacing = 4) {
+# The members of an alignment group slide together, to the median of all their
+# neighbours outside the group, when each is alone in its rank.
+.slide_singleton_ranks <- function(nodes, routes, spacing = 4, align = list()) {
   if (!length(routes)) return(list(nodes = nodes, routes = routes))
   levels <- sort(unique(-nodes$y))
   rank_of <- match(-nodes$y, levels)
   from <- match(.route_from(routes), nodes$node)
   to   <- match(.route_to(routes), nodes$node)
+  line <- .alignment_index(nodes$node, align)
   limit <- NULL
   for (i in order(nodes$node, method = "radix")) {
+    ids <- if (line[i]) which(line == line[i]) else i
     # Only consider nodes that are alone in their rank.
-    members <- which(rank_of == rank_of[i])
-    if (length(members) != 1L) next
-    parents  <- unique(from[to   == i])
-    children <- unique(to  [from == i])
+    if (sum(rank_of %in% rank_of[ids]) != length(ids)) next
+    parents  <- setdiff(from[to %in% ids], ids)
+    children <- setdiff(to[from %in% ids], ids)
     if (!length(parents) && !length(children)) next
     target <- round(stats::median(nodes$x[c(parents, children)]))
     if (target == nodes$x[i]) next
     candidate <- nodes
-    candidate$x[i] <- target
+    candidate$x[ids] <- target
     # Enforce spacing against all other nodes.
     if (any(as.numeric(stats::dist(candidate[c("x", "y")])) < spacing - 1e-8)) next
     # Enforce monotone edges (height >= |delta|).
@@ -384,12 +409,14 @@
     delta   <- candidate$x[to]  - candidate$x[from]
     if (any(heights < abs(delta))) next
     # Re-route affected edges and check clearance.
-    affected <- which(from == i | to == i)
+    affected <- which(from %in% ids | to %in% ids)
     trial <- .reroute_moved_nodes(routes, candidate, affected, from, to)
     if (is.null(trial)) next
     trial <- .straighten_routes(trial, candidate, eligible = affected)
     clear <- all(.routes_clear(trial, candidate))
     if (!clear) next
+    inner <- which(line[from] > 0L & line[from] == line[to])
+    if (any(.route_bent(trial[inner]) & !.route_bent(routes[inner]))) next
     if (is.null(limit)) limit <- .routed_geometry_quality(routes)
     quality <- .routed_geometry_quality(trial)
     if (any(quality > limit + 1e-8)) next

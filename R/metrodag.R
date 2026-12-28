@@ -31,7 +31,8 @@
 #' Disconnected components are laid out separately and packed by their
 #' routed extents, top-aligned at each shelf's first rank. Shelves widen to
 #' keep extra components beside the deepest one when that packs no larger.
-#' Explicit ranks keep components aligned on common ranks.
+#' With explicit ranks, or an `align` group with nodes in several components,
+#' all components are laid out together on common ranks.
 #'
 #' Ties are broken by node name, not by input order, so equivalent inputs in
 #' another order give the same geometry and metro path colours;
@@ -114,12 +115,18 @@
 #'   arrows; where the budget covers only one round, one is made.
 #'
 #' Explicit `rank` values skip `rank_refinement` and `layering_variants`.
-#' `align` groups skip these and also `balance`, `fan_straighten`,
-#' `arrangement`, `singleton_slide`, `restart_variants`, `source_relaxation`
-#' and `intermediate_relaxation`. `ordering = "none"` and `sweeps = 0` skip
-#' `restart_variants`, `layering_variants`, `source_relaxation` and
-#' `intermediate_relaxation`. `parameters$stages` reports the stages skipped
-#' in these ways as `"not applicable"`.
+#' `ordering = "none"` and `sweeps = 0` skip `restart_variants`,
+#' `layering_variants`, `source_relaxation` and `intermediate_relaxation`.
+#' `parameters$stages` reports the stages skipped in these ways as
+#' `"not applicable"`.
+#'
+#' `align` groups skip no stage, but no stage takes a node off the line of its
+#' group or past another node of the group, or bends an arrow along that line.
+#' With crossing reduction, every starting point is then the best of six
+#' initial orders, compared before any arrow is routed, and `restart_variants`
+#' makes one start instead of two. Where its budget allows three, the component
+#' is also laid out without `align`; that drawing is kept if every group is in
+#' line and in order there and the aligned drawing does not improve on it.
 #'
 #' @section Layouts kept for the session:
 #' Computing the layout takes most of the time of a figure, so the 20 layouts
@@ -174,7 +181,7 @@
 #'   order and transverse positions of nodes within each layer, so rank
 #'   reassignment is skipped while fan straightening, the restart variants and
 #'   the source and intermediate placement passes run with moves that keep
-#'   every rank. With `align`, these placement refinements are skipped as well.
+#'   every rank.
 #' @param layering `"longest"` for initial source-aligned topological ranks or
 #'   `"sinks"` for initial sink-aligned ranks. Automatic ranks may then be refined
 #'   to straighten balanced fans and reduce routed area while preserving every
@@ -188,14 +195,19 @@
 #'   (`"median"`), or not at all (`"none"`), which keeps the supplied vertex
 #'   order.
 #' @param sweeps Number of crossing-reduction sweeps; a non-negative integer.
-#' @param align Optional list of disjoint character vectors naming nodes to
-#'   align across ranks, for example `list(c("X1", "X2", "X3"))`. Each group
-#'   shares a row in a right/left drawing or a column in a down/up drawing.
-#'   Members must occupy different ranks. Their ranks stay fixed during layout;
-#'   supply `rank` for survey waves. Straight arrows between aligned members
-#'   are retained when unrelated stations do not block them. Alignment prioritises
-#'   consistent rows/columns and may increase area, crossings or bends.
-#'   Alignment does not change the graph or imply a causal relationship.
+#' @param align Optional nodes to keep on one line: a character vector, such
+#'   as `c("X", "Y")`, or a list of such vectors, which may not share a node,
+#'   such as `list(c("X1", "X2", "X3"), c("Y1", "Y2", "Y3"))`. Each vector is
+#'   a group that shares a row in a right/left drawing or a column in a
+#'   down/up drawing, and an arrow from one member of a group to the next is
+#'   drawn straight. Name the exposure and the outcome to draw the main effect
+#'   as one straight line, or repeated measures to keep them on one row.
+#'
+#'   The members of a group must occupy different ranks; supply `rank` for
+#'   survey waves. The rest of the drawing is arranged around the lines, which
+#'   can add area, crossings or bends. Alignment never follows from
+#'   `exposure` and `outcome`, does not change the graph and does not imply a
+#'   causal relationship.
 #' @param bidirected How to import DAGitty bidirected arcs (`A <-> B`):
 #'   `"error"` (the default) rejects them; `"latent"` draws each as an
 #'   unlabelled unobserved common cause with dashed arrows into both
@@ -245,6 +257,12 @@
 #' down <- layout_metro_dag(metrodag_examples("diamond"), direction = "down")
 #' plot(down)
 #'
+#' # Draw the effect of X on Y as one straight line
+#' mediation <- data.frame(from = c("C", "C", "X", "X", "M"),
+#'   to = c("X", "Y", "M", "Y", "Y"))
+#' effect <- layout_metro_dag(mediation, align = c("X", "Y"))
+#' plot_metro_dag(effect, exposure = "X", outcome = "Y")
+#'
 #' # Two survey waves: `rank` puts each measure in its wave, and `align`
 #' # keeps the repeated measures of X and of Y on one row each
 #' waves <- data.frame(from = c("X1", "X1", "Y1", "Y1"),
@@ -285,10 +303,13 @@ layout_metro_dag <- function(graph, direction = "right", rank = NULL,
   .metro_record_stages()
   on.exit(.metro_clear_record(), add = TRUE)
   align <- .alignment_groups(align, igraph::V(graph)$name, layer)
-  packed <- is.null(rank) && !length(align) && igraph::components(graph, mode = "weak")$no > 1L
-  geom <- if (packed) .layout_components(graph, layer, ordering, sweeps) else
-    .layout_component(graph, layer, ordering, sweeps, ranks = if (length(align))
-      "fixed" else if (!is.null(rank)) "supplied" else "automatic", align = align)
+  part <- igraph::components(graph, mode = "weak")$membership
+  within_part <- vapply(align, function(group)
+    length(unique(part[match(group, igraph::V(graph)$name)])) == 1L, logical(1))
+  packed <- is.null(rank) && all(within_part) && max(part) > 1L
+  geom <- if (packed) .layout_components(graph, layer, ordering, sweeps, align) else
+    .layout_component(graph, layer, ordering, sweeps, ranks = if (is.null(rank))
+      "automatic" else "supplied", align = align)
   nodes <- data.frame(node = igraph::V(graph)$name, x = geom$x, y = geom$y,
     layer = as.integer(geom$layer), order = geom$ord, path = geom$paths,
     label_x = geom$x, label_y = geom$y, stringsAsFactors = FALSE)

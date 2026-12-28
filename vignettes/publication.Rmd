@@ -191,6 +191,43 @@ journal puts captions outside the image, supply the explanatory text in the
 manuscript instead. Keep a legend when the role markers would otherwise be
 ambiguous.
 
+## Draw the main effect as a straight line
+
+The layout does not know which arrow a figure is about: it treats the arrow
+from exposure to outcome like any other, so that arrow may bend around the
+variables between the two. In the drawing below, the arrow from smoking to lung
+cancer passes above tar deposits:
+
+```{r main-effect-default, fig.cap="By default the arrow from smoking to lung cancer bends.", fig.alt="The four-variable smoking DAG. The arrows from cigarettes per day through tar deposits to lung cancer form one line, and the arrow from cigarettes per day to lung cancer bends above it."}
+metro_dag(edges, labels = display_labels,
+  exposure = "X", outcome = "Y", adjusted = "C")
+```
+
+`align` names variables that should share one line. Name the exposure and the
+outcome, and the effect of interest becomes that line, with the rest of the
+graph arranged around it:
+
+```{r main-effect-aligned, fig.cap="With align, the main effect is one straight line.", fig.alt="The same DAG and roles. The arrow from cigarettes per day to lung cancer is now one straight line, and the arrows through tar deposits bend below it."}
+metro_dag(edges, labels = display_labels, align = c("X", "Y"),
+  exposure = "X", outcome = "Y", adjusted = "C")
+```
+
+`align` takes the names of variables, not roles, so that a layout never depends
+on the analysis drawn on it. It only changes the layout: the arrows and what
+they mean stay the same. To draw a whole causal chain as one line, name each of
+its variables, as in `align = c("X", "M", "Y")`; an arrow that skips a member of
+the chain, here `X -> Y`, then bends around it.
+
+A straight main effect can cost crossings or space elsewhere, above all in a
+large graph. `layout_metrics()` shows what it costs in yours:
+
+```{r main-effect-metrics}
+metrics <- rbind(
+  default = layout_metrics(layout_metro_dag(edges)),
+  aligned = layout_metrics(layout_metro_dag(edges, align = c("X", "Y"))))
+metrics[c("crossings", "total_bends", "area")]
+```
+
 ## Change orientation or impose temporal structure
 
 Choose `direction = "right"` (the default), `"left"`, `"down"`, or `"up"`
@@ -242,9 +279,10 @@ wave_labels <- c(C = "Background",
 wave_ranks <- c(C = 0, X1 = 1, Y1 = 1, X2 = 2, Y2 = 2, X3 = 3, Y3 = 3)
 ```
 
-`align` explicitly names repeated variables that should occupy one row in a
-horizontal drawing, or one column in a vertical drawing. The package does not
-infer repeated-measure identity from similar node names.
+`align` can also hold several lines. Here it names the repeated variables that
+should occupy one row in a horizontal drawing, or one column in a vertical
+drawing. The package does not infer repeated-measure identity from similar node
+names.
 
 ```{r longitudinal, fig.height=5.5, fig.cap="Explicit ranks order the waves; alignment keeps repeated variables on consistent rows.", fig.alt="A background variable precedes two aligned three-wave chains: smoking and lung function. Cross-lagged arrows join the chains between waves."}
 longitudinal <- metro_dag(wave_edges,

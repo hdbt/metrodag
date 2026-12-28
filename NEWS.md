@@ -4,6 +4,21 @@
 
 These changes alter some figures that 0.3.0 drew.
 
+- `align` draws the main effect of a causal DAG as one straight line, in a
+  drawing that is on average no larger than without it. By default the arrow
+  from exposure to outcome is treated like any other and mostly bends: of 30
+  random DAGs with 8 to 12 variables, it was straight in one. With
+  `align = c("X", "Y")` it is straight in all of them, and they have 329
+  crossings in all instead of 349. In 0.3.0 aligned drawings skipped most
+  refinements; without these, they have 377 crossings and take up to 2.1
+  times the area of the default drawing, now up to 1.6 times. Each
+  refinement now runs and keeps the group in line, and a small drawing that
+  has it in line anyway stays as it is without `align`. A character vector
+  is now one group; 0.3.0 wanted it in a list. Drawings with repeated
+  measures change too: the sixth gallery DAG has 10 bends instead of 15.
+  Components are packed as in other drawings unless a group has nodes in
+  several of them. A layout with `align` can take up to three times as long
+  as one without. Drawings without `align` do not change.
 - Layouts have fewer arrow crossings. A new last step, `uncross`, gives
   arrows that cross the cheapest route past all the others, without moving a
   station. Arrows that leave or enter the same station now rarely cross each
@@ -613,14 +628,14 @@ These changes alter some figures that 0.3.0 drew.
   the details after it; `?layout_metro_dag` no longer opens with 177 lines
   of stage rules. Its new section "Search budgets" lists every refinement
   under the name that `layout$parameters$stages` reports, with the most it
-  tries and its work budget, and says which stages explicit ranks, `align`,
-  `ordering = "none"` and `sweeps = 0` skip. The algorithm guide, now
-  titled "Algorithm and constraints", refers to that table instead of
-  repeating its numbers. It now describes the third starting point that
-  the layout tries after a V-shaped detour, which it had left out, and its
-  figures have alt text. Each help page links to the others of its
-  reference section, and the examples of `layout_metro_dag()` show
-  `direction`, `rank`, `align` and `plot()` of a layout.
+  tries and its work budget, and says which stages explicit ranks,
+  `ordering = "none"` and `sweeps = 0` skip and what `align` changes. The
+  algorithm guide, now titled "Algorithm and constraints", refers to that
+  table instead of repeating its numbers. It now describes the third
+  starting point that the layout tries after a V-shaped detour, which it had
+  left out, and its figures have alt text. Each help page links to the
+  others of its reference section, and the examples of `layout_metro_dag()`
+  show `direction`, `rank`, `align` and `plot()` of a layout.
 - "Preparing figures for publication" shows what happens when a figure does
   not fit: `save_metro_dag()` refuses two analyses side by side in a single
   column, `diagnose_metro_dag()` lists each problem and gives a size that

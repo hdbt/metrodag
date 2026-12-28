@@ -70,8 +70,6 @@ test_that("source work budgets skip costly drawings and fixed constraints", {
     .relax_source_positions = function(...) stop("Source placement must be skipped"), .package = "metrodag")
   expect_no_error(layout_metro_dag(direction = "down", graph, ordering = "none"))
   expect_no_error(layout_metro_dag(direction = "down", graph, sweeps = 0L))
-  chain <- metrodag_examples("chain")
-  expect_no_error(layout_metro_dag(direction = "down", chain, align = list(igraph::V(chain)$name)))
 })
 
 test_that("transverse source relaxation keeps every node in its rank", {

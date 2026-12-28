@@ -118,6 +118,10 @@ need a special mediator marker: its proposed position in the graph is visible
 from the arrows. Adjustment annotations and unobserved variables are covered in
 [Variables, adjustment sets, and analysis views](analysis-views.html).
 
+Here the arrow from smoking to lung cancer bends. To draw the effect of interest
+as one straight line, add `align = c("X", "Y")`, as shown in
+[Draw the main effect as a straight line](publication.html#draw-the-main-effect-as-a-straight-line).
+
 ## 4. Check and save the figure
 
 Check the size and format you intend to export. Width is in millimetres by

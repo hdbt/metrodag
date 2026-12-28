@@ -77,8 +77,10 @@
 # For pure sources there is no through-chain to protect; the upper y-bound
 # is the node's own current y-coordinate.
 # With `transverse = TRUE` (supplied ranks) every candidate keeps its depth.
+# Nodes of an alignment group keep their transverse position and their order,
+# and the straight arrows between them stay straight.
 .relax_intermediate_positions <- function(nodes, routes, spacing = 4, max_candidates = 24L,
-  transverse = FALSE) {
+  transverse = FALSE, align = list()) {
   finish <- function() list(nodes = nodes, routes = routes)
   if (length(routes) < 2L || max_candidates <= 0L) return(finish())
   work <- sum(.route_steps(routes)) * length(routes)
@@ -90,7 +92,9 @@
   finish <- function() list(nodes = nodes, routes = routes[order(route_order, method = "radix")])
   from <- match(.route_from(routes), nodes$node)
   to <- match(.route_to(routes), nodes$node)
-  protected <- .straight_chain_edges(routes)
+  line <- .alignment_index(nodes$node, align)
+  protected <- .straight_chain_edges(routes) |
+    (line[from] > 0L & line[from] == line[to] & !.route_bent(routes))
   incoming <- tabulate(to, nrow(nodes)); outgoing <- tabulate(from, nrow(nodes))
 
   # Original criterion: both-sided nodes (intermediate nodes).
@@ -126,6 +130,7 @@
     target <- round(stats::median(nodes$x[c(parents, children)]))
     xs <- unique(c(round((nodes$x[i] + target) / 2), target,
       nodes$x[parents], nodes$x[children], nodes$x[i]))
+    if (line[i]) xs <- nodes$x[i]
 
     for (x in xs) {
   # for pure sources the upper y-bound is the node's own y (it has
@@ -154,7 +159,8 @@
         if (y < late || y > early) next
         candidate <- nodes; candidate$x[i] <- x; candidate$y[i] <- y
         if (identical(candidate, nodes) ||
-            any(as.numeric(stats::dist(candidate[c("x", "y")])) < spacing - 1e-8)) next
+            any(as.numeric(stats::dist(candidate[c("x", "y")])) < spacing - 1e-8) ||
+            !.alignment_order_kept(-candidate$y, -nodes$y, nodes$node, align)) next
         # Routes must contain every station. Skip a placement whose node box
         # alone already rules out a smaller drawing within the extent guards.
         lower <- c(diff(range(candidate$x)), diff(range(candidate$y)))

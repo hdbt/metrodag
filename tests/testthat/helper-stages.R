@@ -7,7 +7,7 @@
   .simplify_route_sections = function(routes, nodes) routes,
   .compact_route_gaps = function(nodes, routes) list(nodes = nodes, routes = routes),
   .lengthen_route_approaches = function(routes, nodes) routes,
-  .compact_node_arrangement = function(nodes, routes) list(nodes = nodes, routes = routes),
+  .compact_node_arrangement = function(nodes, routes, ...) list(nodes = nodes, routes = routes),
   .refine_rank_assignment = function(graph, geometry, ...) geometry,
   .refine_layout_variants = function(graph, layer, geometry, ...) geometry,
   .refine_layering_variants = function(graph, layer, geometry, ...) geometry,
