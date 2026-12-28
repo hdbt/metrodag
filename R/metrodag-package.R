@@ -11,7 +11,8 @@
 #' intended size with [diagnose_metro_dag()] or fit it to a journal column with
 #' [fit_metro_dag()], and export it with
 #' [save_metro_dag()]. [metro_style()] and the `edge_style` argument control
-#' appearance. The vignettes `vignette("metrodag")`,
+#' appearance, and `edge_labels` writes text such as path coefficients on the
+#' arrows. The vignettes `vignette("metrodag")`,
 #' `vignette("analysis-views")`, `vignette("publication")` and
 #' `vignette("algorithm")` cover the workflow.
 #'

@@ -74,7 +74,8 @@
   sprintf(" Node names are: %s.", paste(nodes, collapse = ", "))
 }
 
-# Arrows as they are written in messages and `edge_style` keys.
+# Arrows as they are written in messages and in the names of `edge_style` and
+# `edge_labels`.
 .metro_arrow_text <- function(from, to, symbol = "->") paste(from, symbol, to)
 
 # Whether the optional package `package` can be loaded. Tests replace this

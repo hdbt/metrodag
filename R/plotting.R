@@ -224,8 +224,9 @@
 #'   `on_error`, and [save_metro_dag()] stops for it unless given
 #'   `on_error = "warn"`, which writes it unmarked. The same holds for a
 #'   label nearer another station than its own, for an arrow that touches a
-#'   station it does not belong to, for characters that the device loses, and
-#'   for a legend over the drawing. Printing a patchwork composition checks
+#'   station it does not belong to, for text on an arrow that has no clear
+#'   place, for characters that the device loses, and for a legend over the
+#'   drawing. Printing a patchwork composition checks
 #'   only the arrows and labels of its MetroDAG plots, except a plot placed
 #'   with [as_metro_grob()], which checks all its own text and its legend.
 #'   Check the composition's other text and its legends with
@@ -265,6 +266,32 @@
 #'   a plot does not keep the codes: give `codes` again when drawing from it.
 #'   FALSE, the default, or NULL draws the labels. [fit_metro_dag()] draws
 #'   codes only where wider rows and smaller labels do not make a figure fit.
+#' @param edge_labels Optional text on arrows, such as path coefficients: a
+#'   character vector named `"from->to"`, for example
+#'   `c("X->M" = "0.42", "M->Y" = "0.31")`, or a data frame with the columns
+#'   `from`, `to` and `label`; its other columns are ignored. Arrows are named
+#'   as for `edge_style`, and unknown ones are rejected. An arrow that is left
+#'   out, or whose text is `NA` or blank, has no text. Numbers have to be
+#'   given as text, since only you know how many digits to show:
+#'   `formatC(x, format = "f", digits = 2)` writes them and keeps the names of
+#'   a vector. `"\n"` starts a new line.
+#'
+#'   A text stands on the line of its arrow, which stops on both sides of it,
+#'   or beside the line where the line has no room for it. A sign, such as
+#'   `"+"` or `"-"`, always stands beside it, as a minus on the line would look
+#'   like a piece of it. Texts are drawn at 0.8 times `label_size`, but no
+#'   smaller than 2.5 mm (7 points) unless the labels are. They are placed after
+#'   the arrows, stations and labels, and move none of them. metrodag neither
+#'   computes nor checks them, so say in the caption what they give.
+#'
+#'   In a narrow figure an arrow may have no place where its text is clear of
+#'   everything else. [save_metro_dag()] then stops and names the arrow, and
+#'   [diagnose_metro_dag()] reports it as `edge_label_room`. A wider figure,
+#'   `row_spacing` or shorter text helps, and [fit_metro_dag()] looks for
+#'   settings with which every text has room. A layout reused from a plot does
+#'   not keep the texts: give `edge_labels` again when drawing from it. In
+#'   [compare_metro_dags()], every panel has them, except a view that is given
+#'   its own.
 #' @param ... Text options: `fontface` (`"plain"`, `"bold"`, `"italic"` or
 #'   `"bold.italic"`, or a number from 1 to 4), `lineheight` (a positive
 #'   number, default 1.05) and `colour` (or `color`; default the style's
@@ -285,8 +312,9 @@
 #'   clipping away part of the graph produces an error at draw time.
 #'   The plot has an alt text (`ggplot2::labs(alt = )`), which
 #'   `ggplot2::get_alt_text()` returns. It gives the numbers of variables and
-#'   arrows and the roles of the analysis, by display label, and infers
-#'   nothing; at most five variables are named for each role. Add
+#'   arrows, the roles of the analysis, by display label, and the text on
+#'   arrows, and infers nothing; at most five variables are named for each
+#'   role, and at most five arrows. Add
 #'   `ggplot2::labs(alt = ...)` to replace it. From version 1.53 on, knitr
 #'   uses it for a plot that a chunk shows without `print()`. With `print()`
 #'   or an earlier knitr, and in `shiny::renderPlot()`, pass it on: in R
@@ -308,6 +336,10 @@
 #'   U = "Childhood circumstances", C = "Educational attainment",
 #'   S = "Smoking history", X = "Physical activity",
 #'   M = "Systolic blood pressure", Y = "Cardiovascular disease"))
+#'
+#' # Text on arrows
+#' chain <- layout_metro_dag(metrodag_examples("chain"))
+#' plot_metro_dag(chain, edge_labels = c("A->B" = "0.42", "B->C" = "0.31"))
 #' @export
 plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   line_width = 0.45, label_size = 3.2, palette = NULL,
@@ -316,7 +348,7 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   unadjusted = FALSE, estimand = NULL, legend = TRUE, label_nudge = NULL,
   node_groups = NULL, node_group_colours = NULL, edge_style = NULL,
   selected = NULL, edge_legend = NULL, rank_labels = NULL, on_error = "stop",
-  row_spacing = 1, codes = FALSE, ...) {
+  row_spacing = 1, codes = FALSE, edge_labels = NULL, ...) {
   .assert_metro_layout(layout)
   .metro_check_arguments(sys.call(), names(formals(sys.function())), "plot_metro_dag()", parent.frame(),
     titles = FALSE)
@@ -408,6 +440,8 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   # the resolved table.
   edge_table <- .metro_edge_style_table(edge_style, e)
   e <- .metro_apply_edge_style(e, edge_table)
+  edge_text <- .metro_edge_label_table(edge_labels, e)
+  if (!is.null(edge_text)) e$label <- .metro_edge_texts(e, edge_text)
   config <- list(node_size = node_size, line_width = line_width, label_size = label_size,
     family = family, background = background, arrows = arrows, text_options = text_options,
     label_wrap = label_wrap, label_nudge = nudges, style = style)
@@ -443,7 +477,7 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   subtitle <- .metro_analysis_subtitle(layout, coded)
   title <- estimand
   # The alt text is never drawn; a later ggplot2::labs(alt = ) replaces it.
-  p <- p + ggplot2::labs(title = title, subtitle = subtitle, alt = .metro_alt_text(layout))
+  p <- p + ggplot2::labs(title = title, subtitle = subtitle, alt = .metro_alt_text(layout, edge_text))
   # The key of the codes has the text of the legend's entries.
   if (!is.null(coded)) p <- p + ggplot2::theme(legend.text = ggplot2::element_text(size = 8))
   if (legend) p <- .metro_role_legend(p, layout, background, style)
@@ -566,7 +600,8 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   adjustment = "adjusted", adjustment_set = "adjusted", covariates = "adjusted",
   selection = "selected", linewidth = c("line_width", "width"), lwd = c("line_width", "width"),
   lty = "linetype", fontsize = "label_size", font_size = "label_size", fontfamily = "family",
-  font_family = "family", groups = "node_groups", layout = "graph")
+  font_family = "family", groups = "node_groups", layout = "graph", arrow_labels = "edge_labels",
+  coefficients = "edge_labels", estimates = "edge_labels")
 
 # Stop for the argument names `unknown`, which `where` does not take, saying
 # what each most likely stands for (.metro_argument_hint()). `known` are the
@@ -734,17 +769,22 @@ plot_metro_dag <- function(layout, labels = TRUE, arrows = TRUE, node_size = 3,
   value
 }
 
+# What the value `x` of an argument that takes text is instead, as messages
+# name it.
+.metro_kind_of <- function(x) {
+  if (is.null(x)) return("NULL")
+  if (identical(x, NA)) return("NA")
+  if (is.list(x)) return("a list")
+  if (!is.atomic(x) || !is.null(attr(x, "class"))) return(sprintf("an object of class `%s`", class(x)[[1L]]))
+  type <- if (is.numeric(x)) "numeric" else typeof(x)
+  sprintf("%s %s vector", if (grepl("^[aeiou]", type)) "an" else "a", type)
+}
+
 # Say exactly what is wrong with a `labels` vector, naming the entries at fault.
 .metro_check_labels <- function(labels, graph) {
-  if (!is.character(labels)) {
-    what <- if (is.null(labels)) "NULL" else
-      if (identical(labels, NA)) "NA" else if (is.list(labels)) "a list" else
-      if (is.atomic(labels) && is.null(attr(labels, "class"))) {
-        type <- if (is.numeric(labels)) "numeric" else typeof(labels)
-        sprintf("%s %s vector", if (grepl("^[aeiou]", type)) "an" else "a", type)
-      } else sprintf("an object of class `%s`", class(labels)[[1L]])
-    stop(sprintf("`labels` must be TRUE, FALSE or a character vector named by node, not %s.", what), call. = FALSE)
-  }
+  if (!is.character(labels))
+    stop(sprintf("`labels` must be TRUE, FALSE or a character vector named by node, not %s.",
+      .metro_kind_of(labels)), call. = FALSE)
   keys <- names(labels)
   if (is.null(keys))
     stop(paste0("`labels` must be named by node, for example c(X = \"Exposure\").",

@@ -126,6 +126,7 @@ meet it either; in the other four models, the set drawn meets it.
 | Create your first graph | [Getting started](articles/metrodag.html) |
 | Show observed and unobserved variables, adjustment, and custom groups | [Variables and analysis views](articles/analysis-views.html) |
 | Prepare a figure for a paper | [Publication figures](articles/publication.html) |
+| Write path coefficients or other text on the arrows | [Write on the arrows](articles/publication.html#write-on-the-arrows) |
 | Draw a standard structure such as M-bias, an instrument or selection bias | [Recipes for common causal structures](articles/recipes.html) |
 | See larger diagrams with the code that draws them | [Gallery of annotated DAGs](articles/gallery.html) |
 | Draw model code from dagitty.net | [Starting from DAGitty](articles/analysis-views.html#starting-from-dagitty) |
@@ -153,9 +154,10 @@ meet it either; in the other four models, the set drawn meets it.
 - **Text is measured on the output device.** `ggplot2::ggsave()` works, but
   `save_metro_dag()` adds journal column widths and automatic height, and
   refuses to write a figure that cannot fit every arrow or keep its text on
-  the page, or that has a label or an arrow at the wrong station, characters
-  that the font lacks or a legend over the drawing. Check the figure with
-  `diagnose_metro_dag()` at its final width and format.
+  the page, or that has a label or an arrow at the wrong station, text on an
+  arrow without a clear place, characters that the font lacks or a legend over
+  the drawing. Check the figure with `diagnose_metro_dag()` at its final width
+  and format.
 
 ## Cite metrodag
 

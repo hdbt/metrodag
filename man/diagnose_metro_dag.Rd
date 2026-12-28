@@ -66,10 +66,10 @@ no conflicts were detected; it does not prove an optimal layout.
 \description{
 Renders a figure privately on the device that \code{\link[=save_metro_dag]{save_metro_dag()}} would use,
 at its intended size, and collects station, edge and label conflicts,
-geometry outside the visible figure or clipped panel, legends that cover
-the drawing, and text that runs off the page or that the device cannot
-draw. No file is saved or replaced. This is a rendering check, not a
-causal identification check.
+text on arrows that has no clear place, geometry outside the visible figure
+or clipped panel, legends that cover the drawing, and text that runs off
+the page or that the device cannot draw. No file is saved or replaced. This
+is a rendering check, not a causal identification check.
 }
 \details{
 Label checks use the final trimmed attachments,
@@ -101,12 +101,13 @@ column names the dimension that limits the figure when it is known, except
 for \code{text_bounds}, where it names the width for text off the left or right
 edge and the height for text off the top or bottom. In a comparison whose
 panels would be at least 10\% wider in fewer columns, at the same export
-width, the message and \code{suggestion} of the \code{label_} types also give that
-number of columns as \code{ncol}. Where the width limits a left-to-right or
-right-to-left drawing and the figure can be taller, they also suggest a
-\code{row_spacing} for \code{\link[=plot_metro_dag]{plot_metro_dag()}}, as those of \code{edge_station} and
-\code{edge_touch} do if it clears the stations named. \code{\link[=fit_metro_dag]{fit_metro_dag()}} tries
-these and other settings in turn until a figure fits its width.
+width, the message and \code{suggestion} of the \code{label_} types and of
+\code{edge_label_room} also give that number of columns as \code{ncol}. Where the
+width limits a left-to-right or right-to-left drawing and the figure can be
+taller, they also suggest a \code{row_spacing} for \code{\link[=plot_metro_dag]{plot_metro_dag()}}, as those
+of \code{edge_station} and \code{edge_touch} do if it clears the stations named.
+\code{\link[=fit_metro_dag]{fit_metro_dag()}} tries these and other settings in turn until a figure
+fits its width.
 \itemize{
 \item \code{station_overlap} (error): two stations, \code{node} and \code{other_node},
 overlap. Increase the export size or reduce \code{node_size}.
@@ -131,6 +132,13 @@ the rows with \code{row_spacing}, or reduce \code{node_size}.
 \item \code{edge_endpoint} (error): after fanning, the arrow \code{from} -> \code{to} enters
 its own source or destination station, \code{node}. Increase the export size
 or reduce \code{node_size}.
+\item \code{edge_label_room} (error): the arrow \code{from} -> \code{to} has no place where
+its text (\code{edge_labels}) is clear of other arrows, stations, labels and
+the text of other arrows, and leaves enough of its own line in view. The
+text is drawn where it has the most room, so \code{on_error = "warn"},
+printing and drawing in any other way treat it as they do \code{text_bounds}.
+Increase the export size, spread the rows with \code{row_spacing}, or shorten
+the text.
 \item \code{edge_bounds} (error): the arrow \code{from} -> \code{to} extends beyond the
 visible figure. Expand coordinate or scale limits, or increase the export
 size.

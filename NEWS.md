@@ -158,6 +158,20 @@ These changes alter some figures that 0.3.0 drew.
   while the size in the error of an export is an estimate. A fit takes a few
   seconds for most DAGs, and up to about half a minute for one of 20
   variables.
+- `metro_dag()` and `plot_metro_dag()` write text on arrows, such as path
+  coefficients: `edge_labels = c("X->M" = "0.42")`, or a data frame with the
+  columns `from`, `to` and `label`. It moves no station, arrow or label. The
+  line of an arrow stops on both sides of its text; a sign such as `"+"`, and
+  text that has too little room on the line, stands beside it. An arrow that
+  the graph does not have is an error, as with `edge_style`, and so are
+  numbers that are not given as text, since only you know how many digits to
+  show. In `compare_metro_dags()`, each view can have its own text, such as the
+  estimates of that analysis. Where a text has no place clear of other arrows,
+  stations, labels and text, an export stops and names the arrow, and
+  `diagnose_metro_dag()` reports the new type `edge_label_room`. A larger width,
+  `row_spacing` or shorter text helps. In 14 DAGs with 4 to 17 arrows, a letter
+  fits on every arrow from a width of 140 mm on, and a number such as -0.42 from
+  180 mm on; at 120 mm they do in 11 and in 5 of them.
 - `metro_dag()`, and every other function that takes a graph, also takes
   DAGitty model code as text: the code that dagitty.net shows, only its
   statements, such as `"C -> {X Y}; X -> Y"`, or the lines of a file read with

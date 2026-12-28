@@ -136,9 +136,11 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #' tags, or a label. So do a label that is nearer another station than its own
 #' (`label_association`), an arrow so close to an unrelated station that it
 #' seems to start or end there (`edge_touch`), a character that the device is
-#' certain to lose, such as one that the font lacks (`text_glyph`), and a
+#' certain to lose, such as one that the font lacks (`text_glyph`), a
 #' legend that covers a station, label or arrow, as one drawn inside the panel
-#' can (`legend_overlap`). Where several problems stop an export, the error
+#' can (`legend_overlap`), and an arrow whose text (`edge_labels` in
+#' [plot_metro_dag()]) has no place clear of everything else
+#' (`edge_label_room`). Where several problems stop an export, the error
 #' counts them and gives the most serious one.
 #' Coordinate and scale limits must retain the complete graph.
 #' Fanned attachments that enter their own source or destination station are
@@ -175,8 +177,9 @@ metro_dag <- function(graph, direction = "right", labels = TRUE,
 #'   fit every arrow and station; one whose text runs off the page: a title,
 #'   subtitle, caption, legend, rank header, axis title, axis label, tag or
 #'   label; and one with a label at another station than its own, with an arrow
-#'   that touches a station it does not belong to, with characters that the
-#'   device loses, or with a legend over the drawing.
+#'   that touches a station it does not belong to, with text on an arrow that
+#'   has no clear place, with characters that the device loses, or with a
+#'   legend over the drawing.
 #'   `"warn"` writes what fits,
 #'   marked in one corner (for example "Incomplete: 2 arrows not drawn"),
 #'   and warns. Text, labels, legends and touching arrows are written as they

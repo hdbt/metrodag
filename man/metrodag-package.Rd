@@ -18,7 +18,8 @@ compare analysis views with \code{\link[=compare_metro_dags]{compare_metro_dags(
 intended size with \code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} or fit it to a journal column with
 \code{\link[=fit_metro_dag]{fit_metro_dag()}}, and export it with
 \code{\link[=save_metro_dag]{save_metro_dag()}}. \code{\link[=metro_style]{metro_style()}} and the \code{edge_style} argument control
-appearance. The vignettes \code{vignette("metrodag")},
+appearance, and \code{edge_labels} writes text such as path coefficients on the
+arrows. The vignettes \code{vignette("metrodag")},
 \code{vignette("analysis-views")}, \code{vignette("publication")} and
 \code{vignette("algorithm")} cover the workflow.
 

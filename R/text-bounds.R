@@ -142,7 +142,8 @@
 # The severity of a problem that leaves nothing out of the drawing but makes
 # the figure wrong or unreadable: text off the page, a label at another
 # station than its own, an arrow that touches a station it does not belong
-# to, a character that the device cannot draw, or a legend over the drawing
+# to, text on an arrow that has no clear place, a character that the device
+# cannot draw, or a legend over the drawing
 # (.metro_drawn_issue_types). It is an error when the figure is exported
 # (save_metro_dag() and diagnose_metro_dag() give every panel `export`) and
 # its problems are collected, so that the export stops; a warning when it is

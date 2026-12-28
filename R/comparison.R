@@ -11,7 +11,8 @@
 #'   computed in advance.
 #' @param views A non-empty list of named argument lists. Each view can set
 #'   `exposure`, `outcome`, `adjusted`, `unobserved`, `selected`, `unadjusted`,
-#'   and `estimand`.
+#'   and `estimand`, and `edge_labels` for the text on the arrows of its panel,
+#'   such as the estimates of that analysis, in place of any given for all.
 #'   List names become panel titles when a view has no supplied or inherited
 #'   estimand label. An explicit NULL estimand clears the title.
 #' @param ncol Number of panel columns; default two.
@@ -26,8 +27,9 @@
 #'   `ordering`, `sweeps`, `align`, `bidirected`, `like`; see
 #'   [layout_metro_dag()]) and
 #'   shared appearance arguments for [plot_metro_dag()], including `style`,
-#'   `family`, `label_size`, `label_nudge`, `rank_labels`, `row_spacing` and
-#'   `codes`, whose key is drawn once, below the shared legend.
+#'   `family`, `label_size`, `label_nudge`, `rank_labels`, `row_spacing`,
+#'   `edge_labels` and `codes`, whose key is drawn once, below the shared
+#'   legend.
 #'   Analysis arguments belong to the views. The panels never draw their own
 #'   legends; use `legend` for the shared one.
 #' @param legend Draw one shared legend below the panels, for the roles,
@@ -69,6 +71,8 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   if (!is.list(views) || !length(views))
     stop("`views` must be a non-empty list of analysis argument lists.", call. = FALSE)
   allowed <- c("exposure", "outcome", "adjusted", "unobserved", "selected", "unadjusted", "estimand")
+  # Text on arrows, such as estimates, can differ between the views too.
+  own <- c(allowed, "edge_labels")
   valid_names <- function(x) !length(x) || (!is.null(names(x)) && !anyNA(names(x)) &&
     all(nzchar(names(x))) && !anyDuplicated(names(x)))
   accepted <- c(setdiff(.metro_layout_arguments, "direction"), names(formals(plot_metro_dag)),
@@ -76,7 +80,7 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   # The arguments that compare_metro_dags() itself takes, for every panel.
   shared <- setdiff(unique(c(names(formals(sys.function())), accepted)),
     c("graph", "views", "...", "layout", allowed))
-  for (i in seq_along(views)) .metro_check_view(views, i, allowed, shared)
+  for (i in seq_along(views)) .metro_check_view(views, i, own, shared)
   .metro_check_arguments(sys.call(), names(formals(sys.function())), "compare_metro_dags()", parent.frame())
   appearance <- list(...)
   if (!valid_names(appearance))
@@ -98,7 +102,7 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   # The shared layout keeps the display labels, as each panel's layout does.
   fixed <- .metro_store_labels(fixed, labels)
   draw <- function(view) do.call(plot_metro_dag, c(list(layout = fixed, labels = labels, legend = FALSE),
-    view, appearance))
+    view, appearance[setdiff(names(appearance), names(view))]))
   # Every panel checks the shared font family; warn about it once.
   warned <- FALSE
   plots <- withCallingHandlers(lapply(seq_along(views), function(i) {
@@ -156,8 +160,8 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
 }
 
 # Check view `i` of `views` before any panel is drawn, naming it in errors.
-# `allowed` are the analysis arguments a view takes; `shared` are the
-# arguments that compare_metro_dags() takes for every panel.
+# `allowed` are the arguments that a view takes; `shared` are the arguments
+# that compare_metro_dags() takes for every panel.
 .metro_check_view <- function(views, i, allowed, shared) {
   view <- views[[i]]
   label <- .metro_view_label(views, i)

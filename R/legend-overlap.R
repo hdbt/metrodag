@@ -72,16 +72,18 @@ drawDetails.metrodag_cover_probe <- function(x, recording) {
 # Record what the MetroDAG panel with the configuration `config` drew in the
 # current viewport, for .metro_report_legends(): its stations `nodes` with
 # their radii and half their outline's width, its routes `edges` and
-# arrowheads `heads`, and the boxes of the text of its labels, named by node
-# (all in mm from the corner of the viewport), with the panel's `size`. In a
-# viewport turned on the page nothing is recorded.
-.metro_record_drawing <- function(config, nodes, radius, outline, edges, heads, labels, size) {
+# arrowheads `heads`, the boxes of the text of its labels, named by node, and
+# the text on its arrows, `edge_text` from .metro_lay_edge_labels() (all in mm
+# from the corner of the viewport), with the panel's `size`. In a viewport
+# turned on the page nothing is recorded.
+.metro_record_drawing <- function(config, nodes, radius, outline, edges, heads, labels, size, edge_text) {
   record <- config$figure_record
   if (is.null(record)) return(invisible(NULL))
   place <- grid::current.transform()
   if (any(abs(place[1:2, 1:2] - diag(2)) > 1e-6)) return(invisible(NULL))
   record$drawings[[length(record$drawings) + 1L]] <- list(config = config, nodes = nodes, radius = radius,
-    outline = outline, edges = edges, heads = heads, labels = labels, size = size, origin = place[3L, 1:2] * 25.4)
+    outline = outline, edges = edges, heads = heads, labels = labels, edge_text = edge_text, size = size,
+    origin = place[3L, 1:2] * 25.4)
   invisible(NULL)
 }
 
@@ -131,8 +133,9 @@ drawDetails.metrodag_cover_probe <- function(x, recording) {
         labels = which(.box_overlap(box, d$labels) > 0),
         # The keys of two rows can touch. An arrow along their common border
         # is hidden by both, and reaches less than the tolerance into each:
-        # the middle of its line must be outside a cell.
-        arrows = c(.metro_label_edge_hits(d$edges, box, d$config$line_width, d$heads),
+        # the middle of its line must be outside a cell. Its text belongs to it.
+        arrows = c(d$edge_text$id[.box_overlap(box, .metro_edge_label_boxes(d$edge_text)) > 0],
+          .metro_label_edge_hits(d$edges, box, d$config$line_width, d$heads),
           if (cell[i]) .metro_label_edge_hits(d$edges, boxes[i, ], 1e-6)))
     })
     hits <- function(what) sort(unique(unlist(lapply(under, `[[`, what))))

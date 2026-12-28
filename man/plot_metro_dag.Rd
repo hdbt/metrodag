@@ -33,6 +33,7 @@ plot_metro_dag(
   on_error = "stop",
   row_spacing = 1,
   codes = FALSE,
+  edge_labels = NULL,
   ...
 )
 }
@@ -232,8 +233,9 @@ preview, is drawn as it is: printing only warns about it, whatever
 \code{on_error}, and \code{\link[=save_metro_dag]{save_metro_dag()}} stops for it unless given
 \code{on_error = "warn"}, which writes it unmarked. The same holds for a
 label nearer another station than its own, for an arrow that touches a
-station it does not belong to, for characters that the device loses, and
-for a legend over the drawing. Printing a patchwork composition checks
+station it does not belong to, for text on an arrow that has no clear
+place, for characters that the device loses, and for a legend over the
+drawing. Printing a patchwork composition checks
 only the arrows and labels of its MetroDAG plots, except a plot placed
 with \code{\link[=as_metro_grob]{as_metro_grob()}}, which checks all its own text and its legend.
 Check the composition's other text and its legends with
@@ -276,6 +278,33 @@ a plot does not keep the codes: give \code{codes} again when drawing from it.
 FALSE, the default, or NULL draws the labels. \code{\link[=fit_metro_dag]{fit_metro_dag()}} draws
 codes only where wider rows and smaller labels do not make a figure fit.}
 
+\item{edge_labels}{Optional text on arrows, such as path coefficients: a
+character vector named \code{"from->to"}, for example
+\code{c("X->M" = "0.42", "M->Y" = "0.31")}, or a data frame with the columns
+\code{from}, \code{to} and \code{label}; its other columns are ignored. Arrows are named
+as for \code{edge_style}, and unknown ones are rejected. An arrow that is left
+out, or whose text is \code{NA} or blank, has no text. Numbers have to be
+given as text, since only you know how many digits to show:
+\code{formatC(x, format = "f", digits = 2)} writes them and keeps the names of
+a vector. \code{"\\n"} starts a new line.
+
+A text stands on the line of its arrow, which stops on both sides of it,
+or beside the line where the line has no room for it. A sign, such as
+\code{"+"} or \code{"-"}, always stands beside it, as a minus on the line would look
+like a piece of it. Texts are drawn at 0.8 times \code{label_size}, but no
+smaller than 2.5 mm (7 points) unless the labels are. They are placed after
+the arrows, stations and labels, and move none of them. metrodag neither
+computes nor checks them, so say in the caption what they give.
+
+In a narrow figure an arrow may have no place where its text is clear of
+everything else. \code{\link[=save_metro_dag]{save_metro_dag()}} then stops and names the arrow, and
+\code{\link[=diagnose_metro_dag]{diagnose_metro_dag()}} reports it as \code{edge_label_room}. A wider figure,
+\code{row_spacing} or shorter text helps, and \code{\link[=fit_metro_dag]{fit_metro_dag()}} looks for
+settings with which every text has room. A layout reused from a plot does
+not keep the texts: give \code{edge_labels} again when drawing from it. In
+\code{\link[=compare_metro_dags]{compare_metro_dags()}}, every panel has them, except a view that is given
+its own.}
+
 \item{...}{Text options: \code{fontface} (\code{"plain"}, \code{"bold"}, \code{"italic"} or
 \code{"bold.italic"}, or a number from 1 to 4), \code{lineheight} (a positive
 number, default 1.05) and \code{colour} (or \code{color}; default the style's
@@ -298,8 +327,9 @@ Coordinate and scale limits must retain all stations, routes and arrowheads;
 clipping away part of the graph produces an error at draw time.
 The plot has an alt text (\code{ggplot2::labs(alt = )}), which
 \code{ggplot2::get_alt_text()} returns. It gives the numbers of variables and
-arrows and the roles of the analysis, by display label, and infers
-nothing; at most five variables are named for each role. Add
+arrows, the roles of the analysis, by display label, and the text on
+arrows, and infers nothing; at most five variables are named for each
+role, and at most five arrows. Add
 \code{ggplot2::labs(alt = ...)} to replace it. From version 1.53 on, knitr
 uses it for a plot that a chunk shows without \code{print()}. With \code{print()}
 or an earlier knitr, and in \code{shiny::renderPlot()}, pass it on: in R
@@ -372,6 +402,10 @@ plot_metro_dag(layout, style = "monochrome", codes = TRUE, labels = c(
   U = "Childhood circumstances", C = "Educational attainment",
   S = "Smoking history", X = "Physical activity",
   M = "Systolic blood pressure", Y = "Cardiovascular disease"))
+
+# Text on arrows
+chain <- layout_metro_dag(metrodag_examples("chain"))
+plot_metro_dag(chain, edge_labels = c("A->B" = "0.42", "B->C" = "0.31"))
 }
 \seealso{
 Other functions to create and draw a DAG: 

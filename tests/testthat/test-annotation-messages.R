@@ -332,7 +332,7 @@ test_that("unknown arguments suggest the argument they stand for", {
 test_that("comparison errors name the view at fault", {
   fixed <- .causal_plain()
   takes <- paste("Each view takes named analysis arguments: exposure, outcome, adjusted, unobserved,",
-    "selected, unadjusted, estimand.")
+    "selected, unadjusted, estimand, edge_labels.")
   good <- list(exposure = "X", outcome = "Y")
   expect_error(compare_metro_dags(fixed, list(Crude = good, Adjusted = list(exposure = "Q"))),
     "View \"Adjusted\": `exposure` names a node not in the graph: `Q`.", fixed = TRUE)
