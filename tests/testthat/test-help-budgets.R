@@ -68,3 +68,11 @@ test_that("the budget table gives the candidate limits that the code uses", {
   expect_match(table$section, sprintf("at most %d shortlisted routes for each arrow",
     formals(.reroute_crossing_pairs)$max_candidates), fixed = TRUE)
 })
+
+test_that("the help page gives the crossings that another starting order must save", {
+  section <- .budget_table()$section
+  saving <- c("one", "two", "three", "four", "five")[.metro_control_defaults()$start_saving]
+  expect_match(section, sprintf("If at least %s crossings are left, it starts again", saving),
+    fixed = TRUE)
+  expect_match(section, sprintf("is used if it saves at least %s.", saving), fixed = TRUE)
+})

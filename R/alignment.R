@@ -39,10 +39,9 @@
 # Order and coordinates from which an aligned component is routed. The
 # crossing-reduced order may put a line at the edge of the drawing where
 # another order without more crossings has it in the middle, which leaves
-# shorter arrows. So reduce the crossings of six initial orders, by name,
-# reversed and shuffled, and take the start with the fewest crossings and then
-# the shortest transverse steps, before anything is routed. ordering = "none"
-# and zero sweeps keep their one order as far as the lines allow it.
+# shorter arrows. So reduce the crossings of all six initial orders and take
+# the best start, before anything is routed. ordering = "none" and zero sweeps
+# keep their one order as far as the lines allow it.
 .aligned_start <- function(proper, align, ordering, sweeps, neighbour_mode = "all") {
   layer <- proper$layer
   keys <- igraph::V(proper$graph)$name
@@ -51,13 +50,11 @@
   fixed <- ordering == "none" || !sweeps
   starts <- list()
   for (k in seq_len(if (fixed) 1L else 6L)) {
-    ord <- .order_layers(proper$graph, layer, ordering, sweeps, reverse = k == 2L,
-      shuffle = max(0L, k - 2L))
+    ord <- .start_order(proper, ordering, sweeps, k)
     x <- .compact_positions(proper$graph, layer, ord, neighbour_mode = neighbour_mode)
     starts <- c(starts, .aligned_positions(x, layer, ord, keys, lines))
   }
   if (fixed) starts <- starts[1L]
-  ends <- igraph::ends(proper$graph, igraph::E(proper$graph), names = FALSE)
   starts <- unique(lapply(starts, function(x) {
     ord <- integer(length(x))
     for (rank in unique(layer)) {
@@ -68,9 +65,7 @@
       start = x, held = held)
     list(ord = ord, x = x)
   }))
-  crossings <- vapply(starts, function(z) .crossings_for_orders(ends, layer, z$ord), numeric(1))
-  steps <- vapply(starts, function(z) sum(abs(z$x[ends[, 1L]] - z$x[ends[, 2L]])), numeric(1))
-  starts[[order(crossings, steps, method = "radix")[1L]]]
+  .best_start(starts, proper)
 }
 
 # Treat each line as a single coordinate variable, at the median of its

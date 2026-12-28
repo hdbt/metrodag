@@ -12,9 +12,10 @@
 #' Geometry is computed downward, then rotated to `direction` and, if `like`
 #' asks for it, mirrored. Long arrows
 #' are expanded into private waypoints, one at each rank they pass, and each
-#' rank is ordered to reduce crossings. Ranks are compacted, each gap sized on
-#' its own, and arrows are routed through their waypoints with vertical and
-#' 45-degree steps that avoid unrelated stations and penalise shared track.
+#' rank is ordered to reduce crossings, in crowded graphs from several
+#' starting orders. Ranks are compacted, each gap sized on its own, and arrows
+#' are routed through their waypoints with vertical and 45-degree steps that
+#' avoid unrelated stations and penalise shared track.
 #' Bounded refinements then straighten arrows, balance fans, reroute crossing
 #' pairs, compact ranks and nodes, and try other placements, starting points
 #' and automatic layerings; a final pass refines the routes on a half-unit
@@ -114,6 +115,11 @@
 #'   the number of grid points within reach of each arrow, summed over the
 #'   arrows; where the budget covers only one round, one is made.
 #'
+#' Before any arrow is routed, crossing reduction orders each rank, starting
+#' from the order of the node names. If at least three crossings are left, it
+#' starts again from five other fixed orders, and the result with the fewest
+#' crossings is used if it saves at least three.
+#'
 #' Explicit `rank` values skip `rank_refinement` and `layering_variants`.
 #' `ordering = "none"` and `sweeps = 0` skip `restart_variants`,
 #' `layering_variants`, `source_relaxation` and `intermediate_relaxation`.
@@ -122,11 +128,11 @@
 #'
 #' `align` groups skip no stage, but no stage takes a node off the line of its
 #' group or past another node of the group, or bends an arrow along that line.
-#' With crossing reduction, every starting point is then the best of six
-#' initial orders, compared before any arrow is routed, and `restart_variants`
-#' makes one start instead of two. Where its budget allows three, the component
-#' is also laid out without `align`; that drawing is kept if every group is in
-#' line and in order there and the aligned drawing does not improve on it.
+#' The best of the six orders above is then used however little it saves, and
+#' `restart_variants` makes one start instead of two. Where its budget allows
+#' three, the component is also laid out without `align`; that drawing is kept
+#' if every group is in line and in order there and the aligned drawing does
+#' not improve on it.
 #'
 #' @section Layouts kept for the session:
 #' Computing the layout takes most of the time of a figure, so the 20 layouts

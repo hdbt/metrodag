@@ -33,7 +33,9 @@
     uncross = 400000,
     restart_variants = 4000, layering_variants = 8000, intermediate_relaxation = 60000,
     source_relaxation = 120000, intermediate_half_grid = 12000),
-  crossing_pairs = 24L, crossing_pairs_aligned = 48L, sift_per_rank = 8L)
+  # `start_saving` is the number of crossings that another initial order must
+  # save to replace the order by name (see .ordered_start()).
+  crossing_pairs = 24L, crossing_pairs_aligned = 48L, sift_per_rank = 8L, start_saving = 3L)
 
 .metro_control <- function() {
   control <- .metro_control_defaults()

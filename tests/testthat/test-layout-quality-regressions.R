@@ -375,6 +375,19 @@ test_that("sifting order is independent of vertex numbering", {
   expect_equal(metrodag:::.crossings_for_orders(ends, layer, ord), 0L)
 })
 
+test_that("the crossings of two vertices of a rank are counted for both of their orders", {
+  # Four vertices between the ranks 1 to 4 and 5 to 7, some without an arrow
+  # on one side.
+  ord <- c(2, 1, 4, 3, 3, 1, 2)
+  incoming <- list(1:2, 3L, integer(), c(1L, 4L))
+  outgoing <- list(5L, 6:7, 5:7, integer())
+  direct <- function(u, v) sum(outer(ord[incoming[[u]]], ord[incoming[[v]]], ">")) +
+    sum(outer(ord[outgoing[[u]]], ord[outgoing[[v]]], ">"))
+  expect_equal(.rank_crossings(ord, incoming, outgoing), outer(1:4, 1:4, Vectorize(direct)))
+  none <- list(integer(), integer())
+  expect_equal(.rank_crossings(1:2, none, none), matrix(0, 2L, 2L))
+})
+
 test_that("a balanced three-parent fan is routed without crossings or bends", {
   m <- example_metrics("collider")
   expect_equal(m$crossings, 0)

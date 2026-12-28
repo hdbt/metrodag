@@ -150,15 +150,10 @@
   initial_layer <- layer
   proper <- .proper_graph(graph, layer)
   neighbour_mode <- if (variant == "children") "out" else "all"
-  if (length(align)) {
-    start <- .aligned_start(proper, align, ordering, sweeps, neighbour_mode)
-    ord <- start$ord
-    x <- start$x
-  } else {
-    ord <- .order_layers(proper$graph, proper$layer, ordering, sweeps,
-      reverse = variant == "reverse")
-    x <- .compact_positions(proper$graph, proper$layer, ord, neighbour_mode = neighbour_mode)
-  }
+  start <- if (length(align)) .aligned_start(proper, align, ordering, sweeps, neighbour_mode) else
+    .ordered_start(proper, ordering, sweeps, neighbour_mode, reverse = variant == "reverse")
+  ord <- start$ord
+  x <- start$x
   # Fan straightening is the only pass before rank refinement that `ranks`
   # changes; without it (fixed ranks) every mode draws the "plain" drawing.
   mode <- if (ranks == "fixed" || !.metro_stage("fan_straighten")) "plain" else ranks
