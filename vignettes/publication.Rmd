@@ -218,8 +218,8 @@ they mean stay the same. To draw a whole causal chain as one line, name each of
 its variables, as in `align = c("X", "M", "Y")`; an arrow that skips a member of
 the chain, here `X -> Y`, then bends around it.
 
-A straight main effect can cost crossings or space elsewhere, above all in a
-large graph. `layout_metrics()` shows what it costs in yours:
+A straight main effect can cost crossings or space elsewhere.
+`layout_metrics()` shows what it costs in your graph:
 
 ```{r main-effect-metrics}
 metrics <- rbind(

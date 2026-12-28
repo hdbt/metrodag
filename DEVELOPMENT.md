@@ -150,7 +150,7 @@ has on CRAN and in the DOI record.
 ## 2026-12-28 — a straight main effect
 
 Most causal DAGs are drawn for one arrow, the one from exposure to outcome. The
-layout treats it like any other, and in 29 of 30 random DAGs with 8 to 12
+layout treats it like any other, and in 28 of 30 random DAGs with 8 to 12
 variables it bends. `align` could straighten it, but such drawings skipped nine
 stages, so they were larger and had more crossings. The choices:
 
@@ -175,21 +175,22 @@ stages, so they were larger and had more crossings. The choices:
   the restart budget allows three starts, the component is also laid out without
   `align`, and that drawing is kept unless the aligned one improves on it. The
   six textbook DAGs below whose effect is straight by default now keep that
-  drawing. The price is time: in eight graphs, a layout with `align` took 0.4 to
-  2.7 times as long as one without.
+  drawing. The price is time: a layout with `align` took 2.4 to 3.4 times as long
+  as one without in nine textbook DAGs, and 0.4 to 2.0 times in six larger graphs.
 - Twice the restart budget changed nothing with 9 variables. Starting from the
   finished default drawing, with the group moved into line, was better for some
   graphs and worse for others.
 
 Three figures in each cell: without `align`, with it before, and with it now.
-Area is relative to the drawing without `align`.
+Area is relative to the drawing without `align`. One textbook DAG and two gallery
+DAGs have no arrow X → Y, so the last column leaves them out.
 
 | Drawings | Crossings | Median area | Largest area | X → Y straight |
 |---|---|---|---|---|
-| 12 random DAGs, 8 or 9 variables | 56, 68, 48 | 1, 1.43, 0.95 | 1, 2.14, 1.63 | 1, 12, 12 |
-| 18 random DAGs, 10 to 12 variables | 293, 309, 281 | 1, 1.02, 1.00 | 1, 1.65, 1.28 | 0, 17, 18 |
-| 10 textbook DAGs, 3 to 5 variables | 1, 3, 1 | 1, 1.54, 1.00 | 1, 3.50, 1.51 | 6, 10, 10 |
-| gallery DAGs 1 to 5 | 8, 11, 7 | 1, 1.87, 1.22 | 1, 3.09, 1.70 | 2, 5, 5 |
+| 12 random DAGs, 8 or 9 variables | 56, 68, 48 | 1, 1.43, 0.95 | 1, 2.14, 1.63 | 2, 12, 12 of 12 |
+| 18 random DAGs, 10 to 12 variables | 293, 309, 281 | 1, 1.02, 1.00 | 1, 1.65, 1.28 | 0, 17, 18 of 18 |
+| 10 textbook DAGs, 3 to 5 variables | 1, 3, 1 | 1, 1.54, 1.00 | 1, 3.50, 1.51 | 6, 9, 9 of 9 |
+| gallery DAGs 1 to 5 | 8, 11, 7 | 1, 1.87, 1.22 | 1, 3.09, 1.70 | 0, 3, 3 of 3 |
 
 In seven DAGs with repeated measures, aligned drawings have 12 crossings as
 before (10 without `align`), 63 bends instead of 72, and on average 20% less

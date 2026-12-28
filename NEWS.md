@@ -7,9 +7,9 @@ These changes alter some figures that 0.3.0 drew.
 - `align` draws the main effect of a causal DAG as one straight line, in a
   drawing that is on average no larger than without it. By default the arrow
   from exposure to outcome is treated like any other and mostly bends: of 30
-  random DAGs with 8 to 12 variables, it was straight in one. With
+  random DAGs with 8 to 12 variables, it was straight in two. With
   `align = c("X", "Y")` it is straight in all of them, and they have 329
-  crossings in all instead of 349. In 0.3.0 aligned drawings skipped most
+  crossings instead of 349. In 0.3.0 aligned drawings skipped most
   refinements; without these, they have 377 crossings and take up to 2.1
   times the area of the default drawing, now up to 1.6 times. Each
   refinement now runs and keeps the group in line, and a small drawing that
@@ -17,8 +17,9 @@ These changes alter some figures that 0.3.0 drew.
   is now one group; 0.3.0 wanted it in a list. Drawings with repeated
   measures change too: the sixth gallery DAG has 10 bends instead of 15.
   Components are packed as in other drawings unless a group has nodes in
-  several of them. A layout with `align` can take up to three times as long
-  as one without. Drawings without `align` do not change.
+  several of them. A layout with `align` takes about three times as long as
+  one without in small DAGs, and up to twice as long in larger ones.
+  Drawings without `align` do not change.
 - Layouts have fewer arrow crossings. A new last step, `uncross`, gives
   arrows that cross the cheapest route past all the others, without moving a
   station. Arrows that leave or enter the same station now rarely cross each
