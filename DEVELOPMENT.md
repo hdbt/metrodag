@@ -168,6 +168,13 @@ the best of them if it saves at least three crossings. The choices:
 | at least three crossings | 37 | 32 | 1 | 1,663 |
 | any crossing | 89 | 58 | 13 | 1,612 |
 
+- Fewer crossings cost neither bends nor space on the whole. The 37 changed
+  drawings have 413 crossings instead of 549 and 1,512 bends instead of 1,531.
+  In the median they take 0.95 times the former area. But 18 are larger, up to
+  2.29 times, and 19 smaller, down to 0.23 times. With supplied ranks fewer
+  later steps can shrink a drawing: the graph with 20 variables and the higher
+  density in `test-supplied-ranks.R` has 10 crossings instead of 11, but 31
+  bends instead of 27, on 1.26 times the area.
 - Figures with labels profit as well: 17 instead of 9 of 36 changed drawings
   export at 120 mm, and 31 instead of 29 at 180 mm. A single one can lose. A DAG
   of 20 variables has 1 crossing instead of 5, but its first four ranks are now

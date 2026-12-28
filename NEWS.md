@@ -26,11 +26,13 @@ These changes alter some figures that 0.3.0 drew.
   search now also starts from five other fixed orders, and the best result is
   used if it saves at least three. Of 183 DAGs with 3 to 30 variables, 37 are
   drawn differently: 32 of them have fewer crossings, 4 as many and 1 two
-  more. All 183 together have 1,663 crossings instead of 1,799. With labels,
-  17 instead of 9 of the 36 changed drawings that have up to 20 variables
-  export at 120 mm, and 31 instead of 29 at 180 mm. A layout takes about as
-  long as before. The gallery DAGs do not change, and neither do layouts with
-  `ordering = "none"` or `sweeps = 0`.
+  more. All 183 together have 1,663 crossings instead of 1,799. The changed
+  drawings have as many bends as before, and 19 of them are smaller, but 18
+  are larger, one of them 2.3 times. With labels, 17 instead of 9 of the 36
+  changed drawings that have up to 20 variables export at 120 mm, and 31
+  instead of 29 at 180 mm. A layout takes about as long as before. The gallery
+  DAGs do not change, and neither do layouts with `ordering = "none"` or
+  `sweeps = 0`.
 - Layouts have fewer arrow crossings. A new last step, `uncross`, gives
   arrows that cross the cheapest route past all the others, without moving a
   station. Arrows that leave or enter the same station now rarely cross each
