@@ -27,8 +27,9 @@ The sections below document the implementation and its constraints in detail.
 
 Weakly connected components are laid out independently and packed by their
 routed extents, top-aligned at each shelf's first rank; shelves widen to keep
-extra components beside the deepest one when that packs no larger. Explicit
-user ranks retain alignment across components.
+extra components beside the deepest one when that packs no larger. With
+explicit user ranks, or an `align` group with nodes in several components, all
+components are laid out together on common ranks.
 Route refinement caches unchanged obstacles and compares numeric unit-grid
 keys, reducing repeated work without changing its acceptance criteria.
 
@@ -220,7 +221,12 @@ passes of steps 19 and 20.
 3. Use alternating barycentre or median sweeps, retain the best crossing count,
    and perform local swaps that strictly improve it.
 4. Align neighbouring ranks with isotonic compaction, preserving order and
-   station separation. Choose each rank gap independently.
+   station separation. Choose each rank gap independently. With `align`, give
+   the members of each group, and the waypoints of the arrows between successive
+   members, one position, and compact the other nodes around these lines. Do
+   this for six initial orders of step 3 (by name, reversed, and four fixed
+   permutations of the names) and go on with the one that has the fewest
+   crossings, then the shortest transverse steps.
 5. Route through the waypoints with vertical and 45-degree segments, penalising
    occupied tracks, intersections, and bends. Short edges are routed first,
    with deterministic ties. Leave shared sources early and approach shared sinks
@@ -250,7 +256,7 @@ passes of steps 19 and 20.
    increase, station spacing and clearance remain safe, and already straight
    arrows stay straight. All edges must retain their causal direction. With
    explicit user ranks a placement must keep every node in its rank, so only
-   complete ranks move; alignment groups skip this placement step.
+   complete ranks move.
 10. (`section_cleanup`) Simplify sections of remaining bent arrows while keeping
     their endpoints and all stations fixed. Short source/destination stubs and
     points near existing bends let a simple section replace a staircase even
@@ -287,8 +293,8 @@ passes of steps 19 and 20.
     improvement can still leave label warnings. Then (`singleton_slide`) move
     each node that is alone in its rank to the median position of its parents
     and children, when station spacing, forward arrows and route clearance allow
-    and crossings, shared-track length, bends and length do not increase.
-    Alignment groups skip this.
+    and crossings, shared-track length, bends and length do not increase. The
+    members of an alignment group move together.
 14. (`rank_refinement`) Reconsider automatic rank assignments. Move a node
     towards its neighbours when doing so reduces total incident rank span, or
     try equal-span moves for one-parent, one-child intermediates. Keep every
@@ -309,8 +315,9 @@ passes of steps 19 and 20.
     coordinates and a reversed initial ordering with the established drawing.
     Rebuild each through the same pipeline, including rank refinement for
     automatic ranks, without recursively searching starting points; explicit
-    ranks stay fixed in every start. Alignment groups, `ordering = "none"` and
-    zero sweeps skip this search. Crossings and pairwise shared-track length
+    ranks stay fixed in every start. `ordering = "none"` and zero sweeps skip
+    this search, and alignment groups the reversed ordering, which step 4 has
+    then compared already. Crossings and pairwise shared-track length
     cannot increase. Strictly fewer crossings can spend one bend per removed
     crossing (at most two overall), 5% extra line length and 10% of either
     extent relative to the original drawing. At equal crossings, neither extent
@@ -327,9 +334,9 @@ passes of steps 19 and 20.
     the child median and nearby transverse positions and, with automatic ranks,
     feasible later causal positions; explicit ranks admit transverse moves only.
     Reroute incident and newly obstructed arrows together, comparing a bounded
-    number of candidates over four passes. Alignment groups, disabled ordering
-    and zero sweeps skip this pass. Do not increase crossings, pairwise shared
-    length, bends, line length or either extent. Preserve straight arrows,
+    number of candidates over four passes. Disabled ordering and zero sweeps
+    skip this pass. Do not increase crossings, pairwise shared length, bends,
+    line length or either extent. Preserve straight arrows,
     four-unit station spacing and 0.8-unit route clearance. Do not add
     transverse direction reversals, including in subsequent gap/arrangement
     compaction. Automatic source ranks and within-rank orders can change; the
@@ -339,8 +346,8 @@ passes of steps 19 and 20.
     collinear straight through-chains, or the straight arrow with the greatest
     causal span when no through-chain exists. An isolated side arrow may gain a
     bend while its neighbour straightens. Try a bounded number of placements and
-    accept one best move. Alignment groups, disabled ordering and zero sweeps
-    skip this pass. Evaluate each placement on its routes after a step 19
+    accept one best move. Disabled ordering and zero sweeps skip this pass.
+    Evaluate each placement on its routes after a step 19
     refinement of the component, made only within a smaller work budget; larger
     components are evaluated on their unit-grid routes. Require smaller area
     without more crossings, shared length, line length, either extent or any
@@ -363,7 +370,7 @@ passes of steps 19 and 20.
     relaxation can recover the gain the screen saw. Bends, shared length and
     line length count from the relaxed drawing; a crossing reduction keeps its
     10% extent allowance over the drawing the search started from, since
-    relaxation compacts that drawing first. Explicit ranks/alignment,
+    relaxation compacts that drawing first. Explicit ranks,
     `ordering = "none"` and zero sweeps skip this step.
 19. (`half_grid`) After placement and component packing, try the same routing
     grammars on a doubled integer grid, then rescale to half-unit steps.
@@ -423,14 +430,22 @@ Automatic layers, within-layer orders and gap metadata reflect the refined
 positions. Source- and sink-aligned layering specify starting ranks rather than
 fixed final positions; use explicit `rank` values when those ties must remain.
 
-For repeated measures, `align = list(c("X1", "X2", "X3"))` explicitly names
-stations that share a row in a horizontal drawing, or a column in a vertical
-drawing. Supply `rank` separately for wave ordering. The algorithm never infers
-repeated-variable identity or adjustment recommendations from names. Alignment
-keeps the repeated chains straight but can add crossings, bends and space. The
-longitudinal example in [Preparing figures for publication](publication.html)
-aligns two chains over three waves; to see what alignment costs for a graph,
-compare `layout_metrics()` of its layouts with and without `align`.
+`align` explicitly names stations that share a row in a horizontal drawing, or
+a column in a vertical drawing: `align = c("X", "Y")` draws the effect of `X` on
+`Y` as one straight line, and `align = list(c("X1", "X2", "X3"), c("Y1", "Y2",
+"Y3"))` keeps two repeated measures on one row each. Supply `rank` separately for
+wave ordering. The algorithm never infers repeated-variable identity or
+adjustment recommendations from names, and never aligns the exposure with the
+outcome unasked. Steps 6 to 20 keep each group in line, its members in order and
+the arrows between successive members straight: a move that would break one of
+these is not made. The other arrows go around these lines, so alignment can add
+crossings, bends and space. In small graphs a group is often in line without
+`align`. Where the budget of step 15 allows three starts, the component is
+therefore also laid out without it, and that drawing is kept if every group is in
+line and in order there and the aligned one does not improve on it under the step
+15 rule. [Preparing figures for publication](publication.html) shows both uses;
+to see what alignment costs for a graph, compare `layout_metrics()` of its
+layouts with and without `align`.
 
 Station fan placement preserves one complete straight arrow's bearing when
 possible. Displaced incoming attachments blend tangentially into their radial

@@ -8,7 +8,7 @@
   "straighten",              # whole-edge straightening of initial routes
   "balance",                 # fan symmetry balancing
   "crossing_pairs",          # joint rerouting of crossing arrow pairs
-  "fan_straighten",          # move fan nodes to straighten arrows (not with align)
+  "fan_straighten",          # move fan nodes to straighten arrows
   "section_cleanup",         # simplify route sections with fewer bends
   "gap_compaction",          # remove unnecessary straight steps between ranks
   "approach_lengthening",    # lengthen short final approaches

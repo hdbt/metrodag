@@ -134,7 +134,7 @@ test_that("placements are judged within their own half-grid budget and stage gat
   expect_identical(judge(list(stages = c(half_grid = FALSE))), unit_grid)
 })
 
-test_that("alignment and disabled ordering skip intermediate placement", {
+test_that("disabled ordering skips intermediate placement", {
   graph <- metrodag_examples("chain")
   calls <- logical()
   testthat::local_mocked_bindings(.relax_intermediate_positions = function(nodes, routes, ...,
@@ -147,7 +147,6 @@ test_that("alignment and disabled ordering skip intermediate placement", {
   expect_identical(calls, TRUE)
   testthat::local_mocked_bindings(.relax_intermediate_positions = function(...)
     stop("This placement must be skipped"), .package = "metrodag")
-  expect_no_error(layout_metro_dag(direction = "down", graph, align = list(c("A", "B", "C", "D"))))
   expect_no_error(layout_metro_dag(direction = "down", graph, ordering = "none"))
   expect_no_error(layout_metro_dag(direction = "down", graph, sweeps = 0L))
 })

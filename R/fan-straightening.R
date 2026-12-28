@@ -1,8 +1,10 @@
 # Bring the outer branches of a balanced fan onto straight diagonals. This is
 # a soft placement preference. With supplied ranks (`layer`, in node order) a
 # placement must keep every node in its rank: whole ranks may move together,
-# a branch may not leave its rank or join another one.
-.straighten_fans <- function(nodes, routes, spacing = 4, max_candidates = 24L, layer = NULL) {
+# a branch may not leave its rank or join another one. Nodes only change their
+# depth, so alignment groups stay in line; their members keep their order.
+.straighten_fans <- function(nodes, routes, spacing = 4, max_candidates = 24L, layer = NULL,
+  align = list()) {
   if (length(routes) < 2L) return(list(nodes = nodes, routes = routes))
   route_order <- order(.route_from(routes),
     .route_to(routes), method = "radix")
@@ -50,6 +52,7 @@
         if (key %in% seen || identical(candidate_nodes, nodes)) next
         seen <- c(seen, key)
         if (!is.null(layer) && !.ranks_kept(candidate_nodes$y, layer)) next
+        if (!.alignment_order_kept(-candidate_nodes$y, -nodes$y, nodes$node, align)) next
         if (attempts >= max_candidates) return(finish())
         attempts <- attempts + 1L
         heights <- candidate_nodes$y[from] - candidate_nodes$y[to]

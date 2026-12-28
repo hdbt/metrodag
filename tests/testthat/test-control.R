@@ -49,8 +49,8 @@ test_that("layouts record which refinement stages ran or were skipped by budget"
   expect_match(capture.output(print(tight))[2L],
     "skipped by work budget: rank_refinement, restart_variants", fixed = TRUE)
   # Explicit ranks skip rank reassignment and the other layerings, but keep
-  # the refinements that leave every node in its rank; alignment groups skip
-  # those as well.
+  # the refinements that leave every node in its rank. Alignment groups skip
+  # none.
   options(metrodag.control = NULL)
   rank <- tight$nodes$layer[match(igraph::V(graph)$name, tight$nodes$node)]
   ranked <- layout_metro_dag(graph, rank = rank)
@@ -59,8 +59,11 @@ test_that("layouts record which refinement stages ran or were skipped by budget"
     "intermediate_relaxation")
   expect_true(all(ranked$parameters$stages[automatic_only] == "not applicable"))
   expect_false(any(ranked$parameters$stages[rank_preserving] == "not applicable"))
-  aligned <- layout_metro_dag(graph, rank = rank, align = list(c("X", "M")))
-  expect_true(all(aligned$parameters$stages[c(automatic_only, rank_preserving)] ==
+  aligned <- layout_metro_dag(graph, rank = rank, align = c("X", "M"))
+  expect_true(all(aligned$parameters$stages[automatic_only] == "not applicable"))
+  expect_false(any(aligned$parameters$stages[rank_preserving] == "not applicable"))
+  aligned <- layout_metro_dag(graph, align = c("X", "M"))
+  expect_false(any(aligned$parameters$stages[c(automatic_only, rank_preserving)] ==
     "not applicable"))
   # A budgeted stage that no component has work for is not applicable, as is
   # every budgeted stage on a graph without arrows.

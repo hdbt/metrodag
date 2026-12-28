@@ -4,8 +4,9 @@
 # increase. A crossing reduction may spend up to 5% more line length and 10%
 # more of either extent, measured against the input to this refinement, for
 # a smaller area. Shared tracks only gain length by changing unit orientation.
+# The members of an alignment group keep different ranks, in the same order.
 .refine_rank_assignment <- function(graph, geometry, ordering, sweeps, max_candidates = 3L,
-  variant = "default", trials = .layout_trials()) {
+  variant = "default", trials = .layout_trials(), align = list()) {
   if (!nrow(geometry$edges) || max_candidates <= 0L) return(geometry)
   # A full rebuild is more expensive than moving a bend. Bound the number of
   # rebuilds by routed steps times edges; large components skip this search.
@@ -21,9 +22,11 @@
   original_length <- NULL
   seen <- character()
   attempts <- 0L
+  reference <- geometry$layer
   repeat {
     candidates <- .rank_assignment_candidates(graph, geometry$layer)
-    candidates <- Filter(function(z) !paste(z, collapse = ",") %in% seen, candidates)
+    candidates <- Filter(function(z) !paste(z, collapse = ",") %in% seen &&
+      .alignment_order_kept(z, reference, igraph::V(graph)$name, align), candidates)
     if (!length(candidates) || attempts >= max_candidates) break
     improved <- FALSE
     limit <- NULL
@@ -33,9 +36,11 @@
       # Fixed trial ranks prevent recursive searches and fan placement from
       # undoing the proposed move. Supplied user ranks never enter here.
       trial <- .metro_unrecorded(.layout_component(graph, layer, ordering, sweeps,
-        ranks = "fixed", variant = variant, trials = trials))
+        ranks = "fixed", variant = variant, trials = trials, align = align))
       size <- extent(trial)
       if (prod(size) >= prod(bounds) || any(size > original_bounds * 1.1 + 1e-8)) next
+      if (.bent_alignment_arrows(trial$edges, align) >
+          .bent_alignment_arrows(geometry$edges, align)) next
       nodes <- data.frame(node = igraph::V(graph)$name, x = trial$x, y = trial$y)
       if (any(as.numeric(stats::dist(nodes[c("x", "y")])) < 4 - 1e-8)) next
       routes <- unname(split(trial$edges, trial$edges$edge_id))

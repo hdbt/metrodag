@@ -1,6 +1,7 @@
 # Balance a fan around its central through-route. Work after initial routing so
 # a more symmetric node placement can be rejected when it harms route clarity.
-.balance_geometry <- function(graph, nodes, routes, spacing = 4) {
+# A move takes the whole alignment group of each moved node along.
+.balance_geometry <- function(graph, nodes, routes, spacing = 4, align = list()) {
   if (!length(routes)) return(list(nodes = nodes, routes = routes))
   incoming <- lapply(seq_len(nrow(nodes)), function(i)
     unique(as.integer(igraph::neighbors(graph, i, "in"))))
@@ -27,6 +28,8 @@
   from <- match(.route_from(routes), nodes$node)
   to <- match(.route_to(routes), nodes$node)
   clearance <- function(z, n) all(.routes_clear(z, n))
+  line <- .alignment_index(nodes$node, align)
+  inner <- which(line[from] > 0L & line[from] == line[to])
   limit <- NULL
   score <- imbalance(nodes$x)
   for (pass in seq_len(2L)) {
@@ -46,6 +49,7 @@
         group <- c(group, current)
         current <- if (fan$direction == "in") incoming[[current]] else outgoing[[current]]
       }
+      group <- union(group, which(line %in% line[group] & line > 0L))
       for (position in positions) {
         candidate_nodes <- nodes
         candidate_nodes$x[group] <- position
@@ -102,6 +106,7 @@
         if (!possible || !clearance(trial, candidate_nodes)) next
         trial <- .straighten_routes(trial, candidate_nodes, eligible = affected)
         if (!clearance(trial, candidate_nodes)) next
+        if (any(.route_bent(trial[inner]) & !.route_bent(routes[inner]))) next
         if (is.null(limit)) limit <- .routed_geometry_quality(routes)
         candidate_quality <- .routed_geometry_quality(trial)
         if (any(candidate_quality > limit + 1e-8)) next

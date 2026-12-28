@@ -54,7 +54,7 @@ downstream. The layout still chooses the gaps between layers and the
 order and transverse positions of nodes within each layer, so rank
 reassignment is skipped while fan straightening, the restart variants and
 the source and intermediate placement passes run with moves that keep
-every rank. With \code{align}, these placement refinements are skipped as well.}
+every rank.}
 
 \item{layering}{\code{"longest"} for initial source-aligned topological ranks or
 \code{"sinks"} for initial sink-aligned ranks. Automatic ranks may then be refined
@@ -72,14 +72,19 @@ order.}
 
 \item{sweeps}{Number of crossing-reduction sweeps; a non-negative integer.}
 
-\item{align}{Optional list of disjoint character vectors naming nodes to
-align across ranks, for example \code{list(c("X1", "X2", "X3"))}. Each group
-shares a row in a right/left drawing or a column in a down/up drawing.
-Members must occupy different ranks. Their ranks stay fixed during layout;
-supply \code{rank} for survey waves. Straight arrows between aligned members
-are retained when unrelated stations do not block them. Alignment prioritises
-consistent rows/columns and may increase area, crossings or bends.
-Alignment does not change the graph or imply a causal relationship.}
+\item{align}{Optional nodes to keep on one line: a character vector, such
+as \code{c("X", "Y")}, or a list of such vectors, which may not share a node,
+such as \code{list(c("X1", "X2", "X3"), c("Y1", "Y2", "Y3"))}. Each vector is
+a group that shares a row in a right/left drawing or a column in a
+down/up drawing, and an arrow from one member of a group to the next is
+drawn straight. Name the exposure and the outcome to draw the main effect
+as one straight line, or repeated measures to keep them on one row.
+
+The members of a group must occupy different ranks; supply \code{rank} for
+survey waves. The rest of the drawing is arranged around the lines, which
+can add area, crossings or bends. Alignment never follows from
+\code{exposure} and \code{outcome}, does not change the graph and does not imply a
+causal relationship.}
 
 \item{bidirected}{How to import DAGitty bidirected arcs (\verb{A <-> B}):
 \code{"error"} (the default) rejects them; \code{"latent"} draws each as an
@@ -155,7 +160,8 @@ describes each step and the rules by which it accepts a change.
 Disconnected components are laid out separately and packed by their
 routed extents, top-aligned at each shelf's first rank. Shelves widen to
 keep extra components beside the deepest one when that packs no larger.
-Explicit ranks keep components aligned on common ranks.
+With explicit ranks, or an \code{align} group with nodes in several components,
+all components are laid out together on common ranks.
 
 Ties are broken by node name, not by input order, so equivalent inputs in
 another order give the same geometry and metro path colours;
@@ -243,12 +249,18 @@ arrows; where the budget covers only one round, one is made.
 }
 
 Explicit \code{rank} values skip \code{rank_refinement} and \code{layering_variants}.
-\code{align} groups skip these and also \code{balance}, \code{fan_straighten},
-\code{arrangement}, \code{singleton_slide}, \code{restart_variants}, \code{source_relaxation}
-and \code{intermediate_relaxation}. \code{ordering = "none"} and \code{sweeps = 0} skip
-\code{restart_variants}, \code{layering_variants}, \code{source_relaxation} and
-\code{intermediate_relaxation}. \code{parameters$stages} reports the stages skipped
-in these ways as \code{"not applicable"}.
+\code{ordering = "none"} and \code{sweeps = 0} skip \code{restart_variants},
+\code{layering_variants}, \code{source_relaxation} and \code{intermediate_relaxation}.
+\code{parameters$stages} reports the stages skipped in these ways as
+\code{"not applicable"}.
+
+\code{align} groups skip no stage, but no stage takes a node off the line of its
+group or past another node of the group, or bends an arrow along that line.
+With crossing reduction, every starting point is then the best of six
+initial orders, compared before any arrow is routed, and \code{restart_variants}
+makes one start instead of two. Where its budget allows three, the component
+is also laid out without \code{align}; that drawing is kept if every group is in
+line and in order there and the aligned drawing does not improve on it.
 }
 
 \section{Layouts kept for the session}{
@@ -280,6 +292,12 @@ plot_metro_dag(layout, exposure = "A", outcome = "E")
 # Draw from top to bottom; plot() and ggplot2::autoplot() draw a layout
 down <- layout_metro_dag(metrodag_examples("diamond"), direction = "down")
 plot(down)
+
+# Draw the effect of X on Y as one straight line
+mediation <- data.frame(from = c("C", "C", "X", "X", "M"),
+  to = c("X", "Y", "M", "Y", "Y"))
+effect <- layout_metro_dag(mediation, align = c("X", "Y"))
+plot_metro_dag(effect, exposure = "X", outcome = "Y")
 
 # Two survey waves: `rank` puts each measure in its wave, and `align`
 # keeps the repeated measures of X and of Y on one row each

@@ -61,12 +61,16 @@ test_that("metro paths are numbered in C-locale order of their first stations", 
 test_that("an alignment group is ordered by its first name in C-locale order", {
   locale <- .other_collation()
   if (is.null(locale)) skip("No locale that collates unlike C can be set.")
-  # The group {a, F} and the node G both target x = 0 in rank 1, so their first
-  # names decide which comes first. In C-locale order "F" comes before "G";
-  # min() took "a" under en_US or de_DE collation, and "a" comes after "G".
+  # The group {a, F} and the node G both target x = 0 in rank 1, so in the one
+  # order for all ranks, the second placement, their first names decide which
+  # comes first. In C-locale order "F" comes before "G"; min() took "a" under
+  # en_US or de_DE collation, and "a" comes after "G".
   placed <- lapply(c("C", locale), function(current) .with_collation(current,
-    .aligned_positions(c(4, -4, 0), c(0, 1, 1), c("a", "F", "G"), list(c("a", "F")))))
+    .aligned_positions(c(4, -4, 0), c(0, 1, 1), c(1, 2, 1), c("a", "F", "G"), list(1:2))))
   expect_identical(placed[[2L]], placed[[1L]])
-  expect_equal(placed[[1L]][1L], placed[[1L]][2L])
-  expect_lt(placed[[1L]][2L], placed[[1L]][3L])
+  expect_length(placed[[1L]], 2L)
+  for (x in placed[[1L]]) expect_equal(x[1L], x[2L])
+  # The first placement keeps the order within the rank, G before F.
+  expect_gt(placed[[1L]][[1L]][2L], placed[[1L]][[1L]][3L])
+  expect_lt(placed[[1L]][[2L]][2L], placed[[1L]][[2L]][3L])
 })

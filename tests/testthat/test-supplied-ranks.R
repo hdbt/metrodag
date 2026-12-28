@@ -67,8 +67,10 @@ test_that("supplied ranks run rank-preserving refinements and skip rank reassign
     expect_gt(length(modes), 1L)
     expect_true(all(modes == "supplied"))
   }
-  # Alignment groups keep the fixed pipeline without restarts.
+  # Alignment groups do not change that.
   modes <- character()
-  layout_metro_dag(graph, direction = "down", rank = ranks, align = list(c("C", "X")))
-  expect_identical(modes, "fixed")
+  layout <- layout_metro_dag(graph, direction = "down", rank = ranks, align = c("C", "X"))
+  expect_equal(layout$nodes$layer, unname(ranks[layout$nodes$node]))
+  expect_gt(length(modes), 1L)
+  expect_true(all(modes == "supplied"))
 })

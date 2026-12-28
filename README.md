@@ -36,8 +36,8 @@ journal column width. The page runs the CRAN release of metrodag.
   data frame or DAGitty model code (development version)
 - **Deterministic Layout**: `layout_metro_dag()` gives the same drawing for the
   same graph on every platform, with octilinear routes, bounded refinement
-  passes and optional `rank` and `align` constraints for temporal order and
-  repeated measures
+  passes and optional constraints: `rank` for temporal order, and `align` for a
+  straight main effect or repeated measures on one row
 - **Publication Export**: `save_metro_dag()` writes PDF, SVG, EPS, PNG and TIFF
   at journal column widths (`"single"`, `"1.5"`, `"double"`), with automatic
   height and text measured on the export device
@@ -156,9 +156,10 @@ Compute the layout and draw it as separate steps. Long edges are expanded into
 private waypoints before crossing reduction, routes use vertical and 45-degree
 segments that avoid unrelated nodes, and final passes remove bends and, in the
 development version, crossings that the arrows do not need. `rank` fixes
-temporal order, `align` keeps repeated measures on one row, and `direction`
-rotates the drawing. After you edit a graph, `like` keeps the new drawing the
-same way up as the earlier one (development version).
+temporal order, `align` draws the main effect as one straight line or keeps
+repeated measures on one row, and `direction` rotates the drawing. After you
+edit a graph, `like` keeps the new drawing the same way up as the earlier one
+(development version).
 
 ### `compare_metro_dags()`
 Computes one layout and shows several analysis views of the same causal graph
@@ -303,6 +304,7 @@ save_metro_dag("fitted.pdf", fitted, width = "single")
 | Match the manuscript font | `family = "serif"` or an installed font family |
 | Nudge one label by 2 mm upwards | `label_nudge = list(C = c(0, 2))` |
 | Specify temporal ranks | `rank = c(A = 0, B = 1, C = 2)` |
+| Draw the main effect as one straight line | `align = list(c("X", "Y"))`, or `align = c("X", "Y")` in the development version |
 | Keep repeated measures on one row | `align = list(c("X1", "X2", "X3"))` |
 | Name the ranks, such as survey waves | `rank_labels = c("Baseline", "Wave 1", "Wave 2")` |
 | Distinguish display categories | `node_groups = list("Socioeconomic factors" = "C")` |

@@ -42,8 +42,8 @@ A final placement pass straightens balanced fans. It tries at most 24
 placements per component, preserves station spacing, clearance and already
 straight arrows, and reduces total bends without increasing crossings,
 shared-track length or total line length. With explicit ranks a placement
-must keep every node in its rank, so only complete ranks move; alignment
-groups skip this step. The causal example now has four bends, straight
+must keep every node in its rank, so only complete ranks move; members of an
+alignment group keep their order. The causal example now has four bends, straight
 C-to-X and S-to-X arrows, and retains its aligned outer bends.
 
 A bounded compaction pass removes excess distance between complete ranks
@@ -88,8 +88,8 @@ their neighbours while protecting collinear straight through-chains. It may
 exchange a bend between side arrows. Smaller area cannot buy more crossings,
 shared length, ink, extents or transverse reversals. One extra bend needs at
 least 15% less area and two need 25%, with a lower combined score. Explicit
-ranks restrict it to moves within a rank and alignment groups skip it; guards
-apply before and after half-grid routing.
+ranks restrict it to moves within a rank, alignment groups to moves along
+their line; guards apply before and after half-grid routing.
 
 After placement, a final half-grid routing pass keeps stations and straight
 arrows fixed while shortening shared tracks and detours within strict

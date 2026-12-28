@@ -147,6 +147,65 @@ give it, with the CRAN page as the citation's URL. The package was retitled
 after 0.3.0, so `CITATION.cff` and the README cite 0.3.0 under the title that it
 has on CRAN and in the DOI record.
 
+## 2026-12-28 — a straight main effect
+
+Most causal DAGs are drawn for one arrow, the one from exposure to outcome. The
+layout treats it like any other, and in 28 of 30 random DAGs with 8 to 12
+variables it bends. `align` could straighten it, but such drawings skipped nine
+stages, so they were larger and had more crossings. The choices:
+
+- `align` stays the only way to ask for a straight effect. If it followed from
+  `exposure` and `outcome`, a role would move stations, and two analyses of one
+  graph could no longer share a layout. A character vector is now one group, so
+  `align = c("X", "Y")` is enough.
+- No stage is skipped any more. Each one gets the groups and rejects a move that
+  takes a node off its line or past another node of its group, or that bends an
+  arrow between successive nodes of the group. Nodes without a path between them
+  have nothing else to keep them in order. The line also holds the waypoints of
+  those arrows, so no other station can stand on it between two of its nodes.
+- The start decides more than it does without `align`. The crossing-reduced
+  order can put a line at the edge of the drawing where another order without
+  more crossings has it in the middle, and no later stage can move other
+  stations across it. So six initial orders are compared before any arrow is
+  routed: by name, reversed, and four fixed permutations of the names. In 18 of
+  the graphs, those with 10 to 12 variables, the starts then have 263 crossings
+  instead of 310, as few as with six random orders. The restart from the
+  reversed order never won after that and is left out.
+- In a small graph the group is often in line anyway. Up to the size for which
+  the restart budget allows three starts, the component is also laid out without
+  `align`, and that drawing is kept unless the aligned one improves on it. The
+  six textbook DAGs below whose effect is straight by default now keep that
+  drawing. The price is time: a layout with `align` took 2.4 to 3.4 times as long
+  as one without in nine textbook DAGs, and 0.4 to 2.0 times in six larger graphs.
+- Twice the restart budget changed nothing with 9 variables. Starting from the
+  finished default drawing, with the group moved into line, was better for some
+  graphs and worse for others.
+
+Three figures in each cell: without `align`, with it before, and with it now.
+Area is relative to the drawing without `align`. One textbook DAG and two gallery
+DAGs have no arrow X → Y, so the last column leaves them out.
+
+| Drawings | Crossings | Median area | Largest area | X → Y straight |
+|---|---|---|---|---|
+| 12 random DAGs, 8 or 9 variables | 56, 68, 48 | 1, 1.43, 0.95 | 1, 2.14, 1.63 | 2, 12, 12 of 12 |
+| 18 random DAGs, 10 to 12 variables | 293, 309, 281 | 1, 1.02, 1.00 | 1, 1.65, 1.28 | 0, 17, 18 of 18 |
+| 10 textbook DAGs, 3 to 5 variables | 1, 3, 1 | 1, 1.54, 1.00 | 1, 3.50, 1.51 | 6, 9, 9 of 9 |
+| gallery DAGs 1 to 5 | 8, 11, 7 | 1, 1.87, 1.22 | 1, 3.09, 1.70 | 0, 3, 3 of 3 |
+
+In seven DAGs with repeated measures, aligned drawings have 12 crossings as
+before (10 without `align`), 63 bends instead of 72, and on average 20% less
+area than the drawing without `align`. All 56 layouts without `align` that were
+compared, of these graphs and of four DAGitty examples, stay identical.
+
+Labels gain little from the smaller drawings. Of 44 of these graphs drawn with
+labels, 34 without `align`, 32 with it before and 33 with it now export at
+120 mm, and 44, 42 and 40 at 180 mm. The four that fail there have an arrow one
+grid unit from an unrelated station, which is too close on that page. In the 56
+drawings, arrows pass that close 37 times without `align`, 16 times with it
+before and 34 times now, so aligned drawings have become like the others in this
+too. With `row_spacing = 1.25`, all 44 export at 180 mm, and 33 instead of 23 have
+no drawing problem at all, so the publication guide suggests it.
+
 ## 2026-12-27 — text on arrows
 
 Path diagrams give a coefficient or a letter for each arrow, and metrodag had no

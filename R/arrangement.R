@@ -1,7 +1,9 @@
 # Compact the transverse spread after routing has exposed the actual branches.
 # Whole ranks retain their order/ties; connected straight arrows constrain x
-# offsets jointly, so shrinking a fan moves its branches together.
-.compact_node_arrangement <- function(nodes, routes, spacing = 4, max_candidates = 8L) {
+# offsets jointly, so shrinking a fan moves its branches together. So do
+# alignment groups, whose members stay on one line.
+.compact_node_arrangement <- function(nodes, routes, spacing = 4, max_candidates = 8L,
+  align = list()) {
   finish <- function() list(nodes = nodes, routes = routes)
   if (length(routes) < 2L || max_candidates <= 0L) return(finish())
   # Rerouting compares each route step against other arrows. Bound that work
@@ -42,7 +44,7 @@
   targets <- c(targets, lapply(phases, function(p) round((nodes$x - p) / spacing) * spacing + p))
   seen <- character(); attempts <- 0L; limit <- NULL
   for (y in depths) for (target in targets) {
-    x <- .arrangement_positions(nodes, routes, y, target, spacing)
+    x <- .arrangement_positions(nodes, routes, y, target, spacing, align)
     if (is.null(x) || diff(range(x)) >= diff(range(nodes$x))) next
     candidate <- nodes; candidate$x <- x; candidate$y <- y
     key <- paste(x[order(nodes$node, method = "radix")], y[order(nodes$node, method = "radix")], collapse = ",")
@@ -75,13 +77,19 @@
   finish()
 }
 
-# Resolve relative x offsets for each connected component of straight arrows.
-# Same-rank inequalities retain the existing left-to-right order and spacing.
-.arrangement_positions <- function(nodes, routes, y, target, spacing = 4) {
+# Resolve relative x offsets for each connected component of straight arrows
+# and alignment groups. Same-rank inequalities retain the existing
+# left-to-right order and spacing.
+.arrangement_positions <- function(nodes, routes, y, target, spacing = 4, align = list()) {
   from <- match(.route_from(routes), nodes$node)
   to <- match(.route_to(routes), nodes$node)
   straight <- which(!.route_bent(routes))
   delta <- sign(nodes$x[to] - nodes$x[from]) * (y[from] - y[to])
+  # An alignment group is linked like a chain of straight arrows.
+  members <- lapply(align, match, nodes$node)
+  from <- c(from[straight], unlist(lapply(members, head, -1L)))
+  to <- c(to[straight], unlist(lapply(members, tail, -1L)))
+  delta <- c(delta[straight], rep(0, length(from) - length(straight)))
   group <- rep(0L, nrow(nodes))
   relative <- numeric(nrow(nodes))
   groups <- 0L
@@ -91,8 +99,7 @@
     todo <- root
     while (length(todo)) {
       i <- todo[1L]; todo <- todo[-1L]
-      ids <- straight[from[straight] == i | to[straight] == i]
-      for (id in ids) {
+      for (id in which(from == i | to == i)) {
         other <- if (from[id] == i) to[id] else from[id]
         offset <- relative[i] + if (from[id] == i) delta[id] else -delta[id]
         if (group[other] != 0L) {

@@ -69,6 +69,10 @@ The figure records your choices. It does not show that socioeconomic position
 is the only confounder, or that it is measured well enough to remove
 confounding.
 
+The arrow from smoking to lung cancer bends around tar deposits here. Add
+`align = c("X", "Y")` to draw it as one straight line, as in
+[Draw the main effect as a straight line](../articles/publication.html#draw-the-main-effect-as-a-straight-line).
+
 ## M-bias: adjusting for a pre-exposure collider
 
 A variable measured before the exposure is not automatically safe to adjust

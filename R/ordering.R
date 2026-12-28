@@ -14,7 +14,8 @@
   as.integer(total)
 }
 
-.order_layers <- function(graph, layer, method = "barycenter", sweeps = 8L, reverse = FALSE) {
+.order_layers <- function(graph, layer, method = "barycenter", sweeps = 8L, reverse = FALSE,
+  shuffle = 0L) {
   method <- .assert_scalar_choice(method, c("barycenter", "median", "none"), "ordering")
   n <- igraph::vcount(graph)
   ord <- integer(n)
@@ -27,7 +28,11 @@
   for (l in levels) {
     ids <- which(layer == l)
     if (method != "none") ids <- ids[order(names[ids], sources[ids], targets[ids], method = "radix")]
-    ord[ids] <- seq_along(ids)
+    # A shuffled start is a fixed permutation of the name order, another one in
+    # each rank. Whole numbers modulo a prime are exact on every platform.
+    ord[ids] <- if (shuffle > 0L && method != "none")
+      rank((shuffle * (388 * seq_along(ids) + 636 * match(l, levels))) %% 1009,
+        ties.method = "first") else seq_along(ids)
     if (reverse && method != "none") ord[ids] <- rev(ord[ids])
   }
   if (method == "none" || !sweeps) return(ord)
