@@ -138,6 +138,50 @@ validate the graph, measurements, positivity, or statistical estimator, and does
 not check direct or indirect effects. See
 [Textor et al. (2016)](https://doi.org/10.1093/ije/dyw341) for the DAGitty methods.
 
+## Compare DAGs with different assumptions
+
+So far the graph stayed the same and the analysis changed. If the assumptions
+are in doubt, it is the graph that changes. Give `compare_metro_dags()` a list
+of DAGs, and it draws each in a panel of its own, on one layout that they share.
+Suppose that genetic risk, which is not measured, affects lung cancer. Does it
+matter if it also affects smoking, or tar deposits?
+
+```{r dags, fig.height=4.7, fig.cap="One adjustment set under three assumptions. What the DAGs share is at the same place in each panel.", fig.alt="Three panels show the smoking graph on one layout, with socioeconomic background adjusted for. The first has no unmeasured cause. The second adds dashed genetic risk, with arrows to cigarettes per day and lung cancer. In the third its arrows lead to tar deposits and lung cancer. All other stations, arrows and labels are at the same places."}
+assumptions <- compare_metro_dags(
+  list(
+    "No unmeasured cause" = edges,
+    "Genes affect smoking" = rbind(edges,
+      data.frame(from = "U", to = c("X", "Y"))),
+    "Genes affect tar deposits" = rbind(edges,
+      data.frame(from = "U", to = c("M", "Y")))
+  ),
+  labels = c(display_labels, U = "Genetic risk"), align = c("X", "Y"),
+  exposure = "X", outcome = "Y", adjusted = "C", unobserved = "U"
+)
+assumptions
+```
+
+A station, an arrow or a label that the DAGs have in common does not move
+between the panels, so whatever differs is an assumption that differs. Each
+panel is a plot of its own DAG, which can be checked as above:
+
+```{r dags-check}
+if (requireNamespace("dagitty", quietly = TRUE)) {
+  vapply(assumptions$plots, function(p) check_metro_adjustment(p)$valid, NA)
+}
+```
+
+Adjusting for `C` is enough unless the genetic risk also affects smoking.
+
+The roles in this call apply to every DAG, and `align`, which makes the main
+effect a straight line, to the layout that they share. To give a DAG roles of its
+own, name it in `views`, as in `views = list("Genes affect smoking" =
+list(adjusted = character(0)))`. Where a DAG lacks a variable of the others, its
+place stays empty. DAGs that disagree on the direction of an effect cannot share
+a layout, in which every arrow points the same way: the call stops and names the
+arrows. Draw such DAGs one by one with `metro_dag()`. With the first plot as
+`like`, the others stay the same way up.
+
 ## Reuse annotations deliberately
 
 A plot stores its annotated layout in `attr(p, "metrodag_layout")`. Reusing

@@ -188,6 +188,15 @@ Supply `node_groups` and `node_group_colours` as shared comparison arguments,
 rather than inside individual views. Every panel then keeps the same category
 numbers and one combined legend.
 
+Several DAGs, `compare_metro_dags(list(A = dag1, B = dag2))`, are laid out as one
+graph with the variables and arrows of all of them. Each panel is drawn from
+that layout: its stations, routes, attachments and labels get their places as if
+it showed all the DAGs, and what its own DAG does not have is left out. Shared
+stations therefore keep the same size, and labels stay clear of the arrows of
+every DAG. A panel's `metrodag_layout` attribute holds the part of the layout
+that belongs to its DAG, so that crossings, checks and highlighted paths count
+nothing that the panel does not show.
+
 Directed DAGitty DAGs can be passed directly to `metro_dag()`, as model code or,
 with the optional dagitty package installed, as a dagitty object. Isolates and
 exposure/outcome/adjusted/latent statuses are retained. Other edge types are

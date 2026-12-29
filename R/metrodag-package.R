@@ -34,7 +34,8 @@
 #'    labels or styles is quick.
 #' 3. Show other analyses of the same graph on the same geometry: pass
 #'    `attr(p, "metrodag_layout")` back to [metro_dag()], or use
-#'    [compare_metro_dags()] for aligned panels.
+#'    [compare_metro_dags()] for aligned panels. Given a list of DAGs, it draws
+#'    them on one layout that they share.
 #' 4. Optionally check an adjustment set with [check_metro_adjustment()], which
 #'    also says why a set fails, and emphasise open paths with
 #'    [highlight_paths()] (both need dagitty).

@@ -1591,6 +1591,12 @@ makeContent.metrodag_grob <- function(x)
 
 .metro_grob_content <- function(x) {
   n <- x$nodes; e <- x$edges; cfg <- x$config
+  # A panel of a comparison of several DAGs places the stations and arrows of
+  # all of them, so that what they share is drawn alike, and shows only those
+  # of its own DAG (R/comparison-dags.R). It leaves out the stations `absent`.
+  if (is.null(n$shown)) n$shown <- rep(TRUE, nrow(n))
+  if (is.null(e$shown)) e$shown <- rep(TRUE, nrow(e))
+  absent <- which(!n$shown)
   # A plot that metrodag draws has a state that collects its problems (see
   # .metro_draw_collected()). One without a state is drawn by something
   # else: patchwork, gridExtra or cowplot drawing a composition, or grid
@@ -1727,7 +1733,8 @@ makeContent.metrodag_grob <- function(x)
   # .metro_font_glyphs() does not check.
   # gpar fields are read with `[[`, as `$` matches names partially.
   header_family <- if (is.null(text)) "" else gp_header[["fontfamily"]]
-  runs <- rbind(.metro_text_runs(c(n$label, unique(e$label)), gp_text[["fontfamily"]], gp_text[["font"]]),
+  runs <- rbind(.metro_text_runs(c(n$label[n$shown], unique(e$label[e$shown])), gp_text[["fontfamily"]],
+      gp_text[["font"]]),
     if (!isTRUE(text$blank)) .metro_text_runs(x$headers$label, header_family, gp_header[["font"]]),
     cfg$figure_text)
   # An export stops only for a character that is certainly lost.
@@ -1786,7 +1793,7 @@ makeContent.metrodag_grob <- function(x)
   sizes <- t(vapply(texts, function(g) c(
     grid::convertWidth(grid::grobWidth(g), "mm", valueOnly = TRUE),
     grid::convertHeight(grid::grobHeight(g), "mm", valueOnly = TRUE)), numeric(2)))
-  outside_nodes <- .metro_outside_bounds(n$x, n$y, radius + stroke / 2, bounds)
+  outside_nodes <- n$shown & .metro_outside_bounds(n$x, n$y, radius + stroke / 2, bounds)
   if (any(outside_nodes)) report("station_bounds", "error", sprintf(
     "Station %s extends beyond the visible figure bounds. Expand coordinate/scale limits, %s or reduce node_size.",
     paste(n$node[outside_nodes], collapse = ", "), lower_advice()), node = n$node[outside_nodes])
@@ -1865,9 +1872,26 @@ makeContent.metrodag_grob <- function(x)
   }
   # Stations that overlap, reported once the arrows and labels are placed.
   pairs <- .station_overlap_pairs(n, radius, stroke / 2)
+  pairs <- pairs[n$shown[pairs[, 1L]] & n$shown[pairs[, 2L]], , drop = FALSE]
+  # Keep the labels clear of the route `xy` of the arrow `id` and of its head.
+  # `z` holds the steps of its route.
+  keep_clear <- function(id, z, xy, triangle) {
+    segments <- function(points) data.frame(edge_id = id, from = z$from[1L], to = z$to[1L],
+      x = head(points[, 1L], -1L), y = head(points[, 2L], -1L),
+      xend = tail(points[, 1L], -1L), yend = tail(points[, 2L], -1L))
+    label_routes[[length(label_routes) + 1L]] <<- segments(xy)
+    if (is.null(triangle)) return(invisible(NULL))
+    label_routes[[length(label_routes) + 1L]] <<- segments(rbind(triangle, triangle[1L, ]))
+    label_heads[[length(label_heads) + 1L]] <<- list(edge_id = id, triangle = triangle,
+      bounds = c(range(triangle[, 1L]), range(triangle[, 2L])))
+  }
   for (id in edge_ids) {
     key <- as.character(id)
+    # An arrow that this panel leaves out only keeps labels clear of its place.
+    # The panels that show it report what is wrong with it.
+    hidden <- !first$shown[match(id, first$edge_id)]
     if (is.null(routes[[key]])) {
+      if (hidden) next
       route <- first[match(id, first$edge_id), , drop = FALSE]
       report("edge_zero_length", "error", sprintf(
         "Edge %s -> %s has zero length. Recompute the layout or provide a nonzero route between distinct endpoint positions.",
@@ -1876,7 +1900,7 @@ makeContent.metrodag_grob <- function(x)
     }
     z <- routes[[key]]$z; from <- routes[[key]]$from; to <- routes[[key]]$to
     trim <- routes[[key]]$trim; full_length <- routes[[key]]$full_length; xy <- routes[[key]]$xy
-    too_small <- function(head = if (cfg$arrows) 2 else 0) report("edge_short", "error", sprintf(
+    too_small <- function(head = if (cfg$arrows) 2 else 0) if (!hidden) report("edge_short", "error", sprintf(
       "Figure is too small to draw edge %s -> %s with station and arrow clearance. %s or reduce `node_size`.",
       z$from[1L], z$to[1L], size_advice((sum(trim) + head + 0.2) / max(full_length, 1e-6))),
       from = z$from[1L], to = z$to[1L])
@@ -1922,13 +1946,17 @@ makeContent.metrodag_grob <- function(x)
     triangle <- .metro_arrow_triangle(xy, if (cfg$arrows) arrow_length else 0, style$arrow_angle)
     visible <- rbind(xy, triangle)
     if (any(.metro_outside_bounds(visible[, 1L], visible[, 2L], edge_width / 2, bounds))) {
-      report("edge_bounds", "error", sprintf(
+      if (!hidden) report("edge_bounds", "error", sprintf(
         "Edge %s -> %s extends beyond the visible figure bounds. Expand coordinate/scale limits or %s.",
         z$from[1L], z$to[1L], lower_advice()),
         from = z$from[1L], to = z$to[1L])
       next
     }
-    conflicts <- .route_station_collisions(xy, n, radius, c(from, to),
+    if (hidden) {
+      keep_clear(id, z, xy, triangle)
+      next
+    }
+    conflicts <- .route_station_collisions(xy, n, radius, c(from, to, absent),
       edge_width, triangle = triangle, outline = stroke / 2)
     if (length(conflicts)) {
       # A route through a station's centre stays there at any size.
@@ -1959,7 +1987,7 @@ makeContent.metrodag_grob <- function(x)
     # refuses it: it reads as an arrow from or to that station. One that
     # overlaps the arrow's own station is reported as such.
     own <- c(from, to)
-    own <- c(own, pairs[pairs[, 1L] %in% own, 2L], pairs[pairs[, 2L] %in% own, 1L])
+    own <- c(own, pairs[pairs[, 1L] %in% own, 2L], pairs[pairs[, 2L] %in% own, 1L], absent)
     beside <- function(line, width, head) .route_station_collisions(line, n, radius, own,
       width, triangle = head, outline = stroke / 2 + .metro_touch_gap)
     touched <- sort(union(beside(xy, edge_width, NULL),
@@ -1972,20 +2000,12 @@ makeContent.metrodag_grob <- function(x)
         if (length(touched) == 1L) "" else "s", .metro_quote_list(n$node[touched], quote = ""), advice$message),
         node = n$node[touched], from = z$from[1L], to = z$to[1L], suggestion = advice$suggestion)
     }
-    segments <- function(points) data.frame(edge_id = id, from = z$from[1L], to = z$to[1L],
-      x = head(points[, 1L], -1L), y = head(points[, 2L], -1L),
-      xend = tail(points[, 1L], -1L), yend = tail(points[, 2L], -1L))
-    label_routes[[length(label_routes) + 1L]] <- segments(xy)
+    keep_clear(id, z, xy, triangle)
     path <- length(drawn_paths) + 1L
     drawn_paths[[path]] <- list(xy = xy, width = edge_width,
       head = if (!is.null(triangle)) length(drawn_heads) + 1L)
-    if (!is.null(triangle)) {
-      label_routes[[length(label_routes) + 1L]] <- segments(rbind(triangle, triangle[1L, ]))
-      label_heads[[length(label_heads) + 1L]] <- list(edge_id = id, triangle = triangle,
-        bounds = c(range(triangle[, 1L]), range(triangle[, 2L])))
-      drawn_heads[[length(drawn_heads) + 1L]] <- list(to = z$to[1L], from = z$from[1L],
-        triangle = triangle, width = head_width)
-    }
+    if (!is.null(triangle)) drawn_heads[[length(drawn_heads) + 1L]] <- list(to = z$to[1L], from = z$from[1L],
+      triangle = triangle, width = head_width)
     casing <- grid::gpar(col = cfg$background, lwd = .metro_lwd(edge_width + style$casing_width),
       lineend = "round", linejoin = "round")
     shaft <- grid::gpar(col = z$colour[1L], fill = z$colour[1L],
@@ -2035,6 +2055,21 @@ makeContent.metrodag_grob <- function(x)
     delta <- cfg$label_nudge[n$node, , drop = FALSE]
     placement$centers <- placement$centers + delta
     placement$boxes <- placement$boxes + delta[, c(1L, 1L, 2L, 2L), drop = FALSE]
+  }
+  # Everything has its place. From here on only what this panel shows counts.
+  if (!all(n$shown, first$shown)) {
+    edge_ids <- edge_ids[edge_ids %in% first$edge_id[first$shown]]
+    label_edges <- label_edges[label_edges$edge_id %in% edge_ids, , drop = FALSE]
+    label_heads <- Filter(function(head) head$edge_id %in% edge_ids, label_heads)
+    keep <- which(n$shown)
+    pairs[] <- match(pairs, keep)
+    wide <- lapply(wide, function(arrow) {
+      arrow$from <- match(arrow$from, keep); arrow$to <- match(arrow$to, keep)
+      arrow
+    })
+    placement <- lapply(placement, function(at) at[keep, , drop = FALSE])
+    n <- n[keep, , drop = FALSE]; radius <- radius[keep]; outside_nodes <- outside_nodes[keep]
+    texts <- texts[keep]; sizes <- sizes[keep, , drop = FALSE]
   }
   # Arrows wider than the line width, as highlight_paths() and wide
   # edge_style arrows draw them. Outlined at their own width, with shafts

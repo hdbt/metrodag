@@ -127,6 +127,7 @@ meet it either; in the other four models, the set drawn meets it.
 | Try metrodag without installing R | [Draw a DAG in your browser](https://hdbt.github.io/metrodag-web/) |
 | Create your first graph | [Getting started](articles/metrodag.html) |
 | Show observed and unobserved variables, adjustment, and custom groups | [Variables and analysis views](articles/analysis-views.html) |
+| Compare DAGs that make different assumptions | [DAGs on one shared layout](articles/analysis-views.html#compare-dags-with-different-assumptions) |
 | Prepare a figure for a paper | [Publication figures](articles/publication.html) |
 | Write path coefficients or other text on the arrows | [Write on the arrows](articles/publication.html#write-on-the-arrows) |
 | Draw a standard structure such as M-bias, an instrument or selection bias | [Recipes for common causal structures](articles/recipes.html) |

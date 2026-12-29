@@ -147,6 +147,50 @@ give it, with the CRAN page as the citation's URL. The package was retitled
 after 0.3.0, so `CITATION.cff` and the README cite 0.3.0 under the title that it
 has on CRAN and in the DOI record.
 
+## 2026-12-29 — several DAGs on one layout
+
+`compare_metro_dags()` could vary the analysis of a graph, but not the graph.
+Papers mostly do the latter: of 171 open-access articles with a DAG in a figure,
+drawn at random from Europe PMC, 21 have DAGs with different arrows in one
+figure, by their captions, and one has the same DAG with different results. Given
+a list of DAGs, the function now draws each in a panel. The choices:
+
+- One layout for all of them (`.metro_unite_dags()`), not one for each. In 30
+  pairs of DAGs with 5 to 7 variables that differ by one arrow, 27 have at most
+  two variables at the same place if they are drawn one by one, although `like`
+  turns them the same way up. In 30 panels, the shared layouts have 10 crossings
+  instead of 16, but more in two of them, and 238 bends instead of 182.
+- A panel is drawn as if it showed all the DAGs, and then leaves out what its own
+  does not have (`shown`, in `.metro_grob_content()`). Drawn from its own part of
+  the layout, as a first trial did, a panel still differed from the others: the
+  size of a station, the attachments of its arrows and the place of its label all
+  depend on the arrows around it.
+- Labels therefore keep clear of arrows that their panel does not show, and can
+  stand farther from their stations than it needs. Readers compare the panels, so
+  the same place counts for more than the nearest one. Text on arrows and the
+  longer heads of wide arrows depend on what a panel shows, since both can differ
+  between the panels anyway.
+- Roles still matter, as they do between the views of one DAG: a square leaves the
+  labels around it less room than a circle. In 20 labelled DAGs, drawn at 120 and
+  180 mm, 3 of 406 labels move if a third of the variables become squares. The
+  help page says so. Placing them for squares everywhere would also change where
+  arrows end at circles.
+- A panel reports and counts only what it shows, and its layout, roles, codes and
+  alt text are those of its own DAG, so that the functions that take a plot need
+  not know about the others.
+- Arrows of different DAGs that together run in a circle stop the call. Turning
+  one of them against the others would break the rule that every arrow points the
+  same way, which is what makes a drawing readable.
+- `unobserved`, given for all the DAGs, may name variables that some of them lack.
+  `adjusted` may not: without one of its variables, the panel would state another
+  adjustment set than the caller gave.
+- A bidirected arc between the same two variables stands for the same common cause
+  in every DAG (`.metro_match_arcs()`), whatever name the import gave it.
+- Nothing else changes. 27 figures of one graph, among them eight comparisons and
+  eight exports of gallery DAGs, are the same files as before, the PDF files apart
+  from their dates, and so are three reports of `diagnose_metro_dag()`. The same
+  DAG given twice, with two views, is drawn like the comparison of these views.
+
 ## 2026-12-29 — the evaluation repeated on new random DAGs
 
 `inst/benchmarks/EVALUATION.md` and the paper still had the numbers of 0.3.0.

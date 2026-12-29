@@ -2,11 +2,11 @@
 % Please edit documentation in R/comparison.R
 \name{compare_metro_dags}
 \alias{compare_metro_dags}
-\title{Compare analyses of one causal graph}
+\title{Compare analyses of one causal graph, or several graphs}
 \usage{
 compare_metro_dags(
   graph,
-  views,
+  views = NULL,
   ncol = 2L,
   direction = "right",
   labels = TRUE,
@@ -18,14 +18,16 @@ compare_metro_dags(
 }
 \arguments{
 \item{graph}{Any input accepted by \code{\link[=metro_dag]{metro_dag()}}, or a \code{metrodag_layout}
-computed in advance.}
+computed in advance. To compare several DAGs, a list of such inputs other
+than layouts, whose names become the panel titles.}
 
 \item{views}{A non-empty list of named argument lists. Each view can set
 \code{exposure}, \code{outcome}, \code{adjusted}, \code{unobserved}, \code{selected}, \code{unadjusted},
 and \code{estimand}, and \code{edge_labels} for the text on the arrows of its panel,
 such as the estimates of that analysis, in place of any given for all.
 List names become panel titles when a view has no supplied or inherited
-estimand label. An explicit NULL estimand clears the title.}
+estimand label. An explicit NULL estimand clears the title. Optional when
+\code{graph} is a list of DAGs.}
 
 \item{ncol}{Number of panel columns; default two.}
 
@@ -46,8 +48,8 @@ shared appearance arguments for \code{\link[=plot_metro_dag]{plot_metro_dag()}},
 \code{family}, \code{label_size}, \code{label_nudge}, \code{rank_labels}, \code{row_spacing},
 \code{edge_labels} and \code{codes}, whose key is drawn once, below the shared
 legend.
-Analysis arguments belong to the views. The panels never draw their own
-legends; use \code{legend} for the shared one.}
+Analysis arguments belong to the views, unless \code{graph} is a list of DAGs.
+The panels never draw their own legends; use \code{legend} for the shared one.}
 
 \item{legend}{Draw one shared legend below the panels, for the roles,
 node groups and any \code{edge_legend} entries, as \code{\link[=plot_metro_dag]{plot_metro_dag()}} does for
@@ -57,7 +59,8 @@ heights no longer allow for it. The key of \code{codes} is drawn either way.}
 \value{
 A printable \code{metrodag_comparison}, supported by \code{\link[=save_metro_dag]{save_metro_dag()}}
 and \code{ggplot2::ggsave()}. Its \code{plots} component contains the individual
-ggplots, and \code{layout} contains the shared geometry. A comparison is not
+ggplots, and \code{layout} contains the shared geometry: with several DAGs, the
+layout of all of them together, while \code{attr(cmp$plots[[1]], "metrodag_layout")} holds that of the first DAG. A comparison is not
 a ggplot: adding to it (\code{cmp + ...}) stops with an error, so change the
 panels through \code{plots},
 as in \code{cmp$plots[] <- lapply(cmp$plots, function(p) p + ...)}.
@@ -75,11 +78,49 @@ example with the knitr chunk option \code{fig.alt}.
 \description{
 Computes one layout and displays analysis views in aligned panels with equal
 physical panel sizes and a single role legend. Every panel retains the same
-nodes, edges, coordinate limits and scale. Panel titles and subtitles are
-wrapped on the drawing device, and their heights are synchronised. A graph
-already laid out in this R session with the same layout arguments keeps
-that layout, as in \code{\link[=metro_dag]{metro_dag()}}.
+nodes, edges, coordinate limits and scale. Given a list of graphs instead,
+such as DAGs that make different assumptions, it draws each in a panel of its
+own on a layout that they share (see 'Several DAGs' below). Panel titles and
+subtitles are wrapped on the drawing device, and their heights are
+synchronised. A graph already laid out in this R session with the same layout
+arguments keeps that layout, as in \code{\link[=metro_dag]{metro_dag()}}.
 }
+\section{Several DAGs}{
+
+\code{compare_metro_dags(list("No confounding" = dag1, "Confounding" = dag2))}
+lays out the variables and arrows of all the DAGs together, and each panel
+shows those of its own DAG. Whatever the DAGs share is therefore drawn alike
+in every panel: the places, sizes and labels of the stations, and the routes
+of the arrows. What differs between the panels differs between the DAGs, or
+in the roles that they are given.
+\itemize{
+\item Analysis arguments other than \code{estimand} can be given for all DAGs, as in
+\code{exposure = "X"}. \code{views} is then optional and holds the arguments of single
+DAGs, which replace those given for all. It has one element for each DAG, in
+the same order, or is named as the DAGs are, and then can leave some out.
+A DAG keeps the roles that it comes with, such as those in DAGitty code,
+where no argument replaces them.
+\item Where a DAG lacks a variable of the others, its place in the panel stays
+empty. To show the variable there without arrows, give that DAG as DAGitty
+code or with \code{\link[=metro_graph]{metro_graph()}}. \code{unobserved} may name variables that only some
+of the DAGs have; the other analysis arguments have to fit every DAG that
+they are given for.
+\item A variable has one label, in the same place in all panels, clear of the
+arrows of all the DAGs. In a single panel it can therefore stand farther
+from its station than that DAG alone needs. Only in a crowded drawing whose
+panels adjust for different variables can a label move, because a square
+station leaves less room beside it than a round one.
+\item In a layout, every arrow points the same way. DAGs that disagree on the
+direction of an effect cannot share one, and the error names the arrows.
+Draw such DAGs one by one with \code{\link[=metro_dag]{metro_dag()}}; with the first plot as \code{like},
+the others stay the same way up.
+}
+
+Each panel is a plot of its own DAG, so \code{\link[=check_metro_adjustment]{check_metro_adjustment()}},
+\code{\link[=highlight_paths]{highlight_paths()}} and \code{\link[=layout_metrics]{layout_metrics()}} of its layout take only that DAG
+into account.
+}
+
 \examples{
 edges <- data.frame(from = c("C", "C", "X"), to = c("X", "Y", "Y"))
 views <- list(
@@ -87,6 +128,13 @@ views <- list(
   Adjusted = list(exposure = "X", outcome = "Y", adjusted = "C")
 )
 compare_metro_dags(edges, views)
+
+# Two DAGs that make different assumptions, on one layout. Adjusting for C is
+# enough only in the first.
+confounded <- rbind(edges, data.frame(from = "U", to = c("X", "Y")))
+compare_metro_dags(
+  list("No unmeasured cause" = edges, "Unmeasured cause U" = confounded),
+  exposure = "X", outcome = "Y", adjusted = "C", unobserved = "U")
 }
 \seealso{
 Other functions to compare analyses and check adjustment: 

@@ -43,7 +43,8 @@ as one straight line. For more control, compute the geometry with
 labels or styles is quick.
 \item Show other analyses of the same graph on the same geometry: pass
 \code{attr(p, "metrodag_layout")} back to \code{\link[=metro_dag]{metro_dag()}}, or use
-\code{\link[=compare_metro_dags]{compare_metro_dags()}} for aligned panels.
+\code{\link[=compare_metro_dags]{compare_metro_dags()}} for aligned panels. Given a list of DAGs, it draws
+them on one layout that they share.
 \item Optionally check an adjustment set with \code{\link[=check_metro_adjustment]{check_metro_adjustment()}}, which
 also says why a set fails, and emphasise open paths with
 \code{\link[=highlight_paths]{highlight_paths()}} (both need dagitty).

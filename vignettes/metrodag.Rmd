@@ -226,8 +226,8 @@ converting a plotting table alone would discard causal information.
 ## Where to go next
 
 - [Variables, adjustment sets, and analysis views](analysis-views.html): distinguish
-  observability from adjustment, reuse a layout, compare analyses, and check a
-  total-effect adjustment set with DAGitty.
+  observability from adjustment, reuse a layout, compare analyses or DAGs, and
+  check a total-effect adjustment set with DAGitty.
 - [Preparing figures for publication](publication.html): tailor labels, styles,
   temporal ranks, alignment, and exports to the space available.
 - [Algorithm and constraints](algorithm.html): understand the layout heuristic,

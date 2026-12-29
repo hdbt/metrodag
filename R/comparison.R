@@ -1,20 +1,57 @@
-#' Compare analyses of one causal graph
+#' Compare analyses of one causal graph, or several graphs
 #'
 #' Computes one layout and displays analysis views in aligned panels with equal
 #' physical panel sizes and a single role legend. Every panel retains the same
-#' nodes, edges, coordinate limits and scale. Panel titles and subtitles are
-#' wrapped on the drawing device, and their heights are synchronised. A graph
-#' already laid out in this R session with the same layout arguments keeps
-#' that layout, as in [metro_dag()].
+#' nodes, edges, coordinate limits and scale. Given a list of graphs instead,
+#' such as DAGs that make different assumptions, it draws each in a panel of its
+#' own on a layout that they share (see 'Several DAGs' below). Panel titles and
+#' subtitles are wrapped on the drawing device, and their heights are
+#' synchronised. A graph already laid out in this R session with the same layout
+#' arguments keeps that layout, as in [metro_dag()].
+#'
+#' @section Several DAGs:
+#' `compare_metro_dags(list("No confounding" = dag1, "Confounding" = dag2))`
+#' lays out the variables and arrows of all the DAGs together, and each panel
+#' shows those of its own DAG. Whatever the DAGs share is therefore drawn alike
+#' in every panel: the places, sizes and labels of the stations, and the routes
+#' of the arrows. What differs between the panels differs between the DAGs, or
+#' in the roles that they are given.
+#'
+#' * Analysis arguments other than `estimand` can be given for all DAGs, as in
+#'   `exposure = "X"`. `views` is then optional and holds the arguments of single
+#'   DAGs, which replace those given for all. It has one element for each DAG, in
+#'   the same order, or is named as the DAGs are, and then can leave some out.
+#'   A DAG keeps the roles that it comes with, such as those in DAGitty code,
+#'   where no argument replaces them.
+#' * Where a DAG lacks a variable of the others, its place in the panel stays
+#'   empty. To show the variable there without arrows, give that DAG as DAGitty
+#'   code or with [metro_graph()]. `unobserved` may name variables that only some
+#'   of the DAGs have; the other analysis arguments have to fit every DAG that
+#'   they are given for.
+#' * A variable has one label, in the same place in all panels, clear of the
+#'   arrows of all the DAGs. In a single panel it can therefore stand farther
+#'   from its station than that DAG alone needs. Only in a crowded drawing whose
+#'   panels adjust for different variables can a label move, because a square
+#'   station leaves less room beside it than a round one.
+#' * In a layout, every arrow points the same way. DAGs that disagree on the
+#'   direction of an effect cannot share one, and the error names the arrows.
+#'   Draw such DAGs one by one with [metro_dag()]; with the first plot as `like`,
+#'   the others stay the same way up.
+#'
+#' Each panel is a plot of its own DAG, so [check_metro_adjustment()],
+#' [highlight_paths()] and [layout_metrics()] of its layout take only that DAG
+#' into account.
 #'
 #' @param graph Any input accepted by [metro_dag()], or a `metrodag_layout`
-#'   computed in advance.
+#'   computed in advance. To compare several DAGs, a list of such inputs other
+#'   than layouts, whose names become the panel titles.
 #' @param views A non-empty list of named argument lists. Each view can set
 #'   `exposure`, `outcome`, `adjusted`, `unobserved`, `selected`, `unadjusted`,
 #'   and `estimand`, and `edge_labels` for the text on the arrows of its panel,
 #'   such as the estimates of that analysis, in place of any given for all.
 #'   List names become panel titles when a view has no supplied or inherited
-#'   estimand label. An explicit NULL estimand clears the title.
+#'   estimand label. An explicit NULL estimand clears the title. Optional when
+#'   `graph` is a list of DAGs.
 #' @param ncol Number of panel columns; default two.
 #' @param direction Layout direction for graph input. Omit when reusing a layout.
 #' @param labels Display labels shared by every panel.
@@ -30,15 +67,17 @@
 #'   `family`, `label_size`, `label_nudge`, `rank_labels`, `row_spacing`,
 #'   `edge_labels` and `codes`, whose key is drawn once, below the shared
 #'   legend.
-#'   Analysis arguments belong to the views. The panels never draw their own
-#'   legends; use `legend` for the shared one.
+#'   Analysis arguments belong to the views, unless `graph` is a list of DAGs.
+#'   The panels never draw their own legends; use `legend` for the shared one.
 #' @param legend Draw one shared legend below the panels, for the roles,
 #'   node groups and any `edge_legend` entries, as [plot_metro_dag()] does for
 #'   a single plot. FALSE leaves out the legend row, and automatic export
 #'   heights no longer allow for it. The key of `codes` is drawn either way.
 #' @return A printable `metrodag_comparison`, supported by [save_metro_dag()]
 #'   and `ggplot2::ggsave()`. Its `plots` component contains the individual
-#'   ggplots, and `layout` contains the shared geometry. A comparison is not
+#'   ggplots, and `layout` contains the shared geometry: with several DAGs, the
+#'   layout of all of them together, while `attr(cmp$plots[[1]],
+#'   "metrodag_layout")` holds that of the first DAG. A comparison is not
 #'   a ggplot: adding to it (`cmp + ...`) stops with an error, so change the
 #'   panels through `plots`,
 #'   as in `cmp$plots[] <- lapply(cmp$plots, function(p) p + ...)`.
@@ -60,19 +99,31 @@
 #'   Adjusted = list(exposure = "X", outcome = "Y", adjusted = "C")
 #' )
 #' compare_metro_dags(edges, views)
+#'
+#' # Two DAGs that make different assumptions, on one layout. Adjusting for C is
+#' # enough only in the first.
+#' confounded <- rbind(edges, data.frame(from = "U", to = c("X", "Y")))
+#' compare_metro_dags(
+#'   list("No unmeasured cause" = edges, "Unmeasured cause U" = confounded),
+#'   exposure = "X", outcome = "Y", adjusted = "C", unobserved = "U")
 #' @export
-compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
+compare_metro_dags <- function(graph, views = NULL, ncol = 2L, direction = "right",
   labels = TRUE, node_groups = NULL, node_group_colours = NULL, ..., legend = TRUE) {
   last <- ggplot2::last_plot()
   completed <- FALSE
   on.exit(if (!completed) ggplot2::set_last_plot(last), add = TRUE)
   .assert_number(ncol, "ncol", minimum = 1, integer = TRUE)
   .assert_flag(legend, "legend")
-  if (!is.list(views) || !length(views))
-    stop("`views` must be a non-empty list of analysis argument lists.", call. = FALSE)
   allowed <- c("exposure", "outcome", "adjusted", "unobserved", "selected", "unadjusted", "estimand")
   # Text on arrows, such as estimates, can differ between the views too.
   own <- c(allowed, "edge_labels")
+  # Several DAGs have a panel each (R/comparison-dags.R), and one DAG has a
+  # panel for each of its views.
+  several <- !missing(graph) && .metro_is_dag_list(graph)
+  if (several) views <- .metro_dag_views(views, graph, own) else if (!is.list(views) || !length(views) ||
+      inherits(views, c("igraph", "data.frame", "tidy_dagitty", "metrodag_layout", "ggplot")))
+    stop(paste("`views` must be a non-empty list of analysis argument lists. To compare several DAGs,",
+      "give them in one list, as in compare_metro_dags(list(A = dag1, B = dag2))."), call. = FALSE)
   valid_names <- function(x) !length(x) || (!is.null(names(x)) && !anyNA(names(x)) &&
     all(nzchar(names(x))) && !anyDuplicated(names(x)))
   accepted <- c(setdiff(.metro_layout_arguments, "direction"), names(formals(plot_metro_dag)),
@@ -81,16 +132,30 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   shared <- setdiff(unique(c(names(formals(sys.function())), accepted)),
     c("graph", "views", "...", "layout", allowed))
   for (i in seq_along(views)) .metro_check_view(views, i, own, shared)
+  # What the analyses of several DAGs share is given once, for all of them. An
+  # estimand is the title of a panel.
+  joint <- if (several) setdiff(allowed, "estimand")
   .metro_check_arguments(sys.call(), names(formals(sys.function())), "compare_metro_dags()", parent.frame())
   appearance <- list(...)
   if (!valid_names(appearance))
     stop("Use `views` for analysis arguments; `...` is for layout and shared appearance arguments, given by name.", call. = FALSE)
   unknown <- setdiff(names(appearance), c(accepted, allowed, "layout"))
-  if (length(unknown)) .metro_unknown_arguments(unknown, "compare_metro_dags()", shared, views = allowed)
-  if (!valid_names(appearance) || any(names(appearance) %in% c(allowed, "layout")))
+  if (length(unknown)) .metro_unknown_arguments(unknown, "compare_metro_dags()", c(shared, joint),
+    views = allowed)
+  if (several && "estimand" %in% names(appearance))
+    stop("`estimand` is the title of one panel: give it in `views`, for the DAG that it belongs to.", call. = FALSE)
+  if (any(names(appearance) %in% c(setdiff(allowed, joint), "layout")))
     stop("Use `views` for analysis arguments; `...` is for layout and shared appearance arguments.", call. = FALSE)
+  analysis <- appearance[intersect(names(appearance), joint)]
+  appearance <- appearance[setdiff(names(appearance), joint)]
   layout_args <- appearance[intersect(names(appearance), setdiff(.metro_layout_arguments, "direction"))]
   appearance <- appearance[setdiff(names(appearance), names(layout_args))]
+  if (several) {
+    dags <- .metro_read_dags(graph, layout_args)
+    graph <- .metro_unite_dags(dags, .metro_names_of(graph), labels)
+    # Report a mistake in what is given for all DAGs once, as for one DAG.
+    .metro_annotate_dag(list(graph = graph), analysis)
+  }
   if (inherits(graph, "metrodag_layout")) {
     .assert_metro_layout_format(graph)
     if (!missing(direction) || length(layout_args))
@@ -103,11 +168,13 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   fixed <- .metro_store_labels(fixed, labels)
   draw <- function(view) do.call(plot_metro_dag, c(list(layout = fixed, labels = labels, legend = FALSE),
     view, appearance[setdiff(names(appearance), names(view))]))
+  panel <- if (several) function(i) .metro_draw_dag(fixed, dags[[i]], labels, views[[i]], analysis, appearance) else
+    function(i) draw(views[[i]])
   # Every panel checks the shared font family; warn about it once.
   warned <- FALSE
   plots <- withCallingHandlers(lapply(seq_along(views), function(i) {
-    p <- tryCatch(draw(views[[i]]), error = function(e) {
-      # Name the view when its own arguments are at fault: when the shared
+    p <- tryCatch(panel(i), error = function(e) {
+      # Name the view or DAG when its own arguments are at fault: when the shared
       # arguments alone do not fail in the same way (their message in a list,
       # NULL where they do not fail at all, so that an error with an empty
       # message, or with none, is named too). The condition keeps its class
@@ -117,7 +184,7 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
       common <- tryCatch({ suppressWarnings(draw(list())); NULL },
         error = function(shared) list(conditionMessage(shared)))
       if (!identical(common, list(conditionMessage(e))))
-        e$message[1L] <- paste0(.metro_view_label(views, i), ": ", e$message[1L])
+        e$message[1L] <- paste0(.metro_view_label(views, i, if (several) "DAG" else "View"), ": ", e$message[1L])
       stop(e)
     })
     if (!"estimand" %in% names(views[[i]]) && is.null(p$labels$title) && !is.null(names(views)) &&
@@ -128,6 +195,7 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
     warned <<- TRUE
   })
   names(plots) <- names(views)
+  if (several) plots <- .metro_match_shapes(plots)
   # The shared legend explains the roles drawn in any view, and keeps the
   # "Observed, not adjusted" wording if any view specified an adjustment set.
   roles <- unique(unlist(lapply(plots, function(p)
@@ -138,8 +206,8 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   style <- .as_metro_style(if (is.null(appearance$style)) "publication" else appearance$style)
   legend_plot <- NULL
   if (legend) {
-    legend_plot <- .metro_role_legend(plots[[1L]], attr(plots[[1L]], "metrodag_layout"),
-      background, style, roles = roles, specified = specified)
+    legend_plot <- .metro_role_legend(plots[[1L]], fixed, background, style, roles = roles,
+      specified = specified)
     legend_plot <- .metro_edge_legend(legend_plot, appearance$edge_legend, style,
       if (is.null(appearance$line_width)) 0.45 else appearance$line_width)
   }
@@ -151,12 +219,13 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
 }
 
 # A view as messages name it: by its name in `views`, or by its position if
-# it has no name or shares it with another view.
-.metro_view_label <- function(views, i) {
+# it has no name or shares it with another view. `what` says what else is
+# named in this way, such as a DAG.
+.metro_view_label <- function(views, i, what = "View") {
   name <- names(views)[i]
   if (is.null(name) || is.na(name) || !nzchar(name) || sum(names(views) == name, na.rm = TRUE) > 1L)
-    return(sprintf("View %d", i))
-  sprintf("View \"%s\"", name)
+    return(sprintf("%s %d", what, i))
+  sprintf("%s \"%s\"", what, name)
 }
 
 # Check view `i` of `views` before any panel is drawn, naming it in errors.
@@ -224,7 +293,9 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
   # The panels have the same codes, so the figure has one key, with the text
   # of the shared legend and below it. Both take `shared_height`.
   styled <- if (is.null(x$legend_plot)) x$plots[[1L]] else x$legend_plot
-  key <- attr(.metro_prepare_key(x$plots[[1L]], width, ggplot2::theme_get() + styled$theme), "metrodag_key")
+  keyed <- x$plots[[1L]]
+  attr(keyed, "metrodag_codes") <- .metro_comparison_codes(x$plots)
+  key <- attr(.metro_prepare_key(keyed, width, ggplot2::theme_get() + styled$theme), "metrodag_key")
   key_height <- if (is.null(key)) 0 else key$height + 4
   shared_height <- legend_height + key_height
   # The panels share their widths and heights, and the panel with the
@@ -280,7 +351,8 @@ compare_metro_dags <- function(graph, views, ncol = 2L, direction = "right",
     tables[[i]] <- ggplot2::ggplotGrob(spanned)
   }
   # Thin horizontal panels take the height that the page leaves, as a single
-  # plot does. They have the same labels and arrows, so they stay alike.
+  # plot does. They have the same labels and arrows, counting those that the
+  # panel of one of several DAGs leaves out, so they stay alike.
   page_height <- if (is.null(height)) .metro_automatic_height(shared$height) else height
   for (i in seq_along(plots)) {
     filled <- .metro_fill_padding(plots[[i]], tables[[i]], max(1, cell_width - shared$fixed[1L]),
