@@ -47,7 +47,9 @@ test_that("canonical metrics retain their benchmark values", {
   file <- system.file("benchmarks", "metrics.csv", package = "metrodag")
   expect_true(nzchar(file))
   reference <- utils::read.csv(file, stringsAsFactors = FALSE)
-  for (name in c("chain", "fork", "collider", "diamond", "long_edge", "causal", "dense")) {
+  # The last three take longest; CRAN checks the others.
+  for (name in c("chain", "fork", "collider", "diamond",
+      if (!.test_on_cran()) c("long_edge", "causal", "dense"))) {
     actual <- layout_metrics(layout_metro_dag(metrodag_examples(name), direction = "right"))
     stored <- reference[reference$graph == name, names(actual), drop = FALSE]
     rownames(stored) <- NULL

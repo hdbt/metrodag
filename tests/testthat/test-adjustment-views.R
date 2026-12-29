@@ -76,7 +76,7 @@ test_that("contradictory or malformed annotations are rejected", {
 
 test_that("adjustment labels and symbols explain the chosen view", {
   l <- .views_causal()
-  for (style in c("publication", "monochrome", "metro")) {
+  for (style in if (.test_on_cran()) "publication" else c("publication", "monochrome", "metro")) {
     p <- metro_dag(l, exposure = "X", outcome = "Y", adjusted = "C", unobserved = "U",
       labels = c(C = "Socioeconomic background"), style = style)
     expect_equal(p$labels$subtitle, "Adjusted for: Socioeconomic background")
@@ -105,7 +105,7 @@ test_that("annotated plots export with room for their title and legend", {
   p <- metro_dag(metrodag_examples("chain"), exposure = "A", outcome = "D",
     adjusted = "B", estimand = "Illustrative target")
   expect_gt(attr(p, "metrodag_annotation_height"), 0)
-  for (ext in c("png", "pdf")) {
+  for (ext in c("png", if (!.test_on_cran()) "pdf")) {
     file <- tempfile(fileext = paste0(".", ext))
     expect_no_warning(save_metro_dag(file, p, width = 120, dpi = 100))
     expect_gt(file.info(file)$size, 500)

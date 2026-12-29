@@ -242,6 +242,7 @@ test_that("a figure that is fitted exports without a problem and keeps its layou
   # The plot given is not changed, and one that fits is returned as it is.
   expect_identical(p$layers[[2L]]$geom_params, before)
   expect_identical(p$coordinates$ratio, 1)
+  skip_on_cran()
   expect_message(again <- fit_metro_dag(fitted, width = "single"), "^The figure fits as it is: 85 x ")
   expect_identical(nrow(attr(again, "metrodag_fit")), 1L)
   expect_identical(again$layers[[2L]]$geom_params, fitted$layers[[2L]]$geom_params)
@@ -263,6 +264,9 @@ test_that("a comparison is fitted in fewer columns", {
 .test_fit_row <- .test_once(function() layout_metro_dag(cbind(1:9, 2:10)))
 
 test_that("a figure that no setting fits stops with the closest version", {
+  # Every setting is drawn before the search gives up. CRAN checks a figure
+  # that can be fitted, above.
+  skip_on_cran()
   p <- plot_metro_dag(.test_fit_row())
   previous <- ggplot2::last_plot()
   failed <- tryCatch(fit_metro_dag(p, width = 60), error = identity)

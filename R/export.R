@@ -1773,7 +1773,7 @@ makeContent.metrodag_measure_grob <- function(x) {
 #'   it out each time it is drawn, at the size of the viewport it is drawn in.
 #' @family functions to inspect and export figures
 #' @examples
-#' p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y")
+#' p <- metro_dag(metrodag_examples("chain"), exposure = "A", outcome = "D")
 #' g <- as_metro_grob(p)
 #' grid::grid.newpage()
 #' grid::grid.draw(g)

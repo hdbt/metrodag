@@ -37,7 +37,8 @@ test_that("long labels fit exports, large fonts, viewports and comparison panels
   identifier_graph <- igraph::set_vertex_attr(graph, "name", value = token)
   plots <- list(metro_dag(graph, labels = c(A = token)),
     metro_dag(attribute_graph), metro_dag(identifier_graph))
-  for (p in plots) {
+  # CRAN checks one export of one plot.
+  for (p in if (.test_on_cran()) plots[1L] else plots) {
     original <- p$layers[[2L]]$geom_params
     report <- diagnose_metro_dag(p, width = 85, height = 100, device = "svg")
     expect_true(report$ok)
@@ -50,6 +51,7 @@ test_that("long labels fit exports, large fonts, viewports and comparison panels
     expect_true(all(label$right <= 85 / 25.4 * 72 + 0.1))
     expect_identical(p$layers[[2L]]$geom_params, original)
   }
+  skip_on_cran()
   large <- metro_dag(graph, labels = c(A = "WWWWWWWWWW"), label_size = 12)
   expect_no_warning(save_metro_dag(file, large, width = 85, height = 100))
   label <- read_label()

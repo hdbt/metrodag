@@ -202,8 +202,6 @@ test_that("export width presets and EPS output work", {
     expect_warning(save_metro_dag(svg, p, width = "single"), "outlines")
   }
   expect_true(file.exists(svg))
-  report <- diagnose_metro_dag(p, width = "single", device = "svg")
-  expect_equal(unname(report$dimensions[["width"]]), 85, tolerance = 0.05)
   eps <- file.path(directory, "figure.eps")
   if (metrodag:::.metro_cairo_available()) {
     expect_no_warning(save_metro_dag(eps, p, width = "single"))
@@ -212,10 +210,13 @@ test_that("export width presets and EPS output work", {
   }
   expect_true(file.exists(eps))
   expect_true(any(grepl("^%!PS", readLines(eps, n = 2L, warn = FALSE))))
+  # test-export-path-scale-regressions.R writes a TIFF file on CRAN.
+  skip_on_cran()
+  report <- diagnose_metro_dag(p, width = "single", device = "svg")
+  expect_equal(unname(report$dimensions[["width"]]), 85, tolerance = 0.05)
   tiff <- file.path(directory, "figure.tiff")
   expect_no_warning(save_metro_dag(tiff, p, width = "single", dpi = 72))
   expect_true(file.exists(tiff))
-  skip_on_cran()
   expect_true(diagnose_metro_dag(p, width = 85, device = "eps")$ok)
   expect_no_warning(save_metro_dag(tiff, p, width = "single", dpi = 72, compression = "none"))
 })

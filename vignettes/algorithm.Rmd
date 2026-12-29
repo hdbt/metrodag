@@ -13,6 +13,10 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
   dev = if (requireNamespace("svglite", quietly = TRUE)) "svglite" else "png",
   fig.ext = if (requireNamespace("svglite", quietly = TRUE)) "svg" else "png",
   dev.args = list(bg = "white"))
+# CRAN's check runs all the code of this guide, but writes no figure files, to
+# save time.
+if (nzchar(Sys.getenv("_R_CHECK_PACKAGE_NAME_")) && Sys.getenv("NOT_CRAN") != "true")
+  knitr::opts_chunk$set(fig.keep = "none")
 ```
 
 ## Reading this guide

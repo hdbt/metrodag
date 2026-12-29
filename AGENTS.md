@@ -21,7 +21,9 @@ Rscript data-raw/annotated_gallery.R       # regenerate gallery after geometry c
 
 Tests run against the installed package, so reinstall before running them.
 The CRAN test selection is the `cran_tests` list in `tests/testthat.R`; add a
-new test file there only if it is fast and covers a public workflow.
+new test file there only if it is fast and covers a public workflow. Put the
+slow parts of these files after `skip_on_cran()` or behind `.test_on_cran()`:
+CRAN allows a check about ten minutes.
 
 ## Invariants
 
@@ -62,4 +64,5 @@ new test file there only if it is fast and covers a public workflow.
   missing file into a failure. Update these files when the API changes.
 - README links must be absolute URLs: many repository files are excluded from
   the source package by `.Rbuildignore`.
-- Add a bullet to `NEWS.md` for user-visible changes.
+- Add a bullet of one to three sentences to `NEWS.md` for user-visible changes.
+  Put measurements and reasons in `DEVELOPMENT.md`.

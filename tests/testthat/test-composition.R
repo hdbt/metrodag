@@ -56,9 +56,9 @@ test_that("exported compositions keep every panel and stay strict", {
   compositions <- list(a | b, b + a, patchwork::wrap_plots(a, b),
     patchwork::wrap_elements(full = as_metro_grob(a)) + b,
     b + patchwork::wrap_elements(full = as_metro_grob(a)))
-  # CRAN checks one operator composition and one wrapped grob; the other
-  # orders and constructors run in the full suite.
-  if (.test_on_cran()) compositions <- compositions[c(1L, 4L)]
+  # CRAN checks one composition, which wraps a grob; the other orders and
+  # constructors run in the full suite.
+  if (.test_on_cran()) compositions <- compositions[4L]
   for (composed in compositions) {
     # patchwork copies the last plot's class: every panel must still be drawn.
     ggplot2::ggsave(file, composed, width = 9, height = 4)
@@ -80,6 +80,7 @@ test_that("exported compositions keep every panel and stay strict", {
   expect_error(suppressWarnings(save_metro_dag(file, a | dense, width = 30, height = 15)),
     "drawing problems in panels? [12].*(too small|beyond)")
   expect_false(file.exists(file))
+  if (.test_on_cran()) return(invisible())
   report <- diagnose_metro_dag(a | dense, width = 30, height = 15)
   expect_false(report$ok)
   expect_true(all(report$issues$panel[report$issues$severity == "error"] %in% c("1", "2")))
@@ -182,6 +183,7 @@ test_that("a MetroDAG plot added to a printed composition, or drawn from ggplotG
     expect_true("Scatter" %in% texts())
     expect_lt(.svg_arrowheads(file), igraph::ecount(.composition_dense()$graph))
   }
+  if (.test_on_cran()) return(invisible())
   # A table from ggplotGrob(), as gridExtra::grid.arrange() and
   # cowplot::plot_grid() draw it, behaves the same way.
   drawn <- .composition_warned(file, function() grid::grid.draw(ggplot2::ggplotGrob(dense)), 40, 40)
@@ -205,7 +207,6 @@ test_that("a MetroDAG plot added to a printed composition, or drawn from ggplotG
   expect_error(.composition_warned(file, function() print(dense), 40, 40), "drawing problems",
     class = "metrodag_render_error")
   expect_identical(texts(), character())
-  if (.test_on_cran()) return(invisible())
   unlink(file)
   expect_error(save_metro_dag(file, dense + scatter, width = 80, height = 40), "drawing problems",
     class = "metrodag_render_error")

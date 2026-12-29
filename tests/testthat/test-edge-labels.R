@@ -123,11 +123,12 @@ test_that("mistakes in edge_labels are errors that say how to put them right", {
 test_that("text on arrows moves no station, arrow or label", {
   skip_if_not_installed("svglite")
   geometry <- function(drawn) drawn[c("nodes", "routes", "label_boxes", "label_centers")]
-  for (style in c("publication", "metro")) {
+  # CRAN draws one style at one width.
+  for (style in if (.test_on_cran()) "publication" else c("publication", "metro")) {
     plain <- .arrow_text_plot(style = style)
     written <- .arrow_text_plot(style = style, edge_labels = .arrow_text_numbers)
     expect_identical(attr(written, "metrodag_layout"), attr(plain, "metrodag_layout"))
-    for (width in c(160, 70))
+    for (width in if (.test_on_cran()) 160 else c(160, 70))
       expect_identical(geometry(.arrow_text_drawn(written, width)), geometry(.arrow_text_drawn(plain, width)))
   }
   # Without text, the figure is the one drawn without the argument.
@@ -204,7 +205,9 @@ test_that("the line of an arrow stops on both sides of its text", {
   }
   plain <- lines()
   arrowheads <- .svg_arrowheads(file)
-  for (style in list(NULL, list("X->M" = list(width = 1.2), "C->Y" = list(linetype = "dotted")))) {
+  styles <- list(NULL, list("X->M" = list(width = 1.2), "C->Y" = list(linetype = "dotted")))
+  # CRAN draws the arrows of different widths.
+  for (style in if (.test_on_cran()) styles[2L] else styles) {
     drawn <- lines(edge_labels = .arrow_text_numbers, edge_style = style)
     # The line and the background under it are each in two pieces.
     expect_length(drawn, 2L * length(plain))
@@ -219,6 +222,7 @@ test_that("the line of an arrow stops on both sides of its text", {
     for (i in seq_len(nrow(texts))) expect_false(any(points[, 1L] > texts$left[i] - 1 & points[, 1L] < texts$right[i] + 1 &
       points[, 2L] < baseline[i] + 0.5 & points[, 2L] > baseline[i] - 5.5))
   }
+  skip_on_cran()
   # The same call gives the same file.
   first <- readLines(file)
   lines(edge_labels = .arrow_text_numbers, edge_style = style)
@@ -237,6 +241,7 @@ test_that("an export refuses text on an arrow that has no clear place", {
   expect_identical(unlist(error$issues[c("type", "severity", "from", "to")], use.names = FALSE),
     c("edge_label_room", "error", "M", "Y"))
   expect_identical(readLines(file), "existing")
+  skip_on_cran()
   # The text is drawn where it has the most room, and the figure is complete.
   warning <- expect_warning(save_metro_dag(file, crowded, width = 85, on_error = "warn"),
     class = "metrodag_render_warning")
@@ -290,6 +295,7 @@ test_that("fit_metro_dag() finds settings with which every text has room", {
 })
 
 test_that("a legend over the text of an arrow is a legend over the arrow", {
+  skip_on_cran()
   skip_if_not_installed("svglite")
   # The text of B -> C reaches about 5 mm above its line, and the legend begins
   # 2 mm above it.
