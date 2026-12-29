@@ -79,8 +79,8 @@ remotes::install_github("hdbt/metrodag")
 
 This page describes the development version, which also drew the figures.
 Features marked "development version" are not in 0.3.0, the release on CRAN;
-[NEWS](https://github.com/hdbt/metrodag/blob/main/NEWS.md) lists everything that
-has changed since.
+[NEWS](https://github.com/hdbt/metrodag/blob/main/NEWS.md) lists what has
+changed since.
 
 ## Quick Start
 

@@ -29,7 +29,9 @@ Open an issue at <https://github.com/hdbt/metrodag/issues> and include:
    upper bounds, so review that change too.
 5. Before merging, run the CRAN test selection against ggplot2 3.4.4 (see
    below).
-6. Add a bullet to `NEWS.md` and open a pull request.
+6. Add a bullet of one to three sentences to `NEWS.md` that says what users
+   will notice, and open a pull request. Measurements and reasons belong in
+   `DEVELOPMENT.md`.
 
 ## Running the tests
 
