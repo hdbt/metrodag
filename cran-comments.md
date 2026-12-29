@@ -37,9 +37,11 @@ code there, and the built vignettes in the tarball have all their figures.
   `R CMD check --as-cran` on the built tarball, with the remote CRAN incoming
   checks and the PDF manual: [n errors | n warnings | n notes]. ggdag and
   tidygraph are not installed there, so the check ran with
-  `_R_CHECK_FORCE_SUGGESTS_=false` and their tests skip. The full
-  regression suite with `NOT_CRAN=true`: [n failures].
-* GitHub Actions, on the release commit: [results]
+  `_R_CHECK_FORCE_SUGGESTS_=false` and their tests skip.
+* GitHub Actions, on the release commit: every job passed with
+  0 errors | 0 warnings. R 4.1 gave 1 note (suggested packages deliberately
+  not installed); the other jobs gave no notes. [These are the results of
+  2026-12-29. Run the jobs again on the day of submission.]
   * `R CMD check --as-cran` with the full regression suite (`NOT_CRAN=true`):
     Ubuntu latest with R release, and with R oldrel-1, ggplot2 3.4.4 and
     patchwork 1.2.0; Windows latest and macOS latest (arm64, with XQuartz)

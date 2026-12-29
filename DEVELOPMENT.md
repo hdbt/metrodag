@@ -88,9 +88,10 @@ built vignettes and the canonical metrics used by a regression test.
 
 CRAN allows a check about ten minutes. Its Windows machine took 324 s for 0.3.0,
 2.25 times as long as the R-devel job on GitHub (144 s), so keep that job below
-about 220 s. Its log gives the time of each step, first the processor time and
-then the elapsed time, as in `checking tests ... [82s/41s]`. Three things keep
-the check short:
+about 220 s. GitHub's machines differ: the same code took 184 s in one run and
+216 s in the next. The job's log gives the time of each step, first the
+processor time and then the elapsed time, as in `checking tests ... [82s/41s]`.
+Three things keep the check short:
 
 - The test files that CRAN runs leave out their slow parts there, with
   `skip_on_cran()` or `.test_on_cran()`. GitHub runs these parts.
@@ -129,7 +130,9 @@ The next release is 0.4.0, on the branch `release-0.4.0`. CRAN asks for at most
 one update every one to two months, so it can go out from about 19 January 2027.
 0.3.1 was prepared but never released: its fixes are on `main` and go out with
 0.4.0, so `NEWS.md` has no section for it. The development version stays
-0.3.1.9000 until then.
+0.3.1.9000 until then. Step 1 below was done on 2026-12-29. If `main` changes
+before the submission, merge it into the release branch and repeat step 1 for
+what it adds.
 
 1. On the release branch, set the same version in `DESCRIPTION`, `NEWS.md`,
    `CITATION.cff` and the README citation, and give both citations the title in
@@ -160,10 +163,10 @@ one update every one to two months, so it can go out from about 19 January 2027.
 
 CRAN published 0.3.0, the first release, on 2026-12-19. Its CRAN DOI,
 `10.32614/CRAN.package.metrodag`, resolved at doi.org from 2026-12-20, a day
-after publication. `inst/CITATION`, `CITATION.cff` and the README citation
-give it, with the CRAN page as the citation's URL. The package was retitled
-after 0.3.0, so `CITATION.cff` and the README cite 0.3.0 under the title that it
-has on CRAN and in the DOI record.
+after publication. `inst/CITATION`, `CITATION.cff` and the README citation give
+it, with the CRAN page as the citation's URL. The package was retitled after
+0.3.0, so CRAN's page and the DOI record have the earlier title until CRAN
+publishes 0.4.0.
 
 ## 2026-12-29 — a shorter check and a changelog for users
 
@@ -190,11 +193,12 @@ measured on the Windows machine used here:
   units had no such build. 91 exports, 31 printed figures and 91 reports of
   `diagnose_metro_dag()` are the same as before, warnings included.
 
-The job should then take about 190 s, and CRAN's Windows machine about seven
-minutes. Two ideas were dropped. Storing layouts during the tests would save a
-sixth of their time, but two files test what happens while a layout is computed.
-`checking R code for possible problems` takes 30 s on GitHub, but its time is
-spread evenly over 579 functions.
+The job now takes 184 s, or 216 s when GitHub gives it a slower machine, so
+CRAN's Windows machine should need seven to eight minutes. Two ideas were
+dropped. Storing layouts during the tests would save a sixth of their time, but
+two files test what happens while a layout is computed. `checking R code for
+possible problems` takes 30 s on GitHub, but its time is spread evenly over 579
+functions.
 
 `NEWS.md` had grown to 8,400 words on the changes since 0.3.0, most of them
 measurements and reasons. It now says in 1,300 words what users will notice. The

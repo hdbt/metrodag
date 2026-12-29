@@ -56,8 +56,7 @@ journal column width. The page runs the CRAN release of metrodag.
 - **Styles**: restrained publication, monochrome and colourful metro presets,
   customised with `metro_style()` and per-arrow `edge_style`
 - **Text on Arrows**: `edge_labels` writes path coefficients, or any other text,
-  on the arrows and keeps it clear of the rest of the drawing (development
-  version)
+  on the arrows and keeps it clear of the rest of the drawing
 - **Composition**: `as_metro_grob()` combines figures with other plots, for
   example in patchwork layouts
 
@@ -282,9 +281,9 @@ vapply(assumptions$plots, function(p) check_metro_adjustment(p, adjusted = "C")$
 
 ## Long labels in a narrow figure
 
-In a single journal column, long labels can run into arrows. In the development
-version, `codes = TRUE` draws a short code at each station instead and lists the
-labels in a key below the drawing. The layout stays the same:
+In a single journal column, long labels can run into arrows. Add `codes = TRUE`
+to draw a short code at each station instead and list the labels in a key below
+the drawing. The layout stays the same:
 
 <img src="https://raw.githubusercontent.com/hdbt/metrodag/main/pkgdown/assets/views/labels-and-codes.svg" width="100%" alt="One DAG of alcohol use and coronary events drawn twice at 85 mm. Left, with labels at the stations: the label Systolic BP rise meets an arrow. Right, with codes = TRUE: one letter stands at each station, no text meets an arrow, and a key below the legend gives the label of each letter." />
 
