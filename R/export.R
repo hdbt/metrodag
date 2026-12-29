@@ -594,6 +594,13 @@
   any(vapply(boxes, function(i) identical(unlist(table$layout[i, cell]), panel), logical(1)))
 }
 
+# Whether the gtable `table` of a plot draws an axis left or right of the panel.
+# The column of an axis that is not drawn can be a tiny fraction wider than 0.
+.metro_axis_beside <- function(table) {
+  columns <- table$layout$l[grepl("^axis-[lr]", table$layout$name)]
+  any(grid::convertWidth(table$widths[columns], "mm", valueOnly = TRUE) > 1e-6)
+}
+
 # `plot` with `spare` mm more height, in a panel `panel` mm wide.
 .metro_fill_padding <- function(plot, table, panel, spare) {
   side <- .metro_side_padding(plot)
@@ -854,7 +861,10 @@
   padded <- .metro_fit_padding(plot, built, table, width)
   if (!identical(padded, plot)) {
     plot <- padded
-    table <- ggplot2::ggplotGrob(plot)
+    # Only the widths and the legends of this gtable are used below, and the
+    # room above and below the drawing changes neither, unless an axis is
+    # drawn beside it: its labels can then be wider or narrower.
+    if (.metro_axis_beside(table)) table <- ggplot2::ggplotGrob(plot)
   }
   if (key) {
     plot <- .metro_prepare_key(plot, width, theme, table)
