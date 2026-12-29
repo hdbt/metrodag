@@ -1,6 +1,6 @@
 # The release year: CRAN's publication date, else the DESCRIPTION date, else
 # the year this version was released (never the current date).
-year <- c(meta[["Date/Publication"]], meta[["Date"]], "2026")[[1L]]
+year <- c(meta[["Date/Publication"]], meta[["Date"]], "2027")[[1L]]
 year <- substr(year, 1L, 4L)
 
 bibentry(

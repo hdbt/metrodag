@@ -1,4 +1,4 @@
-# metrodag (development version)
+# metrodag 0.4.0
 
 This version fits figures to a journal column, writes text on arrows, compares
 different DAGs on one layout, reads DAGitty model code, and says why an

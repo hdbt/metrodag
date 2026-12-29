@@ -33,7 +33,7 @@ journal column width. The page runs the CRAN release of metrodag.
 
 - **One-call Workflow**: `metro_dag()` lays out, annotates and draws a DAG from
   an igraph, tidygraph, dagitty or ggdag object, an edge matrix, a `from`/`to`
-  data frame or DAGitty model code (development version)
+  data frame or DAGitty model code
 - **Deterministic Layout**: `layout_metro_dag()` gives the same drawing for the
   same graph on every platform, with octilinear routes, bounded refinement
   passes and optional constraints: `rank` for temporal order, and `align` for a
@@ -42,18 +42,17 @@ journal column width. The page runs the CRAN release of metrodag.
   at journal column widths (`"single"`, `"1.5"`, `"double"`), with automatic
   height and text measured on the export device
 - **Narrow Columns**: `fit_metro_dag()` finds settings with which a figure
-  fits a column width, without changing its layout (development version)
+  fits a column width, without changing its layout
 - **Fixed Geometry, Several Analyses**: reuse one layout across exposures,
   outcomes and adjustment sets; `compare_metro_dags()` aligns the views in
   panels of equal physical size with a single legend, and draws DAGs with
-  different assumptions on one shared layout (development version)
+  different assumptions on one shared layout
 - **Readability Diagnostics**: `diagnose_metro_dag()` reports station, arrow
   and label conflicts at the printed size and format; `layout_metrics()` and
   `count_crossings()` quantify the drawing
 - **Causal Checks**: with the optional dagitty package,
   `check_metro_adjustment()` tests a total-effect adjustment set and, if it
-  fails, says why (development version), and `highlight_paths()` emphasises the
-  paths it leaves open
+  fails, says why, and `highlight_paths()` emphasises the paths it leaves open
 - **Styles**: restrained publication, monochrome and colourful metro presets,
   customised with `metro_style()` and per-arrow `edge_style`
 - **Text on Arrows**: `edge_labels` writes path coefficients, or any other text,
@@ -77,10 +76,8 @@ or the development version from GitHub:
 remotes::install_github("hdbt/metrodag")
 ```
 
-This page describes the development version, which also drew the figures.
-Features marked "development version" are not in 0.3.0, the release on CRAN;
 [NEWS](https://github.com/hdbt/metrodag/blob/main/NEWS.md) lists what has
-changed since.
+changed since 0.3.0.
 
 ## Quick Start
 
@@ -126,22 +123,21 @@ their outgoing arrows are dashed.
   `ggplot2::labs()` still work.
 - **Text is measured on the output device.** `ggplot2::ggsave()` works, but
   `save_metro_dag()` adds journal column widths and automatic height, and
-  refuses to write a figure that cannot fit every arrow and station. The
-  development version also refuses one whose text runs off the page, or that
-  has a label or an arrow at the wrong station, characters that the font lacks
-  or a legend over the drawing. Check the figure with `diagnose_metro_dag()` at
-  its final width and format.
+  refuses to write a figure that cannot fit every arrow and station, whose text
+  runs off the page, or that has a label or an arrow at the wrong station,
+  characters that the font lacks or a legend over the drawing. Check the figure
+  with `diagnose_metro_dag()` at its final width and format.
 
 ## Main Functions
 
 ### `metro_dag()`
 Draws a DAG with publication defaults in one call. It accepts an igraph
 (including tidygraph), a dagitty or ggdag DAG, a two-column edge matrix, a data
-frame with `from` and `to` columns, or a previously computed layout. The
-development version also takes DAGitty model code as text and reads it without
-the dagitty package. Roles, display labels, estimand titles, node groups and
-arrow styles are annotations on top of the layout; the graph and its geometry
-are never modified by them.
+frame with `from` and `to` columns, or a previously computed layout. It also
+takes DAGitty model code as text and reads it without the dagitty package.
+Roles, display labels, estimand titles, node groups and arrow styles are
+annotations on top of the layout; the graph and its geometry are never modified
+by them.
 
 ### `metro_graph()` and `metro_graph_from_adjacency()`
 Build a graph from explicit node and edge tables (keeping isolated variables
@@ -155,18 +151,17 @@ for trying the package and writing reproducible examples.
 ### `layout_metro_dag()` and `plot_metro_dag()`
 Compute the layout and draw it as separate steps. Long edges are expanded into
 private waypoints before crossing reduction, routes use vertical and 45-degree
-segments that avoid unrelated nodes, and final passes remove bends and, in the
-development version, crossings that the arrows do not need. `rank` fixes
-temporal order, `align` draws the main effect as one straight line or keeps
-repeated measures on one row, and `direction` rotates the drawing. After you
-edit a graph, `like` keeps the new drawing the same way up as the earlier one
-(development version).
+segments that avoid unrelated nodes, and final passes remove bends and crossings
+that the arrows do not need. `rank` fixes temporal order, `align` draws the main
+effect as one straight line or keeps repeated measures on one row, and
+`direction` rotates the drawing. After you edit a graph, `like` keeps the new
+drawing the same way up as the earlier one.
 
 ### `compare_metro_dags()`
 Computes one layout and shows several analysis views of the same causal graph
 in aligned panels with equal physical sizes and a single role legend. Given a
 list of DAGs, it draws each in a panel on a layout that they share, so that only
-the variables and arrows in which they differ change (development version).
+the variables and arrows in which they differ change.
 
 ### `save_metro_dag()`
 Exports a figure at publication dimensions. PDF, SVG and EPS are vector
@@ -180,18 +175,18 @@ conflicts, including geometry outside the visible figure. Diagnose on the
 device you export to: text is measured on that device.
 
 ### `fit_metro_dag()`
-Finds settings with which a figure fits a column width (development version). It
-draws the rows further apart, then sets the labels in 7 pt type, then replaces
-them with codes and a key, and stops at the first version that exports without
-a problem. If none does because the arrows lack room, the error names a width
-at which the figure fits. The layout stays the same.
+Finds settings with which a figure fits a column width. It draws the rows
+further apart, then sets the labels in 7 pt type, then replaces them with codes
+and a key, and stops at the first version that exports without a problem. If
+none does because the arrows lack room, the error names a width at which the
+figure fits. The layout stays the same.
 
 ### `check_metro_adjustment()` and `highlight_paths()`
 With the optional dagitty package, check whether the chosen set meets the
 adjustment criterion for a total effect under the assumed graph, and emphasise
 the paths between exposure and outcome that remain open. If the set fails, the
-development version names the variables that should not be in it and the paths
-that it leaves open. Plotting never runs these checks implicitly.
+check names the variables that should not be in it and the paths that it leaves
+open. Plotting never runs these checks implicitly.
 
 ### `metro_style()`
 Defines colours, arrowheads, station sizing and legend text. Start from the
@@ -242,7 +237,7 @@ check_metro_adjustment(total)
 #> Meets DAGitty's adjustment criterion: TRUE
 ```
 
-If a set fails, the development version says why. Adjusting for the tar deposit
+If a set fails, the check says why. Adjusting for the tar deposit
 `M` in place of `S` blocks the causal path and leaves the backdoor path through
 `S` open:
 
@@ -259,7 +254,7 @@ check_metro_adjustment(total, adjusted = c("C", "M"))
 
 ## Several DAGs, one layout
 
-If the assumptions are in doubt, compare DAGs instead (development version).
+If the assumptions are in doubt, compare DAGs instead.
 Given a list of them, `compare_metro_dags()` draws each in a panel on a layout
 that they share. Suppose it is not known whether the hazards `S` affect smoking.
 The two DAGs differ in one arrow, and each panel shows the adjustment set that
@@ -303,9 +298,9 @@ The codes are the node names if these are short, and numbers otherwise; give
 your own with `codes = c(X = "PA")`. The help page `?metro_dag` describes
 `codes` and `row_spacing`.
 
-`fit_metro_dag()` finds such settings for you (development version). It draws
-the figure with one setting after another, codes last, returns the first version
-that fits, and says which settings it used:
+`fit_metro_dag()` finds such settings for you. It draws the figure with one
+setting after another, codes last, returns the first version that fits, and says
+which settings it used:
 
 ```r
 fitted <- fit_metro_dag(total, width = "single")
@@ -318,7 +313,7 @@ save_metro_dag("fitted.pdf", fitted, width = "single")
 |:---|:---|
 | Different orientation | `direction = "down"`, `"up"`, or `"left"` |
 | Mirror the drawing top to bottom, keeping its padding | `p + ggplot2::scale_y_reverse(expand = ggplot2::layer_scales(p)$y$expand)` |
-| Keep the drawing the same way up after editing the graph (development version) | `metro_dag(edited_graph, like = p)` |
+| Keep the drawing the same way up after editing the graph | `metro_dag(edited_graph, like = p)` |
 | Shorter display names | `labels = c(node_name = "Display name")` |
 | Preserve manual line breaks | `label_wrap = NULL` |
 | Black and white | `style = "monochrome"` |
@@ -326,23 +321,23 @@ save_metro_dag("fitted.pdf", fitted, width = "single")
 | Your own colours, arrowheads or legend text | `style = metro_style(exposure_fill = "#1B9E77", legend_labels = c(exposure = "Treatment"))` |
 | Dashed or emphasised arrows | `edge_style = list("U->X" = list(linetype = "dotted"), "X->M" = list(width = 0.8))` |
 | Explain an arrow convention in the legend | `edge_legend = c(dotted = "Assumed, uncertain")` |
-| Write path coefficients or other text on the arrows (development version) | `edge_labels = c("X->M" = "0.42", "M->Y" = "0.31")` |
+| Write path coefficients or other text on the arrows | `edge_labels = c("X->M" = "0.42", "M->Y" = "0.31")` |
 | Mark selection (e.g. hospital admission) | `selected = "P"` |
-| Draw model code from dagitty.net (development version) | `metro_dag('dag { X [exposure]; X -> Y }')`, or `metro_dag(readLines("model.txt"))` for a file |
+| Draw model code from dagitty.net | `metro_dag('dag { X [exposure]; X -> Y }')`, or `metro_dag(readLines("model.txt"))` for a file |
 | Draw DAGitty `A <-> B` arcs | `metro_dag(dag, bidirected = "latent")` |
 | Emphasise paths left open by the adjustment set | `highlight_paths(p, paths = "biasing")` |
 | Outcome distinct from exposure without colour | `metro_style(outcome_marker = "ring")` (default in monochrome) |
 | Match the manuscript font | `family = "serif"` or an installed font family |
 | Nudge one label by 2 mm upwards | `label_nudge = list(C = c(0, 2))` |
 | Specify temporal ranks | `rank = c(A = 0, B = 1, C = 2)` |
-| Draw the main effect as one straight line | `align = list(c("X", "Y"))`, or `align = c("X", "Y")` in the development version |
+| Draw the main effect as one straight line | `align = c("X", "Y")` |
 | Keep repeated measures on one row | `align = list(c("X1", "X2", "X3"))` |
 | Name the ranks, such as survey waves | `rank_labels = c("Baseline", "Wave 1", "Wave 2")` |
 | Distinguish display categories | `node_groups = list("Socioeconomic factors" = "C")` |
 | Single- or double-column figure | `save_metro_dag("dag.pdf", p, width = "single")` or `"double"` |
-| Settings with which a figure fits a column (development version) | `fit_metro_dag(p, width = "single")` |
-| Room for labels in a narrow figure | `label_size = 2.5` for 7 pt text, and `row_spacing = 1.5` (development version) |
-| Short codes at the stations, with their labels in a key (development version) | `codes = TRUE`, or your own as `codes = c(X = "PA")` |
+| Settings with which a figure fits a column | `fit_metro_dag(p, width = "single")` |
+| Room for labels in a narrow figure | `label_size = 2.5` for 7 pt text, and `row_spacing = 1.5` |
+| Short codes at the stations, with their labels in a key | `codes = TRUE`, or your own as `codes = c(X = "PA")` |
 | Vector output for a journal | `.pdf`, `.svg`, or `.eps` filename |
 | Add a title or caption | `p + ggplot2::labs(title = "...", caption = "...")` |
 | Combine with other plots | `patchwork::wrap_elements(full = as_metro_grob(p))` |
@@ -365,10 +360,9 @@ their edges, labels and roles stay fixed across releases:
 5. [Obesity, hospital admission and heart failure](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/figures/annotated_05_obesity_admission.png)
 6. [Blood pressure and creatinine across three waves](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/figures/annotated_06_longitudinal.png)
 
-The next release adds a gallery of them to the documentation site. Until then,
-the [source of the gallery](https://github.com/hdbt/metrodag/blob/main/vignettes/articles/gallery.Rmd)
-has the code that draws each DAG and checks its adjustment set. Regenerate the
-images with `Rscript data-raw/annotated_gallery.R`.
+The [gallery](https://hdbt.github.io/metrodag/articles/gallery.html) on the
+documentation site has the code that draws each DAG and checks its adjustment
+set. Regenerate the images with `Rscript data-raw/annotated_gallery.R`.
 
 [![DAG of statin therapy and vascular events, drawn from left to right: a longer mediation chain with healthy-user confounding. Exposure: Statin therapy given. Outcome: Vascular events. Adjusted: Household income, Comorbidity profile and Age at baseline visit. Unobserved: Health consciousness.](https://raw.githubusercontent.com/hdbt/metrodag/main/inst/benchmarks/figures/annotated_04_statin_events.png)](https://github.com/hdbt/metrodag/blob/main/inst/benchmarks/figures/annotated_04_statin_events.png)
 
@@ -389,9 +383,9 @@ The rendered guides and function reference are on the
 | [Variables and analysis views](https://hdbt.github.io/metrodag/articles/analysis-views.html) | Observability, adjustment, custom groups and research targets; compare analyses and run DAGitty checks |
 | [Publication figures](https://hdbt.github.io/metrodag/articles/publication.html) | Styles, fonts, labels, temporal ranks, alignment, and output dimensions |
 | [Recipes for common causal structures](https://hdbt.github.io/metrodag/articles/recipes.html) | Confounding and mediation, M-bias, instruments, selection bias, measurement error and treatment-confounder feedback, each with explicit roles |
-| [Gallery of annotated DAGs](https://github.com/hdbt/metrodag/blob/main/vignettes/articles/gallery.Rmd) (source, until the next release) | Six larger health-research DAGs with the code that draws them, and whether each adjustment set drawn meets the adjustment criterion |
+| [Gallery of annotated DAGs](https://hdbt.github.io/metrodag/articles/gallery.html) | Six larger health-research DAGs with the code that draws them, and whether each adjustment set drawn meets the adjustment criterion |
 | [Coming from ggdag or dagitty](https://hdbt.github.io/metrodag/articles/coming-from-ggdag.html) | Familiar ggdag and dagitty calls in metrodag, drawing each adjustment set you choose, and reporting a DAG |
-| [Frequently asked questions](https://github.com/hdbt/metrodag/blob/main/vignettes/articles/faq.Rmd) (source, until the next release) | Fonts, speed, drafting with `on_error`, and sizing figures in R Markdown and Quarto |
+| [Frequently asked questions](https://hdbt.github.io/metrodag/articles/faq.html) | Fonts, speed, drafting with `on_error`, and sizing figures in R Markdown and Quarto |
 | [Algorithm and constraints](https://hdbt.github.io/metrodag/articles/algorithm.html) | How the layout heuristic works and where it stops |
 
 Locally, install with `build_vignettes = TRUE` and run:
@@ -411,13 +405,12 @@ browseVignettes("metrodag")
 
 **Optional:**
 
-- dagitty - for dagitty objects, adjustment checks and path highlighting (the
-  development version reads DAGitty model code without it)
+- dagitty - for dagitty objects, adjustment checks and path highlighting
+  (metrodag reads DAGitty model code without it)
 - ggdag (>= 0.2.13) - for ggdag `tidy_dagitty` input
 - tidygraph - for tidygraph input
 - svglite - for SVG export
 - systemfonts - for a warning when a font `family` is not installed
-  (development version)
 - patchwork - for composing figures with other plots
 - knitr, rmarkdown - for building vignettes
 - testthat (>= 3.1.7), rlang - for the test suite
@@ -450,21 +443,20 @@ file for details.
 
 ## Citation
 
-If you use this package in your research, please cite the CRAN release, which
-has an earlier title:
+If you use this package in your research, please cite the CRAN release:
 
 ```text
-Bulut H (2026). metrodag: Monotone Schematic Layouts for Directed Acyclic Graphs. doi:10.32614/CRAN.package.metrodag, R package version 0.3.0, https://CRAN.R-project.org/package=metrodag.
+Bulut H (2027). metrodag: Publication-Ready Causal Diagrams in a Metro-Map Style. doi:10.32614/CRAN.package.metrodag, R package version 0.4.0, https://CRAN.R-project.org/package=metrodag.
 ```
 
 A BibTeX entry for LaTeX users is:
 
 ```bibtex
-@Manual{Bulut2026metrodag,
-  title  = {metrodag: Monotone Schematic Layouts for Directed Acyclic Graphs},
+@Manual{Bulut2027metrodag,
+  title  = {metrodag: Publication-Ready Causal Diagrams in a Metro-Map Style},
   author = {Hamid Bulut},
-  year   = {2026},
-  note   = {R package version 0.3.0},
+  year   = {2027},
+  note   = {R package version 0.4.0},
   doi    = {10.32614/CRAN.package.metrodag},
   url    = {https://CRAN.R-project.org/package=metrodag}
 }

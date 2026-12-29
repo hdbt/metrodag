@@ -1,8 +1,7 @@
 cff-version: 1.2.0
 message: "If you use metrodag in your research, please cite the software."
 type: software
-# The title of 0.3.0 on CRAN; DESCRIPTION has that of the next release.
-title: "metrodag: Monotone Schematic Layouts for Directed Acyclic Graphs"
+title: "metrodag: Publication-Ready Causal Diagrams in a Metro-Map Style"
 abstract: >-
   Publication-oriented causal DAG figures in R. A deterministic layered layout
   places variables and routes arrows along vertical and diagonal tracks in a
@@ -13,8 +12,8 @@ authors:
   - given-names: Hamid
     family-names: Bulut
     email: me@hamidbulut.com
-version: 0.3.0
-date-released: 2026-12-19
+version: 0.4.0
+date-released: 2027-01-19  # [the day on which CRAN accepts it]
 doi: 10.32614/CRAN.package.metrodag
 license: MIT
 repository-artifact: "https://CRAN.R-project.org/package=metrodag"
