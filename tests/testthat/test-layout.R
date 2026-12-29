@@ -20,7 +20,7 @@ test_that("canonical layouts preserve graph structure", {
 })
 
 test_that("layout is deterministic", {
-  g <- metrodag_examples("causal")
+  g <- metrodag_examples(if (.test_on_cran()) "diamond" else "causal")
   first <- layout_metro_dag(direction = "down", g)
   second <- layout_metro_dag(direction = "down", g)
   expect_identical(first$nodes, second$nodes)
@@ -44,6 +44,8 @@ test_that("directions rotate monotonic geometry", {
   aligned <- list(rank = c(A = 0, B = 1, C = 1, D = 2), align = list(c("A", "B", "D")))
   cases <- list(list(g), list(packed), c(list(metrodag_examples("chain")), ranked),
     c(list(metrodag_examples("diamond")), aligned))
+  # CRAN checks the last; test-components.R checks a packed graph there.
+  if (.test_on_cran()) cases <- cases[4L]
   # Where the canonical (down) coordinates go in each direction.
   turned <- list(down = function(x, y) cbind(x, y), up = function(x, y) cbind(x, -y),
     right = function(x, y) cbind(-y, x), left = function(x, y) cbind(y, x))

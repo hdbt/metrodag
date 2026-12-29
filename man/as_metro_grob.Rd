@@ -54,7 +54,7 @@ the figure is shown, as the knitr chunk option \code{fig.alt} or as
 \code{shiny::renderPlot(..., alt = )}.
 }
 \examples{
-p <- metro_dag(metrodag_examples("causal"), exposure = "X", outcome = "Y")
+p <- metro_dag(metrodag_examples("chain"), exposure = "A", outcome = "D")
 g <- as_metro_grob(p)
 grid::grid.newpage()
 grid::grid.draw(g)

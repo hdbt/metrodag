@@ -159,7 +159,7 @@ test_that("equivalent explicit inputs keep geometry, roles and labels in every d
   # checks the rotation); stations and labels are placed per direction.
   layouts <- lapply(list(reference = .compat_reference(), g = g, shuffled = shuffled,
     adjacent = adjacent), .test_layouts_by_direction)
-  for (direction in c("down", "up", "right", "left")) {
+  for (direction in if (.test_on_cran()) "right" else c("down", "up", "right", "left")) {
     reference <- metro_dag(layouts$reference[[direction]])
     for (input in layouts[c("g", "shuffled")]) {
       p <- metro_dag(input[[direction]])
@@ -179,7 +179,9 @@ test_that("table and adjacency exports keep every causal arrow and isolated stat
   graph <- metro_graph(tables$nodes, tables$edges)
   a <- matrix(0, 5, 5, dimnames = list(tables$nodes$name, tables$nodes$name))
   a[cbind(match(tables$edges$from, rownames(a)), match(tables$edges$to, colnames(a)))] <- 1
-  for (input in list(graph, metro_graph_from_adjacency(a[, 5:1]))) {
+  inputs <- list(graph, metro_graph_from_adjacency(a[, 5:1]))
+  # CRAN exports the adjacency matrix; other tests there export tables.
+  for (input in if (.test_on_cran()) inputs[2L] else inputs) {
     p <- metro_dag(input, exposure = "X", outcome = "Y", adjusted = "C", unobserved = "U",
       labels = stats::setNames(tables$nodes$label, tables$nodes$name))
     path <- tempfile(fileext = ".svg"); on.exit(unlink(path), add = TRUE)

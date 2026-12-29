@@ -4,7 +4,8 @@ test_that("component packing preserves original graph identities and endpoints",
   g <- igraph::disjoint_union(first, second, igraph::make_empty_graph(5, directed = TRUE))
   igraph::V(g)$name <- paste0("n", seq_len(igraph::vcount(g)))
   layouts <- .test_layouts_by_direction(g)
-  for (direction in c("down", "up", "right", "left")) {
+  # CRAN checks one direction.
+  for (direction in if (.test_on_cran()) "right" else c("down", "up", "right", "left")) {
     l <- layouts[[direction]]
     expect_true(l$parameters$component_packing)
     expect_identical(l$graph, g)
@@ -30,6 +31,11 @@ test_that("isolates pack compactly while explicit ranks remain aligned", {
   expect_gt(length(unique(l$nodes$x)), 1L)
   expect_gt(length(unique(l$nodes$y)), 1L)
   expect_equal(nrow(unique(l$nodes[, c("x", "y")])), 30L)
+  aligned <- layout_metro_dag(direction = "down", g, rank = rep(0, 30))
+  expect_false(aligned$parameters$component_packing)
+  expect_length(unique(aligned$nodes$y), 1L)
+  # Placing thirty labels takes longest: CRAN checks only the layouts.
+  skip_on_cran()
   # Thirty stations fit at single-column width, but the rows are about 7 mm
   # apart, which leaves interior labels no room beside their own station;
   # diagnostics say so rather than calling the figure clean. Which problems
@@ -47,7 +53,4 @@ test_that("isolates pack compactly while explicit ranks remain aligned", {
   expect_true(r$ok)
   expect_false(any(r$issues$type %in% c("label_station", "label_bounds")))
   expect_true(diagnose_metro_dag(l, width = 180)$ok)
-  aligned <- layout_metro_dag(direction = "down", g, rank = rep(0, 30))
-  expect_false(aligned$parameters$component_packing)
-  expect_length(unique(aligned$nodes$y), 1L)
 })

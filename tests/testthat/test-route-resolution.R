@@ -119,6 +119,8 @@ test_that("resolution refinement is bounded and deterministic across reordered i
 })
 
 test_that("the public final refinement preserves fixed ranks, alignment and all rotations", {
+  # test-layout.R checks ranks, alignment and rotations on CRAN, in a smaller graph.
+  skip_on_cran()
   graph <- igraph::graph_from_edgelist(matrix(strsplit(
     "A B A C A D B D B E C E D F E F", " ")[[1L]], ncol = 2L, byrow = TRUE))
   ranks <- c(A = 0, B = 1, C = 1, D = 2, E = 2, F = 3)
@@ -150,6 +152,7 @@ test_that("the half-grid budget covers DAGitty's Sebastiani example", {
 })
 
 test_that("the straight-track attempt has its own, smaller work bound", {
+  skip_on_cran()
   # It roughly doubles the half-grid pass, so drawings between its bound and
   # the pass's own budget get the plain search only.
   old <- options(metrodag.control = list(stages = c(half_grid = FALSE)))

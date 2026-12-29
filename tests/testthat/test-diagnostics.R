@@ -30,12 +30,6 @@ test_that("station clearance respects circles, squares and outlines", {
 })
 
 test_that("diagnostics collect all short edges and comparison panel identities", {
-  p <- metro_dag(cbind(1:17, 2:18), labels = FALSE)
-  r <- diagnose_metro_dag(p, width = 85)
-  expect_false(r$ok)
-  edges <- r$issues[r$issues$type == "edge_short", ]
-  expect_equal(nrow(edges), 17L)
-  expect_setequal(paste(edges$from, edges$to), paste(1:17, 2:18))
   co <- compare_metro_dags(metrodag_examples("chain"), list(list(), list()), labels = FALSE)
   expect_no_warning(r <- diagnose_metro_dag(co, width = 50, height = 45))
   expect_false(r$ok)
@@ -43,6 +37,14 @@ test_that("diagnostics collect all short edges and comparison panel identities",
   expect_setequal(r$panels$panel, c("1", "2"))
   expect_true(all(vapply(co$plots, function(p)
     is.null(p$layers[[2L]]$geom_params$config$diagnostic_state), logical(1))))
+  # CRAN checks the comparison, whose graph is smaller.
+  skip_on_cran()
+  p <- metro_dag(cbind(1:17, 2:18), labels = FALSE)
+  r <- diagnose_metro_dag(p, width = 85)
+  expect_false(r$ok)
+  edges <- r$issues[r$issues$type == "edge_short", ]
+  expect_equal(nrow(edges), 17L)
+  expect_setequal(paste(edges$from, edges$to), paste(1:17, 2:18))
 })
 
 test_that("diagnostics report warning identities and leave last_plot unchanged", {
@@ -56,15 +58,18 @@ test_that("diagnostics report warning identities and leave last_plot unchanged",
   expect_true(r$ok)
   expect_true(any(r$issues$type == "label_bounds" & r$issues$node == "Y"))
   expect_identical(ggplot2::last_plot(), previous)
+  expect_error(diagnose_metro_dag(p, width = 0), "positive")
+  expect_error(diagnose_metro_dag(p, device = "unknown"), "device")
+  skip_on_cran()
   expect_no_warning(diagnose_metro_dag(layout_metro_dag(direction = "down", metrodag_examples("chain")), width = 85))
   expect_identical(ggplot2::last_plot(), previous)
   expect_no_warning(r <- diagnose_metro_dag(metro_dag(metrodag_examples("chain")), width = 8.5, units = "cm", scale = 2))
   expect_equal(unname(r$dimensions["width"]), 170, tolerance = 0.5)
-  expect_error(diagnose_metro_dag(p, width = 0), "positive")
-  expect_error(diagnose_metro_dag(p, device = "unknown"), "device")
 })
 
 test_that("diagnostics print their state, size advice and issues", {
+  # testthat compares no snapshots on CRAN.
+  skip_on_cran()
   # Without labels or a legend the issues do not depend on fonts. The device
   # size and the size advice can differ between devices, so they are masked.
   p <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE)

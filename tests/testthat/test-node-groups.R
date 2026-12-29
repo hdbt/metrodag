@@ -94,7 +94,8 @@ test_that("numbering and styling are deterministic across equivalent reordered i
     vertices = data.frame(name = rev(igraph::V(graph)$name)), directed = TRUE)
   groups <- list(Zulu = c("D", "C"), Alpha = c("B", "A"))
   canonical <- list(Alpha = c("A", "B"), Zulu = c("C", "D"))
-  for (direction in c("right", "down", "left", "up")) {
+  # CRAN checks one direction.
+  for (direction in if (.test_on_cran()) "right" else c("right", "down", "left", "up")) {
     a <- metro_dag(graph, direction = direction, node_groups = groups)
     b <- metro_dag(reverse, direction = direction, node_groups = canonical)
     normalize <- function(p) {
@@ -105,8 +106,6 @@ test_that("numbering and styling are deterministic across equivalent reordered i
     expect_identical(normalize(a), normalize(b))
     expect_identical(attr(a, "metrodag_node_groups"), attr(b, "metrodag_node_groups"))
     expect_equal(attr(a, "metrodag_legend_labels"), attr(b, "metrodag_legend_labels"))
-    # Drawing every direction is part of the full suite; CRAN draws one.
-    if (.test_on_cran() && direction != "right") next
     report <- diagnose_metro_dag(a, width = 120, device = "png", dpi = 100)
     expect_true(report$ok)
     expect_equal(nrow(report$issues), 0L)
@@ -157,6 +156,7 @@ test_that("grouped exports retain every arrow and a mark for each grouped statio
     expect_no_warning(save_metro_dag(sub("svg$", "png", path), p, width = 160, dpi = 100))
     unlink(sub("svg$", "png", path))
   }
+  skip_on_cran()
   hidden <- .test_group_plot(legend = FALSE)
   path <- tempfile(fileext = ".svg"); on.exit(unlink(path), add = TRUE)
   save_metro_dag(path, hidden, width = 120)
@@ -179,6 +179,8 @@ test_that("comparison panels keep one shared group map and legend", {
     expect_identical(attr(p, "metrodag_layout")$edges, x$layout$edges)
     expect_equal(p$layers[[2L]]$geom_params$nodes$group_mark, c("1", "1", "2", "1"))
   }
+  expect_error(compare_metro_dags(x$layout, list(list(node_groups = groups))), "analysis arguments")
+  skip_on_cran()
   path <- tempfile(fileext = ".svg"); on.exit(unlink(path), add = TRUE)
   expect_no_warning(save_metro_dag(path, x, width = 240))
   svg <- readLines(path)
@@ -189,10 +191,10 @@ test_that("comparison panels keep one shared group map and legend", {
   expect_equal(sum(grepl(">2</text>", svg, fixed = TRUE)), 3L)
   inherited <- compare_metro_dags(attr(.test_group_plot(), "metrodag_layout"), views)
   expect_identical(inherited$layout$node_groups, x$layout$node_groups)
-  expect_error(compare_metro_dags(x$layout, list(list(node_groups = groups))), "analysis arguments")
 })
 
 test_that("device reflow wraps custom legends without mutating reusable plots", {
+  skip_on_cran()
   grDevices::pdf(NULL, width = 7, height = 5)
   on.exit(grDevices::dev.off(), add = TRUE)
   label <- "Unmeasured determinants of selection into the study and continued participation"

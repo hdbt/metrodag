@@ -7,7 +7,7 @@ test_that("exports treat percent signs in paths as literal characters", {
   plot <- metro_dag(metrodag_examples("chain"), labels = FALSE, legend = FALSE)
   # CRAN writes one vector format and the short TIFF extension.
   formats <- if (.test_on_cran()) c("svg", "tif") else c("svg", "pdf", "png", "tiff", "tif")
-  for (name in c("figures%03d", "95% confidence")) {
+  for (name in c("figures%03d", if (!.test_on_cran()) "95% confidence")) {
     directory <- file.path(root, name)
     dir.create(directory)
     redirected <- file.path(root, "figures001")
@@ -120,6 +120,8 @@ test_that("failed percent-path exports retain existing files and clean staging",
 })
 
 test_that("base PDF fallback and explicit scaled heights retain export behavior", {
+  # CRAN checks the fallback with a labelled figure, below.
+  skip_on_cran()
   previous <- ggplot2::last_plot()
   directory <- paste0(tempfile(), "%03d")
   dir.create(directory)

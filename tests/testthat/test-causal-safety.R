@@ -53,7 +53,8 @@ test_that("reverse scales transform stations and routed endpoints together", {
     ggplot2::scale_x_reverse(), ggplot2::scale_y_reverse(),
     list(ggplot2::scale_x_reverse(), ggplot2::scale_y_reverse()),
     list(ggplot2::coord_flip(), ggplot2::scale_x_reverse()))
-  for (transformation in transforms) {
+  # CRAN checks both scales together.
+  for (transformation in if (.test_on_cran()) transforms[3L] else transforms) {
     q <- suppressMessages(p + transformation)
     expect_no_warning(save_metro_dag(file, q, width = 85, height = 65))
     svg <- readLines(file)

@@ -124,6 +124,24 @@ test_that("a legend on the left or right of a thin drawing, or inside it, keeps 
   expect_identical(.side_units(beside + inside, 180), 5)
 })
 
+test_that("the room beside a drawing sets no width, unless an axis stands there", {
+  grDevices::pdf(NULL, width = 10, height = 10)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  plots <- list(.side_plot(exposure = "X", outcome = "Y", style = metro_style(legend_position = "right")),
+    .side_plot() + ggplot2::theme(axis.text.y = ggplot2::element_text()))
+  expect_identical(vapply(plots, function(p) .metro_axis_beside(ggplot2::ggplotGrob(p)), NA), c(FALSE, TRUE))
+  # Without such an axis, a plot is not built again once its room is known,
+  # and comes out as if it were.
+  prepared <- function() lapply(plots, function(p) {
+    made <- .metro_prepare_plot(p, 120)
+    list(grid::convertWidth(made$table$widths, "mm", valueOnly = TRUE), made$plot$labels,
+      made$plot$scales$get_scales("y")$expand, attr(made$plot, "metrodag_extent"))
+  })
+  once <- prepared()
+  testthat::local_mocked_bindings(.metro_axis_beside = function(table) TRUE, .package = "metrodag")
+  expect_identical(prepared(), once)
+})
+
 test_that("the panels of a comparison have the same room", {
   views <- compare_metro_dags(.side_layout(), labels = .side_labels, ncol = 2,
     views = list(Crude = list(exposure = "X", outcome = "Y"),

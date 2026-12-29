@@ -19,8 +19,9 @@ test_that("ring outcome markers distinguish exposure and outcome without colour"
   expect_equal(.layer_params(colour)$nodes$marker[nodes$node == "Y"], "ring")
   expect_equal(.layer_params(metro_dag(layout, exposure = "X", outcome = "Y"))$nodes$marker,
     rep("plain", nrow(nodes)))
-  expect_true(diagnose_metro_dag(mono, width = 85)$ok)
   expect_error(metro_style(outcome_marker = "star"), "outcome_marker")
+  skip_on_cran()
+  expect_true(diagnose_metro_dag(mono, width = 85)$ok)
 })
 
 test_that("selected nodes are drawn, imported from DAGitty and refused by adjustment checks", {
@@ -70,6 +71,9 @@ test_that("bidirected arcs become unlabelled unobserved common causes on request
   expect_error(metro_dag(layout, adjusted = hidden$node), "always unobserved")
   expect_error(metro_dag(layout, exposure = hidden$node, outcome = "Y"), "always unobserved")
   expect_error(highlight_paths(p, from = hidden$node), "from")
+  # The latent node encodes the same assumption: C alone does not block X <-> Y.
+  expect_false(check_metro_adjustment(p, adjusted = "C")$valid)
+  skip_on_cran()
   # Ranks are given for the visible variables only; the latent cause joins the
   # rank before both of its children and gets no header.
   ranked <- layout_metro_dag(g, bidirected = "latent", rank = c(C = 0, X = 1, Y = 2))
@@ -81,8 +85,6 @@ test_that("bidirected arcs become unlabelled unobserved common causes on request
     rank = c(X = 0, Y = 1))
   expect_equal(.layer_params(metro_dag(alone, rank_labels = c("A", "B")))$headers$label, c("A", "B"))
   expect_true(any(grepl("X <-> Y", attr(highlight_paths(p), "metrodag_paths")$path, fixed = TRUE)))
-  # The latent node encodes the same assumption: C alone does not block X <-> Y.
-  expect_false(check_metro_adjustment(p, adjusted = "C")$valid)
   layout <- layout_metro_dag(g, bidirected = "latent")
   expect_equal(igraph::vcount(layout$graph), 4L)
   expect_error(metro_dag(layout, bidirected = "latent"), "omit")
@@ -132,6 +134,8 @@ test_that("highlight_paths emphasises open paths only and keeps geometry", {
 })
 
 test_that("highlight_paths never misses open paths because of the path limit", {
+  # test-dagitty.R checks the limit on CRAN, in a smaller graph.
+  skip_on_cran()
   skip_if_not_installed("dagitty")
   # 31 arrows and 5377 paths between v1 and v10, 8 of them open given {v2, v3}.
   g <- metrodag_examples("random", n = 10, probability = 0.7, seed = 1)
@@ -231,7 +235,8 @@ test_that("edge_legend adds line keys for arrow conventions", {
 test_that("rank headers label each rank and keep node labels clear", {
   edges <- data.frame(from = c("C", "C", "X1", "Y1", "X1"), to = c("X1", "Y1", "X2", "Y2", "Y2"))
   ranks <- c(C = 0, X1 = 1, Y1 = 1, X2 = 2, Y2 = 2)
-  for (direction in c("right", "down")) {
+  # CRAN draws one direction.
+  for (direction in if (.test_on_cran()) "right" else c("right", "down")) {
     p <- metro_dag(edges, rank = ranks, direction = direction,
       rank_labels = c("Baseline", "Wave 1", "Wave 2"))
     params <- .layer_params(p)
@@ -252,7 +257,8 @@ test_that("rank headers label each rank and keep node labels clear", {
 
 test_that("rank headers sit between the drawing and the title or legend", {
   layout <- .conventions_causal()
-  for (position in c("bottom", "top")) {
+  # CRAN checks the position in which headers and legend are on the same side.
+  for (position in if (.test_on_cran()) "top" else c("bottom", "top")) {
     p <- plot_metro_dag(layout, exposure = "X", outcome = "Y", adjusted = "C",
       estimand = "Total effect of X on Y", rank_labels = paste("Wave", 1:5),
       style = metro_style(legend_position = position))
@@ -270,6 +276,7 @@ test_that("rank headers sit between the drawing and the title or legend", {
     }
     expect_true(diagnose_metro_dag(p, width = 120)$ok)
   }
+  skip_on_cran()
   # Headers follow the axis when the drawing is flipped, and clipping no
   # longer cuts their band out of the panel.
   p <- plot_metro_dag(layout, rank_labels = paste0("R", 1:5))

@@ -254,14 +254,12 @@
 #'   `like`, `parameters$mirrored` says whether the layout was mirrored.
 #' @family functions to create and draw a DAG
 #' @examples
-#' layout <- layout_metro_dag(metrodag_examples("long_edge"))
+#' # From top to bottom instead of left to right
+#' layout <- layout_metro_dag(metrodag_examples("diamond"), direction = "down")
 #' layout
 #' layout_metrics(layout)
-#' plot_metro_dag(layout, exposure = "A", outcome = "E")
-#'
-#' # Draw from top to bottom; plot() and ggplot2::autoplot() draw a layout
-#' down <- layout_metro_dag(metrodag_examples("diamond"), direction = "down")
-#' plot(down)
+#' # plot() and ggplot2::autoplot() draw a layout; plot_metro_dag() adds roles
+#' plot(layout)
 #'
 #' # Draw the effect of X on Y as one straight line
 #' mediation <- data.frame(from = c("C", "C", "X", "X", "M"),
@@ -277,12 +275,10 @@
 #'   align = list(c("X1", "X2"), c("Y1", "Y2")))
 #' plot_metro_dag(panel, rank_labels = c("1" = "Wave 1", "2" = "Wave 2"))
 #'
-#' # Without its arrow from C to Y, this graph would be drawn upside down.
-#' # `like` keeps the drawing the way up that it was
-#' edges <- data.frame(from = c("C", "C", "X", "M", "U", "U", "S", "S"),
-#'   to = c("X", "Y", "M", "Y", "C", "X", "Y", "X"))
-#' first <- layout_metro_dag(edges)
-#' layout_metro_dag(edges[-2, ], like = first)
+#' # Without its arrow from C to Y, the DAG would be drawn upside down. `like`
+#' # keeps the drawing the way up that it was
+#' first <- layout_metro_dag(mediation)
+#' layout_metro_dag(mediation[-2, ], like = first)
 #' @export
 layout_metro_dag <- function(graph, direction = "right", rank = NULL,
   layering = "longest", ordering = "barycenter", sweeps = 8L, align = NULL,

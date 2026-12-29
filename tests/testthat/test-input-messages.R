@@ -374,7 +374,9 @@ test_that("a tidygraph node table without `name` says how its nodes are named", 
 
 test_that("cycle messages stay quick on large inputs", {
   skip_on_cran()
-  quick <- function(edges) system.time(tryCatch(layout_metro_dag(edges), error = identity))[["elapsed"]]
+  # Seconds of processor time, which other programs on the computer do not add to.
+  quick <- function(edges)
+    sum(system.time(tryCatch(layout_metro_dag(edges), error = identity))[c("user.self", "sys.self")])
   # A long cycle through the first arrow of its part: 8,000 waves of a panel study.
   waves <- 8000L
   at <- function(v, t) paste0(v, t)
