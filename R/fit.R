@@ -53,9 +53,11 @@
 }
 
 # The codes that `codes` gives the stations of `plot`, with the labels that
-# its key would list (.metro_codes()).
+# its key would list (.metro_codes()). The panels of a comparison of several
+# DAGs have the same codes, for the stations of all of them.
 .metro_plot_codes <- function(plot, codes) {
-  layout <- attr(plot, "metrodag_layout")
+  layout <- attr(plot, "metrodag_shared")
+  if (is.null(layout)) layout <- attr(plot, "metrodag_layout")
   .metro_codes(codes, layout, TRUE, .display_labels(layout$graph, TRUE, NULL))
 }
 
@@ -76,7 +78,7 @@
     params$nodes$code <- coded$code[match(params$nodes$node, coded$node)]
     params
   })
-  attr(plot, "metrodag_codes") <- coded
+  attr(plot, "metrodag_codes") <- .metro_own_codes(plot, coded)
   plot
 }
 
@@ -428,7 +430,7 @@ fit_metro_dag <- function(plot, width, height = NULL, units = "mm", device = "pd
   labelled <- any(nzchar(params$nodes$label))
   # Codes are of use where they are shorter than the labels. Those that the
   # plot has are kept.
-  has_codes <- !is.null(attr(panels[[1L]], "metrodag_codes"))
+  has_codes <- !is.null(.metro_comparison_codes(panels))
   coded <- if (labelled && !has_codes) .metro_plot_codes(panels[[1L]], codes)
   wider <- if (isTRUE(config$rows) && all(vapply(panels, .metro_own_coordinates, logical(1))))
     sort(unique(row_spacing[row_spacing > config$row_spacing]))

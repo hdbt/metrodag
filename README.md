@@ -45,7 +45,8 @@ journal column width. The page runs the CRAN release of metrodag.
   fits a column width, without changing its layout (development version)
 - **Fixed Geometry, Several Analyses**: reuse one layout across exposures,
   outcomes and adjustment sets; `compare_metro_dags()` aligns the views in
-  panels of equal physical size with a single legend
+  panels of equal physical size with a single legend, and draws DAGs with
+  different assumptions on one shared layout (development version)
 - **Readability Diagnostics**: `diagnose_metro_dag()` reports station, arrow
   and label conflicts at the printed size and format; `layout_metrics()` and
   `count_crossings()` quantify the drawing
@@ -163,7 +164,9 @@ edit a graph, `like` keeps the new drawing the same way up as the earlier one
 
 ### `compare_metro_dags()`
 Computes one layout and shows several analysis views of the same causal graph
-in aligned panels with equal physical sizes and a single role legend.
+in aligned panels with equal physical sizes and a single role legend. Given a
+list of DAGs, it draws each in a panel on a layout that they share, so that only
+the variables and arrows in which they differ change (development version).
 
 ### `save_metro_dag()`
 Exports a figure at publication dimensions. PDF, SVG and EPS are vector
@@ -252,6 +255,34 @@ check_metro_adjustment(total, adjusted = c("C", "M"))
 #>   M lies on the causal path X -> M -> Y
 #> Open biasing paths:
 #>   X <- S -> Y
+```
+
+## Several DAGs, one layout
+
+If the assumptions are in doubt, compare DAGs instead (development version).
+Given a list of them, `compare_metro_dags()` draws each in a panel on a layout
+that they share. Suppose it is not known whether the hazards `S` affect smoking.
+The two DAGs differ in one arrow, and each panel shows the adjustment set that
+its DAG needs:
+
+```r
+assumptions <- compare_metro_dags(
+  list(
+    "S affects only Y" = edges[-8, ],   # without S -> X
+    "S also affects X" = edges
+  ),
+  views = list(list(adjusted = "C"), list(adjusted = c("C", "S"))),
+  exposure = "X", outcome = "Y", unobserved = "U"
+)
+assumptions
+```
+
+Adjusting for `C` alone is enough only under the first assumption:
+
+```r
+vapply(assumptions$plots, function(p) check_metro_adjustment(p, adjusted = "C")$valid, NA)
+#> S affects only Y S also affects X
+#>             TRUE            FALSE
 ```
 
 ## Long labels in a narrow figure

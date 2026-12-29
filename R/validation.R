@@ -244,6 +244,8 @@
     hint <- sprintf(" To read DAGitty code from that file, pass readLines(%s).", encodeString(graph, quote = "\""))
   } else if (is.list(graph) && !is.data.frame(graph) && all(c("from", "to") %in% names(graph))) {
     hint <- " To use its `from` and `to` elements, pass data.frame(from = ..., to = ...)."
+  } else if (argument == "graph" && is.list(graph) && is.null(attr(graph, "class")) && length(graph)) {
+    hint <- " To draw several DAGs on one layout, pass them to compare_metro_dags()."
   } else if (inherits(graph, "formula")) {
     hint <- " To build a DAG from formulas, use ggdag::dagify() first."
   } else if (inherits(graph, "metrodag_layout")) {

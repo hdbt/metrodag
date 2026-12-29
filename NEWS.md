@@ -187,6 +187,18 @@ These changes alter some figures that 0.3.0 drew.
   while the size in the error of an export is an estimate. A fit takes a few
   seconds for most DAGs, and up to about half a minute for one of 20
   variables.
+- `compare_metro_dags()` also compares DAGs, not only analyses of one DAG. Give
+  it a list, such as `list("No confounding" = dag1, "Confounding" = dag2)`, and
+  it draws each DAG in a panel of its own, on one layout that they share. What
+  the DAGs have in common, labels included, is at the same place in every panel,
+  so only the variables and arrows in which they differ change. Drawn one by
+  one, DAGs that differ by a single arrow rarely look alike: in 27 of 30 pairs
+  with 5 to 7 variables, at most two variables were at the same place, even with
+  `like`. Roles can be given for all the DAGs, as in `exposure = "X"`, or for
+  single ones in `views`. Each panel is a plot of its own DAG, so
+  `check_metro_adjustment()` and `highlight_paths()` work on it. DAGs that
+  disagree on the direction of an effect cannot share a layout; the error names
+  the arrows. Comparisons of one graph do not change.
 - `metro_dag()` and `plot_metro_dag()` write text on arrows, such as path
   coefficients: `edge_labels = c("X->M" = "0.42")`, or a data frame with the
   columns `from`, `to` and `label`. It moves no station, arrow or label. The

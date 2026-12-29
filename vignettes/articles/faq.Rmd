@@ -202,7 +202,10 @@ after
 
 `like` only turns the drawing over. The layout is computed for the new graph,
 so stations can still move. To show several analyses of one graph, reuse its
-layout as under [Speed](#speed) instead: then nothing moves.
+layout as under [Speed](#speed) instead: then nothing moves. To show several
+versions of a graph in one figure, give them to `compare_metro_dags()` in a
+list, which draws them on
+[one layout that they share](../articles/analysis-views.html#compare-dags-with-different-assumptions).
 
 ## Figures in R Markdown and Quarto
 
