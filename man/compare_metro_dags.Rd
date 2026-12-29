@@ -127,7 +127,8 @@ views <- list(
   Unadjusted = list(exposure = "X", outcome = "Y", unadjusted = TRUE),
   Adjusted = list(exposure = "X", outcome = "Y", adjusted = "C")
 )
-compare_metro_dags(edges, views)
+# In small panels, wider rows keep the arrows clear of the stations.
+compare_metro_dags(edges, views, row_spacing = 1.5)
 
 # Two DAGs that make different assumptions, on one layout. Adjusting for C is
 # enough only in the first.
